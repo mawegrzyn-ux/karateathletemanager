@@ -28,6 +28,19 @@ npm run dev             # http://localhost:5173, proxies /api to :3001
 
 ## Testing
 
+API tests — each test file starts the real API against an empty database
+it creates for itself and drops again, so nothing in your own database is
+read or changed:
+
+```bash
+cd api
+npm test
+```
+
+They use the host, user and password from `api/.env`. That user has to be
+allowed to create databases, once per machine:
+`sudo -u postgres psql -c 'ALTER ROLE nadakarate CREATEDB'`.
+
 Read-only smoke tests — safe to run against production, nothing creates,
 edits, or deletes data:
 

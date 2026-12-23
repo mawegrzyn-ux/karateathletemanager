@@ -4,6 +4,7 @@ const pool = require("../db/pool");
 const { signSession, SESSION_MAX_AGE_MS } = require("../utils/jwt");
 const asyncHandler = require("../utils/asyncHandler");
 const { USER_SELECT_FIELDS } = require("../utils/userFields");
+const { PROFILE_TYPES } = require("../utils/profileTypes");
 const {
   findInviteByToken,
   consumeInviteToken,
@@ -44,8 +45,7 @@ async function registerViaInvite(req, res, token) {
       .json({ error: { message: "Invalid or expired invite link" } });
   }
 
-  const idColumn = `${invite.profile_type}_id`;
-  const joinTable = `nk_user_${invite.profile_type}s`;
+  const { idColumn, userTable, clubTable } = PROFILE_TYPES[invite.profile_type];
   const passwordHash = await bcrypt.hash(password, 12);
 
   const client = await pool.connect();
@@ -60,14 +60,12 @@ async function registerViaInvite(req, res, token) {
     const user = rows[0];
 
     await client.query(
-      `INSERT INTO ${joinTable} (user_id, ${idColumn}) VALUES ($1, $2)
+      `INSERT INTO ${userTable} (user_id, ${idColumn}) VALUES ($1, $2)
        ON CONFLICT DO NOTHING`,
       [user.id, invite.profile_id]
     );
 
-    if (invite.club_id && invite.profile_type !== "referee") {
-      const clubTable =
-        invite.profile_type === "athlete" ? "nk_athlete_clubs" : "nk_coach_clubs";
+    if (invite.club_id && clubTable) {
       await client.query(
         `INSERT INTO ${clubTable} (${idColumn}, club_id) VALUES ($1, $2)
          ON CONFLICT DO NOTHING`,
@@ -86,6 +84,12 @@ async function registerViaInvite(req, res, token) {
       return res.status(409).json({
         error: { message: "An account with that email already exists" },
       });
+    }
+    // The person the invite was for has been deleted since.
+    if (err.code === "23503") {
+      return res
+        .status(400)
+        .json({ error: { message: "Invalid or expired invite link" } });
     }
     throw err;
   } finally {

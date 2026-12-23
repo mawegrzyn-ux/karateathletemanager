@@ -7,6 +7,7 @@ const {
   getInvite,
   createInvite,
   deleteInvite,
+  deleteProfile,
 } = require("../utils/profileInvites");
 
 const router = Router();
@@ -137,11 +138,7 @@ router.delete(
       return res.status(403).json({ error: { message: "Forbidden" } });
     }
 
-    const { rowCount } = await pool.query(
-      `DELETE FROM nk_referees WHERE id = $1`,
-      [req.params.id]
-    );
-    if (rowCount === 0) {
+    if (!(await deleteProfile("referee", req.params.id))) {
       return res.status(404).json({ error: { message: "Referee not found" } });
     }
     res.status(204).end();

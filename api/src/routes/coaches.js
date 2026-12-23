@@ -7,6 +7,7 @@ const {
   getInvite,
   createInvite,
   deleteInvite,
+  deleteProfile,
 } = require("../utils/profileInvites");
 
 const router = Router();
@@ -168,22 +169,17 @@ router.delete(
       return res.status(403).json({ error: { message: "Forbidden" } });
     }
 
-    const { rowCount } = await pool.query(
-      `DELETE FROM nk_coaches WHERE id = $1`,
-      [req.params.id]
-    );
-    if (rowCount === 0) {
+    if (!(await deleteProfile("coach", req.params.id))) {
       return res.status(404).json({ error: { message: "Coach not found" } });
     }
     res.status(204).end();
   })
 );
 
-// Invite link: lets an admin/club-admin generate a shareable registration
-// link for this specific coach record, so whoever it belongs to can
-// create their own login pre-linked to it (and, optionally, pre-joined to
-// a club) - see POST /auth/register's invite_token handling for how the
-// link is consumed.
+// Invite link: lets an admin generate a shareable registration link for
+// this specific coach record, so whoever it belongs to can create their own
+// login pre-linked to it (and, optionally, pre-joined to a club) - see POST
+// /auth/register's invite_token handling for how the link is consumed.
 router.get(
   "/:id/invite-link",
   asyncHandler(async (req, res) => {

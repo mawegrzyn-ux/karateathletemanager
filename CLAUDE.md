@@ -10,6 +10,40 @@ attendance, grades/belt progression, competition records. See
 domain model, and deployment reference, and [`README.md`](README.md) for
 local dev commands.
 
+## What this app is for
+
+Four jobs decide what stays, what goes and what comes first:
+
+1. **Plan and see** — the right person's schedule, on any date, with time
+   and place.
+2. **Train and tick** — open a session, follow it step by step, one tick
+   per person. The coach's register is the same tick.
+3. **Progress** — belt, gradings, results and recent attendance in one
+   place.
+4. **The right people in, everyone else out** — clubs, members, guardians
+   and sign-in.
+
+**The rule for saying no.** Build a new button, tile, page or setting only
+if it makes one of these jobs quicker for people who do it every week. The
+only other reasons are safety, privacy and recovery. It stays hidden until
+it is set up. Anything else is parked.
+
+**What works and must stay.** A pull request that changes one of these
+says so in its first line and shows a screenshot before and after:
+
+1. The app opens on today, with the red "TODAY" label.
+2. A schedule row shows type colour, title, one badge, time, and a tick,
+   cross or trophy.
+3. The step-by-step player shows one exercise per screen, one main button
+   and "2 / 7".
+4. An invite link takes a new person to the schedule in seconds and says
+   whose account it is.
+5. One pattern everywhere: list, search, "+", tap a row, edit in place,
+   saved as you go.
+6. One tap adds a whole group to a class.
+7. The competition page shows dates, address, contact and kit list.
+8. The left swipe stays, as a shortcut beside the tick.
+
 ## UI convention: list + drawer
 
 Every entity-management page (Users, Associations, Clubs, Athletes,
@@ -298,6 +332,10 @@ read-only info to show at a glance than there is to edit. See
 - Migrations are a flat, append-only array of idempotent SQL statements
   in `api/scripts/migrate.js` (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN
   IF NOT EXISTS`) — never edit a past entry, only append new ones.
+- A bug fix ships with a test that fails without it. API tests are
+  `api/test/*.test.js` (`npm test` in `api/`, Node's built-in runner, no
+  extra dependency): `startApi()` from `api/test/helpers/api.js` runs the
+  real API against a throwaway database of its own.
 - Mobile-first, 44px minimum tap targets, bottom tab nav — see the
   "Design Principles" section of `docs/ARCHITECTURE.md`.
 - Bottom nav tabs: Profile (an `Avatar` of the logged-in user's own name
