@@ -42,6 +42,18 @@ function shortMonthDay(dateStr: string) {
   });
 }
 
+// "Mon 1 Mar" for a date in a row, in the word order of the phone's own
+// language; the year only when it isn't this one.
+export function shortDateLabel(dateStr: string) {
+  return new Date(`${dateStr}T00:00:00Z`).toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: dateStr.startsWith(todayStr().slice(0, 4)) ? undefined : "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export function dateLabel(dateStr: string) {
   const today = todayStr();
   if (dateStr === today) return `Today (${shortMonthDay(dateStr)})`;

@@ -177,31 +177,16 @@ function toDraftItem(item: TrainingModuleItem): DraftItem {
   };
 }
 
-function draftItemSummary(it: DraftItem) {
-  if (it.item_type === "rest") {
-    return it.duration_seconds ? `Rest ${it.duration_seconds}s` : "Rest";
-  }
-  const name = it.name.trim() || "Untitled exercise";
-  if (it.mode === "distance") {
-    return it.distance_meters ? `${name} — ${it.distance_meters}m` : name;
-  }
-  if (it.mode === "time") {
-    return it.duration_seconds ? `${name} — ${it.duration_seconds}s` : name;
-  }
-  if (it.sets && it.reps) return `${name} — ${it.sets} × ${it.reps}`;
-  return name;
-}
-
 function toApiItem(it: DraftItem) {
   if (it.item_type === "rest") {
     return {
-      item_type: "rest",
+      item_type: it.item_type,
       duration_seconds: it.duration_seconds ? Number(it.duration_seconds) : null,
     };
   }
   if (it.mode === "distance") {
     return {
-      item_type: "exercise",
+      item_type: it.item_type,
       name: it.name,
       explanation: it.explanation || null,
       video_url: it.video_url || null,
@@ -211,7 +196,7 @@ function toApiItem(it: DraftItem) {
   }
   if (it.mode === "time") {
     return {
-      item_type: "exercise",
+      item_type: it.item_type,
       name: it.name,
       explanation: it.explanation || null,
       video_url: it.video_url || null,
@@ -220,7 +205,7 @@ function toApiItem(it: DraftItem) {
     };
   }
   return {
-    item_type: "exercise",
+    item_type: it.item_type,
     name: it.name,
     explanation: it.explanation || null,
     video_url: it.video_url || null,
@@ -753,7 +738,7 @@ function ActivitiesList({
               onClick={() => onSelect(i)}
               className="min-h-[44px] flex-1 text-left font-medium"
             >
-              {draftItemSummary(item)}
+              {itemSummary(toApiItem(item))}
             </button>
             <span
               onPointerDown={(e) =>
@@ -762,7 +747,7 @@ function ActivitiesList({
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
-              aria-label={`Drag to reorder ${draftItemSummary(item)}`}
+              aria-label={`Drag to reorder ${itemSummary(toApiItem(item))}`}
               role="button"
               style={{ touchAction: "none" }}
               className="flex h-9 w-9 shrink-0 cursor-grab items-center justify-center text-lg text-stone-400 active:cursor-grabbing"
@@ -772,7 +757,7 @@ function ActivitiesList({
             <button
               type="button"
               onClick={() => onRemove(i)}
-              aria-label={`Remove ${draftItemSummary(item)}`}
+              aria-label={`Remove ${itemSummary(toApiItem(item))}`}
               className="flex h-9 w-9 shrink-0 items-center justify-center text-red-700"
             >
               🗑

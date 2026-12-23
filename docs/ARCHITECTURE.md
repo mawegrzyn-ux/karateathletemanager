@@ -692,8 +692,8 @@ coach-run attendance) — this is personal athlete itinerary planning.
   thing.
   **Activities list.** The General Info screen of both wizards also
   renders `ActivitiesList` — every item as a one-line row
-  (`draftItemSummary`, the same "Name — sets × reps" shape as the
-  read-only `itemSummary`), with a 🗑 to remove without entering the
+  (`itemSummary`, "Oi-zuki — 3 × 10" or "Rest 1 min", the same line every
+  other screen shows), with a 🗑 to remove without entering the
   item at all (not the ✕ used elsewhere for "clear/cancel" — a red X
   reads ambiguously next to an actual delete action) and a ⠿ drag
   handle to reorder. This is what makes the list at-a-glance and
@@ -2277,13 +2277,22 @@ third-party OAuth.
     `training_module_id` is set) - `item_type` maps to the itinerary's
     already-standard `'training'`/`'rest'` keys, `title` mirrors the
     frontend's `itemSummary` (`TrainingModuleView.tsx`) formatting
-    server-side (`moduleItemTitle`), and `notes` carries the exercise's
-    `explanation`. Item times aren't meant to be realistic per-exercise
-    scheduling - `start_time`/`end_time` are NOT NULL, so each item gets
-    a placeholder, stepping forward one minute per item (or by the
-    exercise's own `duration_seconds` rounded up) from the event's own
-    `start_time` (or 09:00) purely to keep the module's ordering once the
-    itinerary sorts by `item_date`/`start_time`. This turns a
+    server-side (`moduleItemTitle`, `api/src/utils/moduleItems.js` - the
+    two are kept the same by `app/tests/local/exercise-text.spec.ts`), and
+    `notes` carries the exercise's `explanation`, formatting included. An
+    item's notes can therefore be plain text or rich text: `RichText`
+    (`ui.tsx`) shows either as it was written, and `NotesField`
+    (`Schedule.tsx`) opens the editor that fits. The linked exercise gives
+    the picture and video; a title or note that a coach changes on just
+    this event is what its athletes read, in the opened item and in the
+    player (`exerciseOnEvent`, `TrainingModuleView.tsx`). Item times aren't
+    meant to be realistic per-exercise scheduling - `start_time`/`end_time`
+    are NOT NULL, so each item gets a placeholder, stepping forward one
+    minute per item (or by the exercise's own `duration_seconds` rounded
+    up) from the event's own `start_time` (or 09:00) purely to keep the
+    module's ordering once the itinerary sorts by `item_date`/`start_time`.
+    `time_is_placeholder` marks them and view mode leaves them out, until a
+    coach sets a time on the item. This turns a
     previously-read-only "Exercises & rest" reflection of the shared
     module into independent, already-swipeable/tappable-off itinerary
     items - `ItemsSection`'s existing per-item completion UI (both the

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApi } from "../hooks/useApi";
 import { useAuth } from "../context/AuthContext";
-import { Spinner, Drawer, AddButton, Badge, Toast } from "../components/ui";
+import { Spinner, Drawer, AddButton, Badge, Toast, RichText } from "../components/ui";
 import { Composer, PostCard, type Post, type SocialProfile } from "../components/AthleteSocialProfile";
 
 interface Kata {
@@ -338,9 +338,7 @@ export default function KataTracker() {
                   <span className="font-medium">{i.title}</span>
                   <span className="text-xs text-stone-500">{i.item_date.slice(0, 10)}</span>
                 </div>
-                {i.notes && (
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-stone-600">{i.notes}</p>
-                )}
+                <RichText html={i.notes} className="mt-1 text-sm text-stone-600" />
               </div>
             ))}
           </div>

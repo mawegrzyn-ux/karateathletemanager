@@ -32,8 +32,21 @@ export async function startApp() {
       return athlete.id;
     },
 
+    // A training session in the library, with these exercises.
+    async createSession(title: string, items: object[]): Promise<number> {
+      const { module } = await done(
+        api.admin.post("/training-modules", { title, items })
+      );
+      return module.id;
+    },
+
     // For this one athlete, today or so many days from it.
-    async createEvent(title: string, athleteId: number, day = 0): Promise<number> {
+    async createEvent(
+      title: string,
+      athleteId: number,
+      day = 0,
+      fields: object = {}
+    ): Promise<number> {
       const date = new Date();
       date.setDate(date.getDate() + day);
       // As the browser sees it, not in UTC.
@@ -47,6 +60,7 @@ export async function startApp() {
           start_time: "18:00",
           end_time: "19:00",
           athlete_ids: [athleteId],
+          ...fields,
         })
       );
       return event.id;
@@ -80,7 +94,7 @@ export async function startApp() {
       await page.getByLabel("Email").fill(email);
       await page.getByLabel("Password").fill(PASSWORD);
       await page.getByRole("button", { name: "Log in" }).click();
-      await expect(page.getByText(/^Today/)).toBeVisible();
+      await expect(page.getByRole("link", { name: "More" })).toBeVisible();
     },
 
     async stop() {
