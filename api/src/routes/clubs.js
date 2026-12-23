@@ -6,6 +6,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const { isClubAdmin } = require("../utils/permissions");
 const { activateUser } = require("../utils/activateUser");
 const { registerClubCollection } = require("../utils/clubCollections");
+const { saveMembers } = require("../utils/saveMembers");
 const { seedStandardEventTypes } = require("../utils/standardEventTypes");
 
 const router = Router();
@@ -176,15 +177,12 @@ router.put(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query(`DELETE FROM nk_athlete_clubs WHERE club_id = $1`, [
+      await saveMembers(
+        client,
+        { table: "nk_athlete_clubs", owner: "club_id", member: "athlete_id" },
         req.params.id,
-      ]);
-      for (const athleteId of athleteIds) {
-        await client.query(
-          `INSERT INTO nk_athlete_clubs (club_id, athlete_id) VALUES ($1, $2)`,
-          [req.params.id, athleteId]
-        );
-      }
+        athleteIds
+      );
       await client.query("COMMIT");
       res.json({ athleteIds });
     } catch (err) {
@@ -231,15 +229,12 @@ router.put(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query(`DELETE FROM nk_coach_clubs WHERE club_id = $1`, [
+      await saveMembers(
+        client,
+        { table: "nk_coach_clubs", owner: "club_id", member: "coach_id" },
         req.params.id,
-      ]);
-      for (const coachId of coachIds) {
-        await client.query(
-          `INSERT INTO nk_coach_clubs (club_id, coach_id) VALUES ($1, $2)`,
-          [req.params.id, coachId]
-        );
-      }
+        coachIds
+      );
       await client.query("COMMIT");
       res.json({ coachIds });
     } catch (err) {

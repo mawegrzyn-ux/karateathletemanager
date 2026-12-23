@@ -229,7 +229,15 @@ export default function Clubs() {
         : `/admin/clubs/${clubId}/coaches`;
     const body = kind === "athlete" ? { athleteIds: nextIds } : { coachIds: nextIds };
     await api.put(path, body);
-    setMemberships((prev) => ({ ...prev, [clubId]: { ...current, [key]: nextIds } }));
+    // A club admin who comes back is an ordinary coach.
+    const coachAdminIds =
+      kind === "coach"
+        ? current.coachAdminIds.filter((existing) => existing !== id)
+        : current.coachAdminIds;
+    setMemberships((prev) => ({
+      ...prev,
+      [clubId]: { ...current, [key]: nextIds, coachAdminIds },
+    }));
   }
 
   async function toggleCoachAdmin(

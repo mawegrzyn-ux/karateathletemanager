@@ -1,6 +1,7 @@
 const pool = require("../db/pool");
 const asyncHandler = require("./asyncHandler");
 const { isClubAdmin } = require("./permissions");
+const { saveMembers } = require("./saveMembers");
 
 // Squads and groups are structurally identical - a club-scoped named
 // athlete collection, managed by that club's admin - so this registers
@@ -108,15 +109,12 @@ function registerClubCollection(router, { path, table, joinTable, joinKey, label
           await client.query("ROLLBACK");
           return res.status(404).json({ error: { message: `${label} not found` } });
         }
-        await client.query(`DELETE FROM ${joinTable} WHERE ${joinKey} = $1`, [
+        await saveMembers(
+          client,
+          { table: joinTable, owner: joinKey, member: "athlete_id" },
           req.params.collectionId,
-        ]);
-        for (const athleteId of athleteIds) {
-          await client.query(
-            `INSERT INTO ${joinTable} (${joinKey}, athlete_id) VALUES ($1, $2)`,
-            [req.params.collectionId, athleteId]
-          );
-        }
+          athleteIds
+        );
         await client.query("COMMIT");
         res.json({ athleteIds });
       } catch (err) {
