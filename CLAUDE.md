@@ -335,7 +335,9 @@ read-only info to show at a glance than there is to edit. See
 - A bug fix ships with a test that fails without it. API tests are
   `api/test/*.test.js` (`npm test` in `api/`, Node's built-in runner, no
   extra dependency): `startApi()` from `api/test/helpers/api.js` runs the
-  real API against a throwaway database of its own.
+  real API against a throwaway database of its own. Browser tests that
+  create data are `app/tests/local/*.spec.ts` (`npm run test:local` in
+  `app/`) — never `app/tests/e2e`, which runs against production.
 - Mobile-first, 44px minimum tap targets, bottom tab nav — see the
   "Design Principles" section of `docs/ARCHITECTURE.md`.
 - Bottom nav tabs: Profile (an `Avatar` of the logged-in user's own name

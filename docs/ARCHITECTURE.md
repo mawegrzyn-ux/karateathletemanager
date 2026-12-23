@@ -3304,10 +3304,11 @@ via `vite-plugin-pwa` (`app/vite.config.ts`):
   here since the app has no user-entered draft state worth preserving
   across an update) registered from `main.tsx` via
   `virtual:pwa-register`. Workbox `runtimeCaching`: `GET /api/events`
-  (matched first, before the catch-all rule below) uses
-  `StaleWhileRevalidate` so the schedule list responds from cache
-  immediately rather than waiting out a timeout; every other `/api/*`
-  request uses `NetworkFirst` (try the network, 5s timeout, fall back to
+  (matched first, before the catch-all rule below) is `NetworkOnly` — a
+  cached copy is keyed by URL, which is the same whoever is asking, so it
+  used to answer with the previous person's schedule after a profile
+  switch; `offlineSchedule.ts` (below) keeps the one offline copy instead.
+  Every other `/api/*` request uses `NetworkFirst` (try the network, 5s timeout, fall back to
   the last successful response when offline — this is the "check
   schedules with patchy gym WiFi" case from the Design Principles above)
   and images use `CacheFirst`. The app shell (JS/CSS/HTML) is precached,
@@ -3316,25 +3317,42 @@ via `vite-plugin-pwa` (`app/vite.config.ts`):
 - `navigateFallbackDenylist` excludes `/api/` paths from the SPA
   navigation fallback (not that this matters much in practice — `/api`
   calls are `fetch`, not page navigations — but keeps the rule explicit).
-- **Schedule entries specifically get a second, more reliable offline
-  cache on top of the Workbox one above** (`app/src/utils/
+- **The phone holds one person's data at a time**: `nk-person` in
+  `localStorage` says whose (`personKey(user)` in
+  `app/src/utils/localData.ts`: the account and who it's acting as).
+  `AuthContext.tsx`'s `enterAs()` — app start, login, registration,
+  profile switch — compares it with who the app is about to show, and if
+  that's anyone else `clearLocalData()` deletes the API and image caches
+  and the saved schedule first; logging out always does. Anything new that
+  keeps personal data on the phone has to be cleared there too. After
+  clearing, `saveSignedIn()` puts the answer to `/auth/me` back, which is
+  what the app starts from offline. Logging out takes effect
+  on the phone first and tells the server second, so it works offline —
+  the session is then ended at the next start (`nk-logout-pending`).
+- **Schedule entries have their own offline copy** (`app/src/utils/
   offlineSchedule.ts`) — deliberately entries only, no media (an event's
   own JSON never embeds media, just a `has_media` flag; the media itself
-  lives in a separate gallery fetched on demand). The Workbox cache above
-  is keyed by the exact request URL, which bakes in `Schedule.tsx`'s
-  sliding `from`/`to` lazy-load window — since that window shifts by date
-  every day, a cache hit for "today's" query isn't reliable even if
-  similar data was fetched yesterday. `offlineSchedule.ts` instead keeps
-  a flat, `localStorage`-backed list of every event object already seen,
-  keyed by `id` (capped at 500, pruned to keep soonest-upcoming and
+  lives in a separate gallery fetched on demand). It's a flat,
+  `localStorage`-backed list of every event object already seen, keyed by
+  `id` (capped at 500, pruned to keep soonest-upcoming and
   most-recently-past first if it ever grows past that), so anything
-  previously loaded stays available regardless of which window it was
-  originally fetched under. `ScheduleManager`'s `load()`,
-  `loadMorePast()`, and `loadMoreFuture()` all call
-  `mergeIntoCachedSchedule` on every successful fetch, and on a failed
-  fetch (`.catch`) fall back to `loadCachedSchedule().filter(...)` for
-  the requested date range instead of leaving the page blank or the
-  scroll window stuck. A `useState` `offline` flag drives a small amber
+  previously loaded stays available regardless of which sliding
+  `from`/`to` window it was originally fetched under. It holds one
+  person's schedule at a time, tagged with the same `personKey(user)`;
+  reading it as anyone else returns nothing. That string is also
+  `ScheduleManager`'s `key`, so switching profile starts the whole page
+  from scratch. `load()`, `loadMorePast()` and `loadMoreFuture()` all go
+  through `fetchBetween(from, to)`, whose answer replaces everything the
+  page had for those dates, and an effect does the same to the saved copy
+  whenever the list changes (marks included) — so a class that was called
+  off doesn't come back offline. When a fetch fails, they fall back to
+  `loadCachedSchedule(owner).filter(...)` for the requested date range
+  instead of leaving the page blank or the scroll window stuck; `load()`
+  does the same after 8 seconds without an answer. An answer can come
+  long after that, so it only ever touches its own dates, and
+  `fetchBetween()` asks again if something was changed on the page
+  meanwhile (`changeEvents()` counts). A `useState` `offline`
+  flag drives a small amber
   banner ("Offline — showing saved schedule") above the sticky header
   when a cached fallback is actually being shown; the initial-mount
   effect also listens for the browser's `online` event and re-runs
@@ -3624,6 +3642,15 @@ up rows no endpoint reaches. Not part of the deploy workflow yet.
   locally, repo secrets in CI) — a dedicated test account, not a real
   coach/athlete's login. Neither suite ever creates, edits, or deletes
   data, so both are safe to run directly against production.
+
+### Browser tests on a local copy
+
+`npm run test:local` in `app/` builds the app and runs
+`app/tests/local/*.spec.ts` (`playwright.local.config.ts`). `startApp()`
+(`app/tests/local/app.ts`) serves that build, service worker included, in
+front of the API tests' `startApi()`, so these tests can create, change
+and delete whatever they need — which is why they live apart from
+`tests/e2e`, the suite every deploy runs against production.
 
 ### Manual deploy
 

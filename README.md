@@ -41,6 +41,14 @@ They use the host, user and password from `api/.env`. That user has to be
 allowed to create databases, once per machine:
 `sudo -u postgres psql -c 'ALTER ROLE nadakarate CREATEDB'`.
 
+Browser tests — the production build, service worker included, in front of
+the same kind of throwaway API:
+
+```bash
+cd app
+npm run test:local
+```
+
 Read-only smoke tests — safe to run against production, nothing creates,
 edits, or deletes data:
 
