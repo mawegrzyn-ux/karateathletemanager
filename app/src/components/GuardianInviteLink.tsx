@@ -7,7 +7,8 @@ import { Spinner, Toast } from "./ui";
 // pre-linked) or paste it into their own existing profile to link -
 // same generate/regenerate/revoke shape as JoinLink (admin/Clubs.tsx),
 // since like a club's join link this is multi-use and never expires,
-// unlike the single-recipient ProfileInviteLink. `endpoint` is the
+// unlike the single-recipient ProfileInviteLink. Removing one of the
+// guardians does end it. `endpoint` is the
 // athlete's own `/:id/guardian-invite-link` route.
 export function GuardianInviteLink({ endpoint }: { endpoint: string }) {
   const api = useApi();

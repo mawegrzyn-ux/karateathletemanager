@@ -31,11 +31,11 @@ const ROLE_LABELS: Record<SwitchableRole, string> = {
 // Shared by Profile.tsx's own "Acting as" widget and the bottom nav's
 // press-and-hold/swipe-up quick switcher (App.tsx) - single source of
 // truth for "what can this account switch to" so the two surfaces can't
-// drift on that logic. Fetches fetchMyProfiles() automatically whenever
-// the account has any linked profile id, same as Profile.tsx always did
-// on its own mount - now also happens once at the Shell level (which
-// wraps every authenticated page) so the nav's long-press/swipe can know
-// canSwitch without a per-gesture fetch.
+// drift on that logic. Fetches fetchMyProfiles() whenever the account has
+// any linked profile id, and again each time the account changes - it may
+// just have been linked to another. That happens at the Shell level too
+// (which wraps every authenticated page) so the nav's long-press/swipe can
+// know canSwitch without a per-gesture fetch.
 export function useProfileSwitching() {
   const { user, switchRole, fetchMyProfiles } = useAuth();
   const [profiles, setProfiles] = useState<{
@@ -49,7 +49,7 @@ export function useProfileSwitching() {
       fetchMyProfiles().then(setProfiles);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.athlete_id, user?.coach_id, user?.referee_id]);
+  }, [user]);
 
   const profilesByRole: Record<SwitchableRole, ProfileRecord[]> = {
     athlete: profiles.athletes,

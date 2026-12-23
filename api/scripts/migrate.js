@@ -1386,6 +1386,12 @@ const migrations = [
   `ALTER TABLE nk_users DROP CONSTRAINT IF EXISTS nk_users_role_check`,
   `ALTER TABLE nk_users ADD CONSTRAINT nk_users_role_check
      CHECK (role IN ('admin', 'coach', 'athlete', 'referee'))`,
+
+  // Whoever is in has had what they asked for when they signed up. From here
+  // on activateUser() clears these itself.
+  `UPDATE nk_users
+     SET wants_athlete = FALSE, wants_coach = FALSE, wants_referee = FALSE
+     WHERE status = 'active' AND (wants_athlete OR wants_coach OR wants_referee)`,
 ];
 
 // Each statement runs in its own transaction rather than one big

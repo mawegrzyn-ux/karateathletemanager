@@ -1,6 +1,8 @@
 const crypto = require("crypto");
 const pool = require("../db/pool");
+const transaction = require("../db/transaction");
 const { PROFILE_TYPES } = require("./profileTypes");
+const { settleActiveProfile } = require("./activeProfile");
 
 const INVITE_TTL_INTERVAL = "14 days";
 
@@ -67,17 +69,28 @@ async function consumeInviteToken(client, token) {
 // Deletes an athlete/coach/referee along with any invite still waiting for
 // them - profile_id has no foreign key to cascade from (it points at one of
 // three tables), and an invite for someone who's gone is a link that can
-// only fail. One statement, so it's both or neither. Returns whether there
-// was anyone to delete.
+// only fail. Accounts linked to them move on first, while it still shows
+// which ones were acting as them. Returns whether there was anyone to delete.
 async function deleteProfile(profileType, profileId) {
-  const { rowCount } = await pool.query(
-    `WITH unused_invite AS (
-       DELETE FROM nk_profile_invites WHERE profile_type = $1 AND profile_id = $2
-     )
-     DELETE FROM ${PROFILE_TYPES[profileType].table} WHERE id = $2`,
-    [profileType, profileId]
-  );
-  return rowCount > 0;
+  const { table, idColumn, userTable } = PROFILE_TYPES[profileType];
+  return transaction(async (client) => {
+    const { rows: accounts } = await client.query(
+      `DELETE FROM ${userTable} WHERE ${idColumn} = $1 RETURNING user_id`,
+      [profileId]
+    );
+    for (const { user_id } of accounts) {
+      await settleActiveProfile(client, user_id);
+    }
+    await client.query(
+      `DELETE FROM nk_profile_invites WHERE profile_type = $1 AND profile_id = $2`,
+      [profileType, profileId]
+    );
+    const { rowCount } = await client.query(
+      `DELETE FROM ${table} WHERE id = $1`,
+      [profileId]
+    );
+    return rowCount > 0;
+  });
 }
 
 module.exports = {
