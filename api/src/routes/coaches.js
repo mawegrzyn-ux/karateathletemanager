@@ -176,11 +176,10 @@ router.delete(
   })
 );
 
-// Invite link: lets an admin/club-admin generate a shareable registration
-// link for this specific coach record, so whoever it belongs to can
-// create their own login pre-linked to it (and, optionally, pre-joined to
-// a club) - see POST /auth/register's invite_token handling for how the
-// link is consumed.
+// Invite link: lets an admin generate a shareable registration link for
+// this specific coach record, so whoever it belongs to can create their own
+// login pre-linked to it (and, optionally, pre-joined to a club) - see POST
+// /auth/register's invite_token handling for how the link is consumed.
 router.get(
   "/:id/invite-link",
   asyncHandler(async (req, res) => {

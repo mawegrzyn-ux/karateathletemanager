@@ -106,3 +106,32 @@ test("an invite for someone who no longer exists says so", async () => {
   assert.equal(status, 400, api.output());
   assert.equal(body.error.message, "Invalid or expired invite link");
 });
+
+test("a club admin can invite their athletes, but not a coach", async () => {
+  const hana = await createPerson("coach", "Hana");
+  const marcus = await createPerson("coach", "Marcus");
+  const mia = await createPerson("athlete", "Mia");
+  const members = `/admin/clubs/${clubId}`;
+  await api.admin.put(`${members}/athletes`, { athleteIds: [mia.id] });
+  await api.admin.put(`${members}/coaches`, { coachIds: [hana.id, marcus.id] });
+  await api.admin.patch(`${members}/coaches/${hana.id}`, { is_admin: true });
+
+  const clubAdmin = api.session();
+  await clubAdmin.post("/auth/register", {
+    invite_token: await invite("coach", hana, "runs-a-club@example.com"),
+    password: PASSWORD,
+  });
+
+  const body = { email: "someone@example.com", club_id: clubId };
+  const forMia = await clubAdmin.post(`/athletes/${mia.id}/invite-link`, body);
+  assert.equal(forMia.status, 200);
+
+  // It would sign them in as Marcus, in every club he belongs to.
+  for (const clubToJoin of [clubId, undefined]) {
+    const forMarcus = await clubAdmin.post(
+      `/admin/coaches/${marcus.id}/invite-link`,
+      { ...body, club_id: clubToJoin }
+    );
+    assert.equal(forMarcus.status, 403);
+  }
+});

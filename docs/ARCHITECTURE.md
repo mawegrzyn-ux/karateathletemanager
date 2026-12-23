@@ -2466,9 +2466,9 @@ still `'pending'`, staged on `nk_users` itself the same way
 ### Profile invite links
 
 A different problem from the club join link above: that one lets a
-stranger self-register as a brand-new athlete. This one lets an admin or
-club admin invite a specific *existing* `nk_athletes`/`nk_coaches`/
-`nk_referees` record (added to the roster ahead of time, with no login of
+stranger self-register as a brand-new athlete. This one lets an admin
+(for an athlete, also a club admin) invite a specific *existing*
+`nk_athletes`/`nk_coaches`/`nk_referees` record (added to the roster ahead of time, with no login of
 its own yet) to get its own account — pre-linked to that exact profile,
 optionally pre-joined to a club, and approved immediately rather than
 landing in `pending`. There's no mailer anywhere in this app (checked —
@@ -2500,13 +2500,13 @@ copy and share themselves, not an actual sent email.
   from a submitted `{email, club_id?}`, or revoke it.
 - **Permission**: `canManageProfileInvite(user, profileType, profileId,
   clubId)` in `permissions.js` — a global admin always can. A club-admin
-  coach can, for an athlete/coach, if either the profile already belongs
-  to a club they administer, *or* the invite's own target `club_id` is
-  one they administer (covers inviting someone brand new straight into
-  your own club, which the "already a member" check alone couldn't).
-  Referees have no club-membership concept anywhere else in the app, so
-  there's no club-admin path for them at all — inviting a referee is
-  always admin-only, matching `referees.js`'s existing POST/DELETE.
+  coach can, for an athlete, if either they already belong to a club the
+  coach administers, *or* the invite's own target `club_id` is one the
+  coach administers (covers inviting someone brand new straight into your
+  own club, which the "already a member" check alone couldn't). Inviting a
+  coach or a referee is always admin-only: whoever opens the link *is* that
+  person from then on, in every club a coach belongs to, and referees have
+  no club-membership concept anywhere else in the app.
 - `GET /api/public/invites/:token` (`publicProfileInvites.js`,
   unauthenticated, same reasoning as `publicJoin.js`) resolves a token to
   the invited profile's name, type, and club name (if any) — never

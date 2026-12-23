@@ -127,23 +127,21 @@ async function isEnrollmentManager(user, enrollment) {
 }
 
 // Who can generate a profile-invite link for a given athlete/coach/referee.
-// Referees have no club-membership concept anywhere else in the app, so
-// there's no club-admin angle for them - only a global admin can invite
-// one. For athletes/coaches, a club admin can invite either an existing
-// member of a club they administer, or (since the whole point of an
-// invite can be onboarding someone brand new) anyone at all as long as
-// the invite's own target club is one they administer.
+// Whoever opens it is that person from then on. A coach can belong to clubs
+// the inviter has no say in, and referees have no club-membership concept
+// anywhere else in the app, so only a global admin can invite either. An
+// athlete can also be invited by a club admin: an existing member of a club
+// they administer, or (since the whole point of an invite can be onboarding
+// someone brand new) anyone at all as long as the invite's own target club
+// is one they administer.
 async function canManageProfileInvite(user, profileType, profileId, clubId) {
   if (user.is_admin) return true;
-  if (profileType === "referee" || !user.coach_id) return false;
+  if (profileType !== "athlete" || !user.coach_id) return false;
 
-  const membershipTable =
-    profileType === "athlete" ? "nk_athlete_clubs" : "nk_coach_clubs";
-  const idColumn = profileType === "athlete" ? "athlete_id" : "coach_id";
   const { rows } = await pool.query(
-    `SELECT 1 FROM ${membershipTable} pc
-     JOIN nk_coach_clubs cc ON cc.club_id = pc.club_id
-     WHERE pc.${idColumn} = $1 AND cc.coach_id = $2 AND cc.is_admin = TRUE`,
+    `SELECT 1 FROM nk_athlete_clubs ac
+     JOIN nk_coach_clubs cc ON cc.club_id = ac.club_id
+     WHERE ac.athlete_id = $1 AND cc.coach_id = $2 AND cc.is_admin = TRUE`,
     [profileId, user.coach_id]
   );
   if (rows.length > 0) return true;

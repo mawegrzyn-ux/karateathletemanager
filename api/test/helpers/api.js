@@ -34,11 +34,6 @@ async function onServer(sql) {
   await client.connect();
   try {
     await client.query(sql);
-  } catch (err) {
-    if (err.code === "42501") {
-      err.message += ` - the tests need it: ALTER ROLE ${process.env.DB_USER} CREATEDB;`;
-    }
-    throw err;
   } finally {
     await client.end();
   }
@@ -115,7 +110,12 @@ async function startApi() {
     JWT_SECRET: "only-used-by-the-tests",
   };
 
-  await onServer(`CREATE DATABASE ${database}`);
+  await onServer(`CREATE DATABASE ${database}`).catch((err) => {
+    if (err.code === "42501") {
+      err.message += ` - the tests need it: ALTER ROLE ${process.env.DB_USER} CREATEDB;`;
+    }
+    throw err;
+  });
   const db = new Pool(connection(database));
   let server = null;
   let output = "";
@@ -127,7 +127,9 @@ async function startApi() {
       await exited;
     }
     await db.end();
-    await onServer(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`);
+    // Not WITH (FORCE): Postgres may be vacuuming in there, and that would
+    // take the right to end its processes. A plain DROP stops that by itself.
+    await onServer(`DROP DATABASE IF EXISTS ${database}`);
   }
 
   try {
