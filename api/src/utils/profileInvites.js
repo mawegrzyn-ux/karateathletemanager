@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const pool = require("../db/pool");
+const { PROFILE_TYPES } = require("./profileTypes");
 
 const INVITE_TTL_INTERVAL = "14 days";
 
@@ -63,10 +64,27 @@ async function consumeInviteToken(client, token) {
   await client.query(`DELETE FROM nk_profile_invites WHERE token = $1`, [token]);
 }
 
+// Deletes an athlete/coach/referee along with any invite still waiting for
+// them - profile_id has no foreign key to cascade from (it points at one of
+// three tables), and an invite for someone who's gone is a link that can
+// only fail. One statement, so it's both or neither. Returns whether there
+// was anyone to delete.
+async function deleteProfile(profileType, profileId) {
+  const { rowCount } = await pool.query(
+    `WITH unused_invite AS (
+       DELETE FROM nk_profile_invites WHERE profile_type = $1 AND profile_id = $2
+     )
+     DELETE FROM ${PROFILE_TYPES[profileType].table} WHERE id = $2`,
+    [profileType, profileId]
+  );
+  return rowCount > 0;
+}
+
 module.exports = {
   getInvite,
   createInvite,
   deleteInvite,
   findInviteByToken,
   consumeInviteToken,
+  deleteProfile,
 };

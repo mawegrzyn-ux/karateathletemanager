@@ -37,6 +37,7 @@ Domain: nadakarate.com
 │   ├── .env.example            # Template for .env
 │   ├── scripts/
 │   │   └── migrate.js          # Database migration script
+│   ├── test/                   # API tests (npm test)
 │   └── src/
 │       ├── index.js            # Express entry point (port 3001)
 │       ├── db/
@@ -2485,7 +2486,12 @@ copy and share themselves, not an actual sent email.
   "regenerate replaces" convention as `nk_clubs.join_token`; unlike that
   token, an invite expires (14 days — `api/src/utils/profileInvites.js`'s
   `INVITE_TTL_INTERVAL`) since it's tied to one specific recipient rather
-  than shared indefinitely.
+  than shared indefinitely. Deleting the person deletes their unused
+  invite in the same statement (`deleteProfile` in `profileInvites.js`,
+  used by all three profile `DELETE` routes), since there's no foreign
+  key to do it. Which tables go with which `profile_type` is one map,
+  `api/src/utils/profileTypes.js` — never build a table name from the
+  type, "coach" + "s" isn't "coaches".
 - `GET/POST/DELETE /api/athletes/:id/invite-link`,
   `/api/admin/coaches/:id/invite-link`, and
   `/api/admin/referees/:id/invite-link` (thin wrappers in each profile's
@@ -3588,6 +3594,16 @@ them and notice a new precache manifest. Those two are now carved out
 with their own `Cache-Control: no-cache` `location` blocks, so browsers
 still check on their own cadence but at least aren't being told to
 trust a year-old copy.
+
+### API tests
+
+`npm test` in `api/` runs `api/test/*.test.js` with Node's built-in test
+runner. `startApi()` (`api/test/helpers/api.js`) creates an empty database
+(`nk_test_…`), runs the real `scripts/migrate.js` on it, starts the real
+`src/index.js` on a free port and registers an admin; `stop()` drops the
+database again. Tests drive it over HTTP the way the app does
+(`api.admin`, `api.session()`), with `api.query()` for checking or setting
+up rows no endpoint reaches. Not part of the deploy workflow yet.
 
 ### Smoke tests
 

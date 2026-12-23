@@ -1,14 +1,9 @@
 const { Router } = require("express");
 const pool = require("../db/pool");
 const asyncHandler = require("../utils/asyncHandler");
+const { PROFILE_TYPES } = require("../utils/profileTypes");
 
 const router = Router();
-
-const PROFILE_TABLES = {
-  athlete: "nk_athletes",
-  coach: "nk_coaches",
-  referee: "nk_referees",
-};
 
 // Resolves a profile-invite token to the invited person's name (and, if
 // the invite carries one, the club they'll join) so the (pre-session)
@@ -32,7 +27,7 @@ router.get(
     }
 
     const invite = rows[0];
-    const table = PROFILE_TABLES[invite.profile_type];
+    const { table } = PROFILE_TYPES[invite.profile_type];
     const { rows: profileRows } = await pool.query(
       `SELECT first_name, last_name FROM ${table} WHERE id = $1`,
       [invite.profile_id]
