@@ -9,7 +9,7 @@ const {
   resolveAthleteIds,
 } = require("../utils/permissions");
 const googleCalendar = require("../utils/googleCalendar");
-const { moduleItemTitle } = require("../utils/moduleItems");
+const { eventItemFor, sessionsToCopy } = require("../utils/moduleItems");
 
 // Fires a Google Calendar sync without ever blocking or failing the
 // caller's own response - a Google API hiccup must never break the
@@ -232,28 +232,13 @@ function addMinutesToTime(time, minutes) {
 // just distinct enough to keep the module's own ordering when the
 // itinerary sorts by item_date/start_time. time_is_placeholder says so,
 // until a coach sets a time.
-// `preloadedItems`, when given, skips the SELECT below - lets a caller
-// that's generating many events from the same handful of modules (e.g.
-// trainingPrograms.js's enroll route, which repeats the same weekday->
-// module mapping every week) fetch each module's items once up front
-// instead of re-querying identically on every occurrence.
 async function copyModuleItemsToEventItems(
   client,
   eventId,
-  moduleId,
+  moduleItems,
   itemDate,
-  eventStartTime,
-  preloadedItems
+  eventStartTime
 ) {
-  const moduleItems =
-    preloadedItems ??
-    (
-      await client.query(
-        `SELECT id, item_type, name, explanation, sets, reps, duration_seconds, distance_meters
-         FROM nk_training_module_items WHERE module_id = $1 ORDER BY position`,
-        [moduleId]
-      )
-    ).rows;
   let cursor = eventStartTime || "09:00";
   for (const mi of moduleItems) {
     const start = cursor;
@@ -261,21 +246,13 @@ async function copyModuleItemsToEventItems(
       ? Math.max(1, Math.ceil(mi.duration_seconds / 60))
       : 1;
     const end = addMinutesToTime(start, durationMinutes);
+    const { item_type, title, notes } = eventItemFor(mi);
     await client.query(
       `INSERT INTO nk_event_items
          (event_id, item_type, title, item_date, start_time, end_time,
           time_is_placeholder, notes, training_module_item_id)
        VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8)`,
-      [
-        eventId,
-        mi.item_type === "rest" ? "rest" : "training",
-        moduleItemTitle(mi),
-        itemDate,
-        start,
-        end,
-        mi.explanation,
-        mi.id ?? null,
-      ]
+      [eventId, item_type, title, itemDate, start, end, notes, mi.id ?? null]
     );
     cursor = end;
   }
@@ -659,6 +636,10 @@ router.post(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      const [session] =
+        event_type === "training" && training_module_id
+          ? (await sessionsToCopy(client, [training_module_id])).values()
+          : [];
       const events = [];
       for (const occurrenceStart of startDates) {
         const occurrenceEnd = toDateStr(addUTCDays(occurrenceStart, spanDays));
@@ -693,11 +674,11 @@ router.post(
             [event.id, athleteId]
           );
         }
-        if (event_type === "training" && training_module_id) {
+        if (session) {
           await copyModuleItemsToEventItems(
             client,
             event.id,
-            training_module_id,
+            session.items,
             occurrenceStart,
             start_time
           );

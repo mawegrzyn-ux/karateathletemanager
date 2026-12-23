@@ -559,15 +559,29 @@ coach-run attendance) — this is personal athlete itinerary planning.
   plan is an ordered sequence of `nk_training_module_items`
   (`module_id`, `position`, `item_type` — `exercise` or `rest`, `name`,
   `explanation`, `video_url`, `image_url`, `sets`, `reps`,
-  `duration_seconds`, `distance_meters`), replaced as a whole unit on
-  write (same pattern as club membership `PUT`s). An `exercise` item
-  carries its own name/explanation/optional video and/or image link,
-  and is measured by exactly one of: `sets`+`reps`, `duration_seconds`
-  (time), or `distance_meters` (e.g. a 400m sprint or 5000m run) — never
-  more than one of the three; a `rest` item just carries
-  `duration_seconds`. The wizard's "Measured by" select
+  `duration_seconds`, `distance_meters`). Once a session exists, its
+  exercises are changed one at a time (`PATCH`/`DELETE
+  /:id/items/:itemId`, `PUT /:id/item-order`), never as a whole list:
+  scheduled events point at these rows and lose an exercise's picture,
+  video and dose when one is written anew. `PATCH /:id` refuses `items`
+  (`409`) for that reason; only an app from before December 2026 sends
+  them. The editor saves through `useSessionSaves`
+  (`app/src/hooks/useSessionSaves.ts`): only the fields that changed, so
+  that two coaches in the same session don't undo each other's work, and
+  what doesn't get through goes along with the next change that does. An
+  exercise the app adds gets a name from the app (`app_key`, "new-…"),
+  which works in place of its id. Requests list the ones that may not have
+  arrived yet as `added`, and the server adds those that are missing, so
+  nothing waits for an answer and nothing is added twice. An
+  `exercise` item carries its own name/explanation/optional video and/or
+  image link, and is measured by `sets`+`reps`, `duration_seconds`
+  (time), or `distance_meters` (e.g. a 400m sprint or 5000m run); a
+  `rest` item just carries `duration_seconds`. The wizard's "Measured by" select
   (`ItemStageContent`'s `"measure"` stage) picks which of the three the
-  "details" stage that follows asks for. Validation is lenient — only
+  "details" stage that follows asks for. Osu can write more than that
+  ("3 × 30 s", a rest with an explanation): the wizard then shows those
+  fields too and keeps them until the type or measure is changed
+  (`fieldsInUse`). Validation is lenient — only
   `item_type` is required, so a plan (including an exercise's name) can
   be built up field-by-field without every in-progress item needing to
   be fully filled in yet — but `sets` (max 50), `reps` (max 1000),
@@ -949,11 +963,14 @@ coach-run attendance) — this is personal athlete itinerary planning.
   module from the default list without losing it or breaking any
   event/item that still links to it. The list row's icon-only action
   (`admin/TrainingModules.tsx`) is an archive/unarchive toggle (📦 / 📤, a
-  plain `PATCH { archived }` via the same generic `updateModule`) rather
+  plain `PATCH { archived }` via `useSessionSaves`) rather
   than a delete — archiving is reversible so it needs no confirm step,
   unlike `DeleteButton`. Actual deletion moved into `EditModuleWizard`'s
   general-info screen as a full `DeleteButton` (not `iconOnly`), the only
-  place it's reachable from now. An archived module's row content area
+  place it's reachable from now, and is refused (`409`, "Used by 3
+  upcoming events and 1 programme. Archive it instead.") for a module
+  that an event which isn't over yet or a programme uses (`usedBy`,
+  `trainingModules.js`). An archived module's row content area
   also gets a `bg-stone-100` tint (vs. plain white otherwise) so archived
   status is visible on the tile itself, not just via its "Archived"
   `Badge`.
@@ -2285,7 +2302,12 @@ third-party OAuth.
     (`Schedule.tsx`) opens the editor that fits. The linked exercise gives
     the picture and video; a title or note that a coach changes on just
     this event is what its athletes read, in the opened item and in the
-    player (`exerciseOnEvent`, `TrainingModuleView.tsx`). Item times aren't
+    player (`exerciseOnEvent`, `TrainingModuleView.tsx`). The copies follow
+    the library: saving a module refreshes them on events from today on
+    (`updateEventItems`, `moduleItems.js`), except where a coach has
+    changed them on the event. Past events keep their words. An exercise
+    added to a module later isn't added to its events, and one that is
+    removed leaves its title and notes on them. Item times aren't
     meant to be realistic per-exercise scheduling - `start_time`/`end_time`
     are NOT NULL, so each item gets a placeholder, stepping forward one
     minute per item (or by the exercise's own `duration_seconds` rounded
@@ -2798,7 +2820,7 @@ never drift apart on what a tool does or what it's called:
   any other video URL just shows as plain text), `list_training_session_types`,
   and `create_training_session` (builds a session - title/explanation/type +
   an ordered list of exercise/rest items - in one call, mirroring
-  `trainingModules.js`'s own `insertItems` validation directly since this
+  `trainingModules.js`'s own `checkItem` validation directly since this
   file talks to the DB rather than through the HTTP routes; still writes to
   `nk_training_modules`/`nk_training_module_items` internally, but every
   name and field Osu itself sees - tool names, JSON keys, and its own
