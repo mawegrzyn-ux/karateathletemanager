@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
 import { Spinner, Drawer, AddButton, DeleteButton, Field, Badge, Toast } from "../../components/ui";
+import { shortDateLabel } from "../../utils/dates";
 
 // Matches Schedule.tsx's own WEEKDAY_LABELS ordering (Sun-first) and the
 // nk_events.weekday / EXTRACT(DOW) convention the backend already uses -
@@ -466,7 +467,7 @@ function EnrollmentDrawer({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-stone-600">
-        Started {enrollment.start_date}
+        Started {shortDateLabel(enrollment.start_date)}
       </p>
 
       <div className="flex flex-col gap-1">
@@ -483,7 +484,7 @@ function EnrollmentDrawer({
             }`}
           >
             <span>{e.title}</span>
-            <span className="text-sm">{e.start_date}</span>
+            <span className="text-sm">{shortDateLabel(e.start_date)}</span>
           </button>
         ))}
       </div>
@@ -707,7 +708,9 @@ export default function TrainingProgrammesTab() {
               className="flex min-h-[44px] flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left shadow-card"
             >
               <span className="font-medium">{e.program_title ?? "Training programme"}</span>
-              <span className="text-xs text-stone-500">Started {e.start_date}</span>
+              <span className="text-xs text-stone-500">
+                Started {shortDateLabel(e.start_date)}
+              </span>
             </button>
           ))}
         </div>

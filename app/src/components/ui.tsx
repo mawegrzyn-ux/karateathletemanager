@@ -541,27 +541,57 @@ export function Field({
   );
 }
 
-// A shared allowlist for any rich-text field in the app (currently a
-// training module exercise's explanation) - bold/italic/lists/line
-// breaks only, no links/images/scripts/attributes. Used both when saving
-// from RichTextField and again at render time in RichText, so content
-// written directly to the database (e.g. by Osu's create_training_session
-// tool, which is told to use this same small tag set) is just as safe as
-// anything typed through the editor.
+// A shared allowlist for any rich-text field in the app (a training module
+// exercise's explanation, and the itinerary notes copied from one) -
+// bold/italic/lists/line breaks only, no links/images/scripts/attributes.
+// Used both when saving from RichTextField and again at render time in
+// RichText, so content written directly to the database (e.g. by Osu's
+// create_training_session tool, which is told to use this same small tag
+// set) is just as safe as anything typed through the editor.
 const RICH_TEXT_ALLOWED_TAGS = ["b", "strong", "i", "em", "ul", "ol", "li", "br", "p"];
 
-export function sanitizeRichText(html: string): string {
-  return DOMPurify.sanitize(html, {
-    ALLOWED_TAGS: RICH_TEXT_ALLOWED_TAGS,
-    ALLOWED_ATTR: [],
-  });
+// Text typed into a plain field, and explanations from before they had an
+// editor, have no tags: those show as typed, line breaks included. Only
+// names of real tags count, so that <p.jones@club.org> stays an address,
+// and also ones that aren't allowed: those are to be taken out, not read.
+const RICH_TEXT_PATTERN =
+  /<\/?(?:a|b|blockquote|br|code|div|em|font|h[1-6]|hr|i|img|li|ol|p|pre|s|small|span|strike|strong|sub|sup|table|tbody|td|th|thead|tr|u|ul)(?=[\s/>])[^>]*>|&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]+);/i;
+
+export function isRichText(value: string | null | undefined): boolean {
+  return !!value && RICH_TEXT_PATTERN.test(value);
 }
 
-// Read-only rendering of a sanitized rich-text value (an exercise's
-// explanation) - the `[&_ul]:...` arbitrary-variant selectors restore
-// list bullets/numbers Tailwind's preflight otherwise strips, since this
-// content's <ul>/<ol> tags come from dangerouslySetInnerHTML rather than
-// JSX we could put a class directly on.
+// For a stored value, which can be either.
+export function sanitizeRichText(value: string): string {
+  return sanitizeHtml(
+    isRichText(value)
+      ? value
+      : value
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/\r?\n/g, "<br>")
+  );
+}
+
+// For what comes out of the editor, which is always HTML: pasted words with
+// nothing but a <span> around them too.
+function sanitizeHtml(html: string): string {
+  return DOMPurify.sanitize(
+    html
+      // The editor puts each new line in a <div>, which isn't on the list:
+      // without this the lines run together.
+      .replace(/<(\/?)div\b[^>]*>/gi, "<$1p>")
+      // A space in HTML, but a new line once no tag is left around it.
+      .replace(/\s*\n\s*/g, " "),
+    { ALLOWED_TAGS: RICH_TEXT_ALLOWED_TAGS, ALLOWED_ATTR: [] }
+  );
+}
+
+// Read-only rendering of a rich-text value, or of plain text where a field
+// can hold either (an itinerary item's notes) - the `[&_ul]:...`
+// arbitrary-variant selectors restore list bullets/numbers Tailwind's
+// preflight otherwise strips, since this content's <ul>/<ol> tags come from
+// dangerouslySetInnerHTML rather than JSX we could put a class directly on.
 export function RichText({
   html,
   className = "text-sm text-stone-600",
@@ -585,12 +615,12 @@ export function RichText({
 // style. Saves (onChange) on blur, same auto-save-per-field convention as
 // every other input in the app - no separate Save button.
 //
-// The contentEditable div's initial content is set once via
-// dangerouslySetInnerHTML from a ref (not the `value` prop directly) so
-// that a parent re-render never overwrites what the user is mid-typing;
-// it's only ever updated again from onBlur's own sanitized-html result,
-// keeping the DOM and the ref in sync without fighting the browser's own
-// editing of the node. Don't wrap this in <Field> for the same reason
+// The contentEditable div gets its content from React once, when it opens
+// (not from the `value` prop directly), so that a parent re-render, such as
+// the answer to an earlier save, never overwrites what the user is typing.
+// After that only onBlur writes to it: the text as it's saved. That is
+// compared with `value`, so a save that failed is tried again the next
+// time. Don't wrap this in <Field> for the same reason
 // DateTimeField isn't: the toolbar buttons are separate interactive
 // controls from the editable area itself, and a <label> wrapping more
 // than one control re-fires its click-forwarding unpredictably.
@@ -604,7 +634,7 @@ export function RichTextField({
   onChange: (html: string) => void;
 }) {
   const editorRef = useRef<HTMLDivElement>(null);
-  const lastSavedHtml = useRef(sanitizeRichText(value ?? ""));
+  const [initialHtml] = useState(() => sanitizeRichText(value ?? ""));
 
   function exec(command: string) {
     editorRef.current?.focus();
@@ -612,11 +642,14 @@ export function RichTextField({
   }
 
   function handleBlur() {
-    const html = sanitizeRichText(editorRef.current?.innerHTML ?? "");
-    if (html !== lastSavedHtml.current) {
-      lastSavedHtml.current = html;
-      onChange(html);
-    }
+    const editor = editorRef.current;
+    if (!editor) return;
+    // Browsers leave a <br> behind in an emptied editor.
+    const html = editor.textContent?.trim()
+      ? sanitizeHtml(editor.innerHTML)
+      : "";
+    if (editor.innerHTML !== html) editor.innerHTML = html;
+    if (html !== sanitizeRichText(value ?? "")) onChange(html);
   }
 
   return (
@@ -665,7 +698,7 @@ export function RichTextField({
         contentEditable
         suppressContentEditableWarning
         onBlur={handleBlur}
-        dangerouslySetInnerHTML={{ __html: lastSavedHtml.current }}
+        dangerouslySetInnerHTML={{ __html: initialHtml }}
         className="min-h-[88px] rounded-b-xl border border-stone-300 px-3 py-2 text-sm [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-5 [&_ol]:pl-5"
       />
     </div>

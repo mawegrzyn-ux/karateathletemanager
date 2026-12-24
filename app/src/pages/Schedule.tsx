@@ -25,6 +25,9 @@ import {
   DurationDial,
   MediaField,
   Modal,
+  RichText,
+  RichTextField,
+  isRichText,
   Toast,
   TypeIcon,
   uploadFile,
@@ -36,8 +39,8 @@ import {
   TrainingModuleView,
   TrainingModuleItemDetail,
   moduleIcon,
+  exerciseOnEvent,
   itemSummary,
-  itemMeasurement,
   type TrainingModule,
   type TrainingModuleItem,
 } from "../components/TrainingModuleView";
@@ -94,6 +97,8 @@ interface EventItem {
   item_date: string;
   start_time: string | null;
   end_time: string | null;
+  // Made up to keep a session's exercises in order, so not worth showing.
+  time_is_placeholder?: boolean | null;
   notes: string | null;
   training_module_id: number | null;
   training_module_item_id: number | null;
@@ -4491,20 +4496,21 @@ function buildPlaybackSteps(
     )
   );
 
-  function exerciseStep(item: EventItem, ex: TrainingModuleItem, key: string) {
+  function exerciseStep(
+    item: EventItem,
+    ex: TrainingModuleItem,
+    key: string,
+    event = { title: itemSummary(ex), notes: null as string | null }
+  ) {
+    const { name, dose, explanation } = exerciseOnEvent(ex, event);
     return {
       key,
       itemId: item.id,
-      name:
-        ex.item_type === "rest"
-          ? ex.duration_seconds
-            ? `Rest ${ex.duration_seconds}s`
-            : "Rest"
-          : ex.name?.trim() || "Untitled exercise",
-      measurement: itemMeasurement(ex),
+      name,
+      measurement: dose,
       video_url: ex.video_url,
       image_url: ex.image_url,
-      explanation: ex.explanation,
+      explanation,
     };
   }
 
@@ -4527,7 +4533,9 @@ function buildPlaybackSteps(
         .flatMap((m) => m.items)
         .find((mi) => mi.id === item.training_module_item_id);
       steps.push(
-        ex ? exerciseStep(item, ex, `item-${item.id}`) : fallbackStep(item)
+        ex
+          ? exerciseStep(item, ex, `item-${item.id}`, item)
+          : fallbackStep(item)
       );
     } else if (item.training_module_id) {
       const module = modules.find((m) => m.id === item.training_module_id);
@@ -4543,6 +4551,44 @@ function buildPlaybackSteps(
     }
   }
   return steps;
+}
+
+interface NotesFieldProps {
+  value: string;
+  onChange: (notes: string) => void;
+}
+
+// Starts over when a picked exercise brings its own text, but never on top of
+// what somebody has typed here.
+function NotesField({ value, onChange }: NotesFieldProps) {
+  const typed = useRef(false);
+  const opened = useRef(value);
+  if (!typed.current) opened.current = value;
+  return (
+    <div onInput={() => (typed.current = true)}>
+      <NotesEditor key={opened.current} value={value} onChange={onChange} />
+    </div>
+  );
+}
+
+// Typed here, or copied from a session with its formatting: each is edited
+// as what it was when the field opened, whatever is typed into it since.
+function NotesEditor({ value, onChange }: NotesFieldProps) {
+  const [rich] = useState(() => isRichText(value));
+  if (rich) {
+    return <RichTextField label="Notes" value={value} onChange={onChange} />;
+  }
+  return (
+    <Field label="Notes">
+      <textarea
+        defaultValue={value}
+        onBlur={(e) => {
+          if (e.target.value !== value) onChange(e.target.value);
+        }}
+        className="rounded-xl border border-stone-300 px-3 py-2"
+      />
+    </Field>
+  );
 }
 
 function ItemsSection({
@@ -4574,6 +4620,7 @@ function ItemsSection({
   const { user } = useAuth();
   const [adding, setAdding] = useState(false);
   const [addForm, setAddForm] = useState(EMPTY_ITEM_FORM);
+  const [copies, setCopies] = useState(0);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [playbackOpen, setPlaybackOpen] = useState(false);
 
@@ -4595,6 +4642,19 @@ function ItemsSection({
       .filter((mi) => mi.item_type === "exercise")
       .map((mi) => ({ id: mi.id, label: `${itemSummary(mi)} (${m.title})` }))
   );
+
+  const exerciseById = (id: number | null) =>
+    modules.flatMap((m) => m.items).find((mi) => mi.id === id);
+
+  // A picked exercise brings its own title. The server sees to its text, in
+  // place of another one's (PATCH /events/:id/items/:itemId).
+  function pickExercise(id: number | null) {
+    const picked = exerciseById(id);
+    return {
+      training_module_item_id: id,
+      ...(picked ? { title: itemSummary(picked), training_module_id: null } : {}),
+    };
+  }
 
   async function addItem(e: FormEvent) {
     e.preventDefault();
@@ -4717,6 +4777,7 @@ function ItemsSection({
       repeat_until: "",
       repeat_count: 4,
     });
+    setCopies(copies + 1);
     setExpandedId(null);
     setAdding(true);
   }
@@ -4739,6 +4800,7 @@ function ItemsSection({
       <div className="flex flex-col gap-1">
         {sorted.map((item) => {
           const expanded = expandedId === item.id;
+          const exercise = exerciseById(item.training_module_item_id);
           const myStatus =
             user?.role === "athlete" && user.athlete_id
               ? item.athlete_status.find((s) => s.athlete_id === user.athlete_id)
@@ -4857,26 +4919,27 @@ function ItemsSection({
                 </div>
               {expanded && !editable && (
                 <div className="flex flex-col gap-3 border-t border-stone-200 p-3">
-                  <div className="flex items-center gap-2 text-sm text-stone-500">
-                    <span>
-                      {toTimeInput(item.start_time)}
-                      {item.end_time !== item.start_time &&
-                        `–${toTimeInput(item.end_time)}`}
-                    </span>
-                  </div>
-                  {item.notes && !item.training_module_item_id && (
-                    <p className="text-sm text-stone-700">{item.notes}</p>
+                  {!item.time_is_placeholder && (
+                    <div className="flex items-center gap-2 text-sm text-stone-500">
+                      <span>
+                        {toTimeInput(item.start_time)}
+                        {item.end_time !== item.start_time &&
+                          `–${toTimeInput(item.end_time)}`}
+                      </span>
+                    </div>
                   )}
-                  {item.item_type === "training" &&
-                    item.training_module_item_id &&
-                    (() => {
-                      const exercise = modules
-                        .flatMap((m) => m.items)
-                        .find((mi) => mi.id === item.training_module_item_id);
-                      return exercise ? (
-                        <TrainingModuleItemDetail item={exercise} showTitle />
-                      ) : null;
-                    })()}
+                  {exercise ? (
+                    <TrainingModuleItemDetail
+                      item={exercise}
+                      event={item}
+                      showTitle
+                    />
+                  ) : (
+                    <RichText
+                      html={item.notes}
+                      className="text-sm text-stone-700"
+                    />
+                  )}
                   {item.item_type === "training" &&
                     !item.training_module_item_id &&
                     item.training_module_id &&
@@ -4951,17 +5014,10 @@ function ItemsSection({
                       className="min-h-[44px] rounded-xl border border-stone-300 px-3"
                     />
                   </Field>
-                  <Field label="Notes">
-                    <textarea
-                      defaultValue={item.notes ?? ""}
-                      onBlur={(e) => {
-                        if (e.target.value !== (item.notes ?? "")) {
-                          updateItem(item.id, { notes: e.target.value });
-                        }
-                      }}
-                      className="rounded-xl border border-stone-300 px-3 py-2"
-                    />
-                  </Field>
+                  <NotesField
+                    value={item.notes ?? ""}
+                    onChange={(notes) => updateItem(item.id, { notes })}
+                  />
                   {item.item_type === "training" && (
                     <SingleSelectPicker
                       label="Training session"
@@ -4984,18 +5040,7 @@ function ItemsSection({
                       placeholder="Search exercises..."
                       options={exerciseOptions}
                       selectedId={item.training_module_item_id}
-                      onSelect={(id) => {
-                        const picked = id
-                          ? modules
-                              .flatMap((m) => m.items)
-                              .find((mi) => mi.id === id)
-                          : null;
-                        updateItem(item.id, {
-                          training_module_item_id: id,
-                          training_module_id: id ? null : item.training_module_id,
-                          ...(picked ? { title: itemSummary(picked) } : {}),
-                        });
-                      }}
+                      onSelect={(id) => updateItem(item.id, pickExercise(id))}
                     />
                   )}
                   {item.item_type === "kata_performance" && (
@@ -5079,6 +5124,7 @@ function ItemsSection({
 
       {editable && (adding ? (
         <form
+          key={copies}
           onSubmit={addItem}
           className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-3"
         >
@@ -5128,13 +5174,10 @@ function ItemsSection({
               className="min-h-[44px] rounded-xl border border-stone-300 px-3"
             />
           </Field>
-          <Field label="Notes">
-            <textarea
-              value={addForm.notes}
-              onChange={(e) => setAddForm({ ...addForm, notes: e.target.value })}
-              className="rounded-xl border border-stone-300 px-3 py-2"
-            />
-          </Field>
+          <NotesField
+            value={addForm.notes}
+            onChange={(notes) => setAddForm({ ...addForm, notes })}
+          />
 
           {addForm.item_type === "training" && (
             <SingleSelectPicker
@@ -5159,17 +5202,7 @@ function ItemsSection({
               placeholder="Search exercises..."
               options={exerciseOptions}
               selectedId={addForm.training_module_item_id}
-              onSelect={(id) => {
-                const picked = id
-                  ? modules.flatMap((m) => m.items).find((mi) => mi.id === id)
-                  : null;
-                setAddForm({
-                  ...addForm,
-                  training_module_item_id: id,
-                  training_module_id: id ? null : addForm.training_module_id,
-                  title: picked ? itemSummary(picked) : addForm.title,
-                });
-              }}
+              onSelect={(id) => setAddForm({ ...addForm, ...pickExercise(id) })}
             />
           )}
           {addForm.item_type === "kata_performance" && (

@@ -46,30 +46,85 @@ export function moduleIconUrl(
   return module.icon ? null : module.type_icon_url ?? null;
 }
 
-// The measurement portion alone (no name) - "4 × 12", "30s", "50m" - or
-// null for a plain exercise with no sets/reps/duration/distance set.
-// Shared by itemSummary (which prefixes the name) and
-// TrainingModuleItemDetail (which shows the name as its own big title
-// instead, so it needs the measurement on its own).
-export function itemMeasurement(it: TrainingModuleItem) {
-  if (it.item_type === "rest") {
-    return it.duration_seconds ? `${it.duration_seconds}s` : null;
-  }
-  if (it.distance_meters != null) return `${it.distance_meters}m`;
-  if (it.duration_seconds != null && it.sets == null) {
-    return `${it.duration_seconds}s`;
-  }
-  if (it.sets != null && it.reps != null) return `${it.sets} × ${it.reps}`;
-  return null;
+// What an exercise or rest is called and how much of it to do. Every screen
+// uses these three, and so does the server for the titles it gives the
+// exercises of a scheduled session (api/src/utils/moduleItems.js): a change
+// here goes there too.
+type ItemInOneLine = Pick<TrainingModuleItem, "item_type"> &
+  Partial<
+    Pick<
+      TrainingModuleItem,
+      "name" | "sets" | "reps" | "duration_seconds" | "distance_meters"
+    >
+  >;
+
+// "Oi-zuki — 3 × 10", "Rest 1 min"
+export function itemSummary(item: ItemInOneLine) {
+  const dose = formatDose(item);
+  if (item.item_type === "rest") return dose ? `Rest ${dose}` : "Rest";
+  return dose ? `${itemName(item)} — ${dose}` : itemName(item);
 }
 
-export function itemSummary(it: TrainingModuleItem) {
-  if (it.item_type === "rest") {
-    return itemMeasurement(it) ? `Rest ${itemMeasurement(it)}` : "Rest";
-  }
-  const name = it.name?.trim() || "Untitled exercise";
-  const measurement = itemMeasurement(it);
-  return measurement ? `${name} — ${measurement}` : name;
+export function itemName(item: Pick<ItemInOneLine, "item_type" | "name">) {
+  if (item.item_type === "rest") return "Rest";
+  return item.name?.trim() || "Untitled exercise";
+}
+
+// An exercise as one event has it: the picture and video come from the
+// library, but a coach can change its title and notes for just that event,
+// and then those count.
+export function exerciseOnEvent(
+  item: TrainingModuleItem,
+  event: { title: string; notes: string | null }
+) {
+  const name = itemName(item);
+  const dose = formatDose(item);
+  // What the title says besides the name. If it's how much to do, also the
+  // way older events have it ("300s"), the library says the same.
+  const extra = event.title.replace(name, "").replace(/^ (— )?/, "");
+  const unchanged = [
+    "",
+    dose,
+    `${item.duration_seconds}s`,
+    `${item.distance_meters}m`,
+  ].includes(extra);
+  return {
+    name: unchanged ? name : event.title,
+    // "Oi-zuki — 1 × 5" already says how much, "Oi-zuki, left only" doesn't.
+    dose: unchanged || !/\d/.test(extra) ? dose : null,
+    explanation: event.notes || item.explanation,
+  };
+}
+
+// "3 × 10", "3 × 30 s", "5 min", "6 × 60 m" - or null if it doesn't say.
+export function formatDose(item: ItemInOneLine): string | null {
+  const { sets, reps, duration_seconds, distance_meters } = item;
+  const time = duration_seconds ? formatSeconds(duration_seconds) : null;
+  if (item.item_type === "rest") return time;
+
+  const each = [
+    reps ? (sets ? `${reps}` : count(reps, "rep")) : null,
+    time,
+    distance_meters ? `${distance_meters} m` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  if (!sets) return each || null;
+  return each ? `${sets} × ${each}` : count(sets, "set");
+}
+
+const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+
+function formatSeconds(seconds: number) {
+  const parts: [number, string][] = [
+    [Math.floor(seconds / 3600), "h"],
+    [Math.floor(seconds / 60) % 60, "min"],
+    [seconds % 60, "s"],
+  ];
+  return parts
+    .filter(([amount]) => amount > 0)
+    .map(([amount, unit]) => `${amount} ${unit}`)
+    .join(" ");
 }
 
 // A small fixed-size photo/video box for one exercise - compact rather
@@ -144,27 +199,25 @@ export function ExerciseItemRow({ item }: { item: TrainingModuleItem }) {
 // name inside the row since the title above already carries it.
 export function TrainingModuleItemDetail({
   item,
+  event,
   showTitle,
 }: {
   item: TrainingModuleItem;
+  event: { title: string; notes: string | null };
   showTitle?: boolean;
 }) {
-  const measurement = itemMeasurement(item);
+  const { name, dose, explanation } = exerciseOnEvent(item, event);
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
       {showTitle && (
         <h3 className="px-1 text-lg font-bold tracking-tight text-stone-900">
-          {item.name?.trim() || "Untitled exercise"}
+          {name}
         </h3>
       )}
       <div className="flex items-start gap-3 rounded-xl border border-stone-200 bg-white p-3">
         <div className="flex flex-1 flex-col gap-1">
-          {measurement && (
-            <span className="font-medium">{measurement}</span>
-          )}
-          {item.explanation && (
-            <p className="text-sm text-stone-600">{item.explanation}</p>
-          )}
+          {dose && <span className="font-medium">{dose}</span>}
+          <RichText html={explanation} />
         </div>
         <ExerciseMediaBox item={item} />
       </div>
@@ -203,9 +256,10 @@ export function TrainingModuleView({
           {module.type_name}
         </span>
       )}
-      {module.explanation && (
-        <p className="px-1 text-sm text-stone-600">{module.explanation}</p>
-      )}
+      <RichText
+        html={module.explanation}
+        className="px-1 text-sm text-stone-600"
+      />
       <span className="text-xs font-medium text-stone-600">
         Exercises &amp; rest ({module.items.length})
       </span>

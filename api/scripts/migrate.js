@@ -1392,6 +1392,60 @@ const migrations = [
   `UPDATE nk_users
      SET wants_athlete = FALSE, wants_coach = FALSE, wants_referee = FALSE
      WHERE status = 'active' AND (wants_athlete OR wants_coach OR wants_referee)`,
+
+  // The carry-over of the old shared notes, further up, still runs on every
+  // deploy. By now an itinerary item's notes are often a session's own text
+  // for the exercise (copyModuleItemsToEventItems, events.js), so it puts
+  // the coach's words, code tags and all, into the athlete's own notes. This
+  // takes out what is only a copy, also if the coach has since changed the
+  // note on the event.
+  `UPDATE nk_event_item_athlete_status s SET notes = NULL
+     FROM nk_event_items i
+     LEFT JOIN nk_training_module_items mi ON mi.id = i.training_module_item_id
+     WHERE i.id = s.item_id AND s.notes IN (i.notes, mi.explanation)`,
+
+  // Whether an itinerary item's times are the ones made up to keep a
+  // session's exercises in order (copyModuleItemsToEventItems, events.js),
+  // which say nothing to an athlete, or a coach's own.
+  `ALTER TABLE nk_event_items
+     ADD COLUMN IF NOT EXISTS time_is_placeholder BOOLEAN`,
+
+  // Picking another exercise for an item used to leave the former one's text
+  // in its notes. Nobody saw that as long as the library's text was shown
+  // instead. Once only: the next statement fills the column.
+  `UPDATE nk_event_items i SET notes = picked.explanation
+     FROM nk_training_module_items picked
+     WHERE picked.id = i.training_module_item_id
+       AND i.time_is_placeholder IS NULL
+       AND i.notes <> '' AND i.notes IS DISTINCT FROM picked.explanation
+       AND i.notes IN (SELECT explanation FROM nk_training_module_items)`,
+
+  // For the items from before that column. Copies were made together with
+  // their event. Each is as long as its exercise takes ("Warm-up jog —
+  // 300s"), or a minute, and starts where the one before it ended. A time
+  // that is still like that was made up.
+  `WITH copies AS (
+     SELECT i.id, i.event_id, i.start_time, i.end_time,
+       make_interval(mins => GREATEST(1, CEIL(COALESCE(
+         (SELECT duration_seconds FROM nk_training_module_items
+            WHERE id = i.training_module_item_id),
+         substring(i.title FROM ' (\\d{1,5})s$')::int,
+         0
+       ) / 60.0))::int) AS length
+     FROM nk_event_items i
+     JOIN nk_events e ON e.id = i.event_id AND e.created_at = i.created_at
+   ), steps AS (
+     SELECT *,
+       LAG(end_time) OVER in_order AS after_previous,
+       FIRST_VALUE(start_time) OVER in_order
+         + (SUM(length) OVER in_order - length) AS after_all_before
+     FROM copies WINDOW in_order AS (PARTITION BY event_id ORDER BY id)
+   )
+   UPDATE nk_event_items i SET time_is_placeholder = EXISTS (
+       SELECT 1 FROM steps
+       WHERE id = i.id AND end_time - start_time = length
+         AND start_time IN (after_previous, after_all_before))
+     WHERE time_is_placeholder IS NULL`,
 ];
 
 // Each statement runs in its own transaction rather than one big

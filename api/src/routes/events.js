@@ -9,6 +9,7 @@ const {
   resolveAthleteIds,
 } = require("../utils/permissions");
 const googleCalendar = require("../utils/googleCalendar");
+const { moduleItemTitle } = require("../utils/moduleItems");
 
 // Fires a Google Calendar sync without ever blocking or failing the
 // caller's own response - a Google API hiccup must never break the
@@ -28,7 +29,7 @@ const MAX_REPEAT_OCCURRENCES = 60;
 const STATUS_VALUES = ["pending", "completed", "failed"];
 
 const EVENT_FIELDS = `id, title, event_type, club_id, start_date, end_date, start_time, end_time, daily_times, location, venue_id, kata_id, notes, training_module_id, recurrence_id, icon, created_at`;
-const ITEM_FIELDS = `id, event_id, item_type, title, item_date, start_time, end_time, notes, training_module_id, training_module_item_id, kata_id, recurrence_id`;
+const ITEM_FIELDS = `id, event_id, item_type, title, item_date, start_time, end_time, time_is_placeholder, notes, training_module_id, training_module_item_id, kata_id, recurrence_id`;
 
 router.use(authorize());
 
@@ -220,21 +221,6 @@ function addMinutesToTime(time, minutes) {
   ).padStart(2, "0")}`;
 }
 
-// Mirrors the frontend's itemSummary (TrainingModuleView.tsx) so a copied
-// itinerary item's title reads the same as the module's own exercise list.
-function moduleItemTitle(item) {
-  if (item.item_type === "rest") {
-    return item.duration_seconds ? `Rest ${item.duration_seconds}s` : "Rest";
-  }
-  const name = (item.name || "").trim() || "Untitled exercise";
-  if (item.distance_meters != null) return `${name} — ${item.distance_meters}m`;
-  if (item.duration_seconds != null && item.sets == null)
-    return `${name} — ${item.duration_seconds}s`;
-  if (item.sets != null && item.reps != null)
-    return `${name} — ${item.sets} × ${item.reps}`;
-  return name;
-}
-
 // Copies a training module's exercise/rest items into an event's own
 // itinerary (nk_event_items) at creation time, one row per module item, so
 // each becomes an independently checkable-off itinerary entry (same
@@ -244,7 +230,8 @@ function moduleItemTitle(item) {
 // stepping forward one minute per item from the event's own start_time (or
 // 09:00) - these aren't meant to be realistic per-exercise clock times,
 // just distinct enough to keep the module's own ordering when the
-// itinerary sorts by item_date/start_time.
+// itinerary sorts by item_date/start_time. time_is_placeholder says so,
+// until a coach sets a time.
 // `preloadedItems`, when given, skips the SELECT below - lets a caller
 // that's generating many events from the same handful of modules (e.g.
 // trainingPrograms.js's enroll route, which repeats the same weekday->
@@ -276,8 +263,9 @@ async function copyModuleItemsToEventItems(
     const end = addMinutesToTime(start, durationMinutes);
     await client.query(
       `INSERT INTO nk_event_items
-         (event_id, item_type, title, item_date, start_time, end_time, notes, training_module_item_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+         (event_id, item_type, title, item_date, start_time, end_time,
+          time_is_placeholder, notes, training_module_item_id)
+       VALUES ($1, $2, $3, $4, $5, $6, true, $7, $8)`,
       [
         eventId,
         mi.item_type === "rest" ? "rest" : "training",
@@ -1498,6 +1486,21 @@ router.patch(
         values.push(value);
         setClauses.push(`${key} = $${values.length}`);
       }
+    }
+    if ("start_time" in body || "end_time" in body) {
+      setClauses.push("time_is_placeholder = false");
+    }
+    // A picked exercise brings its own text in place of another one's. A note
+    // that a coach has typed stays.
+    if (training_module_item_id && !("notes" in body)) {
+      values.push(training_module_item_id);
+      setClauses.push(
+        `notes = CASE
+           WHEN notes IN (SELECT explanation FROM nk_training_module_items)
+           THEN (SELECT explanation FROM nk_training_module_items WHERE id = $${values.length})
+           ELSE notes
+         END`
+      );
     }
 
     if (setClauses.length === 0) {
