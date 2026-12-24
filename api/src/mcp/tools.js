@@ -62,7 +62,7 @@ async function braveRequest(url, apiKey) {
 }
 
 // Mirrors the limits/enum in api/src/routes/trainingModules.js's own
-// insertItems - create_training_session below replicates that validation
+// checkItem - create_training_session below replicates that validation
 // directly (per this file's own convention of talking to the DB rather
 // than through the HTTP routes) rather than importing from a route file.
 const TRAINING_ITEM_TYPES = ["exercise", "rest"];

@@ -1446,6 +1446,10 @@ const migrations = [
        WHERE id = i.id AND end_time - start_time = length
          AND start_time IN (after_previous, after_all_before))
      WHERE time_is_placeholder IS NULL`,
+
+  // What the app calls an exercise that it has added itself (addMissing,
+  // trainingModules.js).
+  `ALTER TABLE nk_training_module_items ADD COLUMN IF NOT EXISTS app_key TEXT`,
 ];
 
 // Each statement runs in its own transaction rather than one big

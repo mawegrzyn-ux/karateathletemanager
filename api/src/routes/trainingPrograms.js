@@ -11,6 +11,7 @@ const authorize = require("../middleware/authorize");
 const asyncHandler = require("../utils/asyncHandler");
 const { resolveAthleteIds, isEnrollmentManager } = require("../utils/permissions");
 const googleCalendar = require("../utils/googleCalendar");
+const { sessionsToCopy } = require("../utils/moduleItems");
 const eventsRouter = require("./events");
 
 const { copyModuleItemsToEventItems, syncToGoogleCalendar, EVENT_FIELDS } = eventsRouter;
@@ -50,9 +51,8 @@ function validDurationWeeks(weeks) {
 
 router.use(authorize());
 
-// Replaces a programme's whole weekly template - same delete-then-
-// reinsert shape as trainingModules.js's insertItems. Sessions are
-// grouped by weekday in request order to assign `position`, so multiple
+// Replaces a programme's whole weekly template. Sessions are grouped by
+// weekday in request order to assign `position`, so multiple
 // sessions on one weekday (an AM/PM double, etc.) stay ordered.
 async function insertSessions(client, programId, sessions) {
   if (!Array.isArray(sessions)) return;
@@ -164,6 +164,9 @@ router.patch(
     const body = req.body ?? {};
     const { title, explanation, type_id, icon, duration_weeks, archived, sessions } = body;
 
+    if ("title" in body && (typeof title !== "string" || !title.trim())) {
+      return res.status(400).json({ error: { message: "Title is required" } });
+    }
     if ("icon" in body && !validIcon(icon)) {
       return res
         .status(400)
@@ -296,29 +299,7 @@ router.post(
       });
     }
 
-    // Pre-fetched once per distinct module (not once per occurrence) since
-    // the weekly pattern repeats identically every week - see
-    // copyModuleItemsToEventItems's `preloadedItems` param in events.js.
     const moduleIds = [...new Set(sessions.map((s) => s.training_module_id).filter(Boolean))];
-    const moduleInfoById = new Map();
-    if (moduleIds.length > 0) {
-      const { rows: moduleRows } = await pool.query(
-        `SELECT id, title FROM nk_training_modules WHERE id = ANY($1::int[])`,
-        [moduleIds]
-      );
-      const { rows: itemRows } = await pool.query(
-        `SELECT id, module_id, item_type, name, explanation, sets, reps, duration_seconds, distance_meters
-         FROM nk_training_module_items WHERE module_id = ANY($1::int[]) ORDER BY module_id, position`,
-        [moduleIds]
-      );
-      for (const m of moduleRows) {
-        moduleInfoById.set(m.id, { title: m.title, items: [] });
-      }
-      for (const it of itemRows) {
-        moduleInfoById.get(it.module_id)?.items.push(it);
-      }
-    }
-
     const createdEvents = [];
     for (const athleteId of athleteIds) {
       const { rows: clubRows } = await pool.query(
@@ -330,6 +311,7 @@ router.post(
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        const moduleInfoById = await sessionsToCopy(client, moduleIds);
         const { rows: enrollRows } = await client.query(
           `INSERT INTO nk_training_program_enrollments
              (training_program_id, athlete_id, created_by_user_id, start_date)
@@ -365,14 +347,13 @@ router.post(
               `INSERT INTO nk_event_athletes (event_id, athlete_id) VALUES ($1, $2)`,
               [event.id, athleteId]
             );
-            if (moduleInfo && moduleInfo.items.length > 0) {
+            if (moduleInfo) {
               await copyModuleItemsToEventItems(
                 client,
                 event.id,
-                session.training_module_id,
+                moduleInfo.items,
                 date,
-                null,
-                moduleInfo.items
+                null
               );
             }
             createdEvents.push({ event, athleteId });

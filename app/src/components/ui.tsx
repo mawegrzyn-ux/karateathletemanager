@@ -1149,7 +1149,7 @@ export function DeleteButton({
 
 export function Toast({ message }: { message: string }) {
   return (
-    <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-red-600 px-4 py-2 text-sm text-white shadow-lg">
+    <div className="fixed inset-x-4 bottom-20 z-50 mx-auto w-fit rounded-3xl bg-red-600 px-4 py-2 text-sm text-white shadow-lg">
       {message}
     </div>
   );

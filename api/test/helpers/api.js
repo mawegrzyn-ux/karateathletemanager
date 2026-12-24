@@ -119,6 +119,9 @@ async function startApi() {
     }
     throw err;
   });
+  // What "today" is, a test and the database have to agree on.
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  await onServer(`ALTER DATABASE ${database} SET timezone TO '${timeZone}'`);
   const db = new Pool(connection(database));
   let server = null;
   let output = "";

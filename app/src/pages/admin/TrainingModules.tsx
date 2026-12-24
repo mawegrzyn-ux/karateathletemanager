@@ -5,6 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { ApiError, useApi } from "../../hooks/useApi";
+import { useSessionSaves, type ItemFields } from "../../hooks/useSessionSaves";
 import { useAuth } from "../../context/AuthContext";
 import {
   Spinner,
@@ -121,7 +122,35 @@ function TypeSelect({
   );
 }
 
+// The amounts that say how much of an exercise to do, and which of them each
+// "Measured by" asks for.
+const AMOUNTS = {
+  sets: { label: "Sets", max: MAX_SETS },
+  reps: { label: "Reps", max: MAX_REPS },
+  duration_seconds: { label: "Duration (seconds)", max: MAX_DURATION_SECONDS },
+  distance_meters: { label: "Distance (meters)", max: MAX_DISTANCE_METERS },
+};
+type Amount = keyof typeof AMOUNTS;
+const MEASURES: Record<DraftItem["mode"], Amount[]> = {
+  reps: ["sets", "reps"],
+  time: ["duration_seconds"],
+  distance: ["distance_meters"],
+};
+
+const DRAFT_FIELDS = [
+  "explanation",
+  "video_url",
+  "image_url",
+  "sets",
+  "reps",
+  "duration_seconds",
+  "distance_meters",
+] as const;
+type DraftField = (typeof DRAFT_FIELDS)[number];
+
 interface DraftItem {
+  // Below zero for one that was added here (useSessionSaves).
+  id: number;
   item_type: ItemType;
   name: string;
   explanation: string;
@@ -132,6 +161,10 @@ interface DraftItem {
   reps: string;
   duration_seconds: string;
   distance_meters: string;
+  // The fields it was saved with. They stay in use, even one that its type
+  // and measure don't ask for (the time of "3 × 30 s", a note on a rest),
+  // until either of those is changed.
+  stored: DraftField[];
 }
 
 const EMPTY_FORM = {
@@ -142,6 +175,7 @@ const EMPTY_FORM = {
 };
 
 const EMPTY_EXERCISE: DraftItem = {
+  id: 0,
   item_type: "exercise",
   name: "",
   explanation: "",
@@ -152,6 +186,7 @@ const EMPTY_EXERCISE: DraftItem = {
   reps: "",
   duration_seconds: "",
   distance_meters: "",
+  stored: [],
 };
 
 function toDraftItem(item: TrainingModuleItem): DraftItem {
@@ -162,6 +197,7 @@ function toDraftItem(item: TrainingModuleItem): DraftItem {
       ? "time"
       : "reps";
   return {
+    id: item.id,
     item_type: item.item_type,
     name: item.name ?? "",
     explanation: item.explanation ?? "",
@@ -174,44 +210,37 @@ function toDraftItem(item: TrainingModuleItem): DraftItem {
       item.duration_seconds != null ? String(item.duration_seconds) : "",
     distance_meters:
       item.distance_meters != null ? String(item.distance_meters) : "",
+    stored: DRAFT_FIELDS.filter((field) => item[field] != null),
   };
 }
 
-function toApiItem(it: DraftItem) {
-  if (it.item_type === "rest") {
-    return {
-      item_type: it.item_type,
-      duration_seconds: it.duration_seconds ? Number(it.duration_seconds) : null,
-    };
-  }
-  if (it.mode === "distance") {
-    return {
-      item_type: it.item_type,
-      name: it.name,
-      explanation: it.explanation || null,
-      video_url: it.video_url || null,
-      image_url: it.image_url || null,
-      distance_meters: it.distance_meters ? Number(it.distance_meters) : null,
-    };
-  }
-  if (it.mode === "time") {
-    return {
-      item_type: it.item_type,
-      name: it.name,
-      explanation: it.explanation || null,
-      video_url: it.video_url || null,
-      image_url: it.image_url || null,
-      duration_seconds: it.duration_seconds ? Number(it.duration_seconds) : null,
-    };
-  }
+function fieldsInUse(it: DraftItem): DraftField[] {
+  const asked: DraftField[] =
+    it.item_type === "rest"
+      ? ["duration_seconds"]
+      : ["explanation", "video_url", "image_url", ...MEASURES[it.mode]];
+  return DRAFT_FIELDS.filter((f) => asked.includes(f) || it.stored.includes(f));
+}
+
+function toApiItem(it: DraftItem): ItemFields {
+  const inUse = fieldsInUse(it);
+  const text = (field: DraftField) => (inUse.includes(field) && it[field]) || null;
+  const amount = (field: Amount) => {
+    const value = text(field);
+    return value ? Number(value) : null;
+  };
   return {
     item_type: it.item_type,
-    name: it.name,
-    explanation: it.explanation || null,
-    video_url: it.video_url || null,
-    image_url: it.image_url || null,
-    sets: it.sets ? Number(it.sets) : null,
-    reps: it.reps ? Number(it.reps) : null,
+    // A rest has none, on the server either. One that becomes an exercise
+    // again sends its name again.
+    name: it.item_type === "rest" ? null : it.name,
+    explanation: text("explanation"),
+    video_url: text("video_url"),
+    image_url: text("image_url"),
+    sets: amount("sets"),
+    reps: amount("reps"),
+    duration_seconds: amount("duration_seconds"),
+    distance_meters: amount("distance_meters"),
   };
 }
 
@@ -462,7 +491,9 @@ function ItemStageContent({
         <Field label="Type">
           <select
             value={item.item_type}
-            onChange={(e) => onChange({ item_type: e.target.value as ItemType })}
+            onChange={(e) =>
+              onChange({ item_type: e.target.value as ItemType, stored: [] })
+            }
             className="min-h-[44px] rounded-xl border border-stone-300 px-3"
           >
             <option value="exercise">Exercise</option>
@@ -477,6 +508,7 @@ function ItemStageContent({
             <input
               key={`name-${importVersion}`}
               required
+              maxLength={200}
               defaultValue={item.name}
               onBlur={(e) => onChange({ name: e.target.value })}
               className="min-h-[44px] rounded-xl border border-stone-300 px-3"
@@ -512,7 +544,7 @@ function ItemStageContent({
           <select
             value={item.mode}
             onChange={(e) =>
-              onChange({ mode: e.target.value as "reps" | "time" | "distance" })
+              onChange({ mode: e.target.value as DraftItem["mode"], stored: [] })
             }
             className="min-h-[44px] rounded-xl border border-stone-300 px-3"
           >
@@ -522,59 +554,45 @@ function ItemStageContent({
           </select>
         </Field>
       );
-    case "details":
-      if (item.item_type === "rest" || item.mode === "time") {
-        return (
-          <Field label="Duration (seconds)">
-            <input
-              type="number"
-              min={1}
-              max={MAX_DURATION_SECONDS}
-              defaultValue={item.duration_seconds}
-              onBlur={(e) => onChange({ duration_seconds: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-        );
-      }
-      if (item.mode === "distance") {
-        return (
-          <Field label="Distance (meters)">
-            <input
-              type="number"
-              min={1}
-              max={MAX_DISTANCE_METERS}
-              defaultValue={item.distance_meters}
-              onBlur={(e) => onChange({ distance_meters: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-        );
-      }
-      return (
-        <div className="flex gap-2">
-          <Field label="Sets">
-            <input
-              type="number"
-              min={1}
-              max={MAX_SETS}
-              defaultValue={item.sets}
-              onBlur={(e) => onChange({ sets: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <Field label="Reps">
-            <input
-              type="number"
-              min={1}
-              max={MAX_REPS}
-              defaultValue={item.reps}
-              onBlur={(e) => onChange({ reps: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-        </div>
+    case "details": {
+      const inUse = fieldsInUse(item);
+      const amounts = (Object.keys(AMOUNTS) as Amount[]).filter((field) =>
+        inUse.includes(field)
       );
+      return (
+        <>
+          <div className={`grid gap-2 ${amounts.length > 1 ? "grid-cols-2" : ""}`}>
+            {amounts.map((field) => (
+              <Field key={field} label={AMOUNTS[field].label}>
+                <input
+                  type="number"
+                  min={1}
+                  max={AMOUNTS[field].max}
+                  defaultValue={item[field]}
+                  onBlur={(e) => {
+                    const { label, max } = AMOUNTS[field];
+                    if (e.target.validity.valid) {
+                      onChange({ [field]: e.target.value });
+                    } else {
+                      onError(`${label} must be a whole number between 1 and ${max}`);
+                      e.target.value = item[field];
+                    }
+                  }}
+                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+                />
+              </Field>
+            ))}
+          </div>
+          {item.item_type === "rest" && inUse.includes("explanation") && (
+            <RichTextField
+              label="Explanation"
+              value={item.explanation}
+              onChange={(html) => onChange({ explanation: html })}
+            />
+          )}
+        </>
+      );
+    }
     case "media":
       return (
         <>
@@ -750,7 +768,7 @@ function ActivitiesList({
               aria-label={`Drag to reorder ${itemSummary(toApiItem(item))}`}
               role="button"
               style={{ touchAction: "none" }}
-              className="flex h-9 w-9 shrink-0 cursor-grab items-center justify-center text-lg text-stone-400 active:cursor-grabbing"
+              className="flex h-9 w-9 shrink-0 cursor-grab select-none items-center justify-center text-lg text-stone-400 active:cursor-grabbing"
             >
               ⠿
             </span>
@@ -1054,6 +1072,8 @@ function CreateModuleWizard({
   );
 }
 
+let lastNewId = 0;
+
 // Editing an existing module always jumps into the same stage-by-stage
 // wizard the create flow uses, rather than a page where every item is
 // open at once (or sortable) alongside general info - mixing "edit a
@@ -1065,7 +1085,7 @@ function CreateModuleWizard({
 function EditModuleWizard({
   module,
   types,
-  onSave,
+  saves,
   onDelete,
   onGeneralInfo,
   setOnGeneralInfo,
@@ -1073,13 +1093,16 @@ function EditModuleWizard({
 }: {
   module: TrainingModule;
   types: TrainingModuleType[];
-  onSave: (patch: Record<string, unknown>) => void;
+  saves: ReturnType<typeof useSessionSaves>;
   onDelete: () => void;
   onGeneralInfo: boolean;
   setOnGeneralInfo: (v: boolean) => void;
   onError: (message: string) => void;
 }) {
-  const [items, setItems] = useState<DraftItem[]>(module.items.map(toDraftItem));
+  const [items, setItems] = useState<DraftItem[]>(() =>
+    module.items.map(toDraftItem)
+  );
+  const newestItems = useRef(items);
   const [itemIndex, setItemIndex] = useState(0);
   const [stageIndex, setStageIndex] = useState(0);
 
@@ -1087,13 +1110,34 @@ function EditModuleWizard({
   const stages = currentItem ? stagesFor(currentItem) : [];
   const stage = stages[stageIndex];
 
-  function saveItems(next: DraftItem[]) {
+  function show(next: DraftItem[]) {
+    newestItems.current = next;
     setItems(next);
-    onSave({ items: next.map(toApiItem) });
   }
 
-  function updateCurrentItem(patch: Partial<DraftItem>) {
-    saveItems(items.map((it, i) => (i === itemIndex ? { ...it, ...patch } : it)));
+  // Changes go by an exercise's id and into the newest list: an upload can end
+  // when the coach is already busy with something else.
+  function updateItem(id: number, patch: Partial<DraftItem>) {
+    const before = newestItems.current.find((it) => it.id === id);
+    if (!before) return;
+    const after = { ...before, ...patch };
+    show(newestItems.current.map((it) => (it.id === id ? after : it)));
+    const [old, now] = [toApiItem(before), toApiItem(after)];
+    const changed = Object.entries(now).filter(
+      ([field, value]) => value !== old[field as keyof ItemFields]
+    );
+    if (changed.length > 0) {
+      saves.saveItem(module.id, id, Object.fromEntries(changed));
+    }
+  }
+
+  function reorderItems(next: DraftItem[]) {
+    const ids = next.map((it) => it.id);
+    if (newestItems.current.every((it, i) => it.id === ids[i])) return;
+    show(
+      [...newestItems.current].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+    );
+    saves.orderItems(module.id, ids);
   }
 
   function goNext() {
@@ -1125,11 +1169,12 @@ function EditModuleWizard({
   }
 
   function insertActivity() {
-    const next = [...items, { ...EMPTY_EXERCISE }];
-    setItemIndex(next.length - 1);
+    const added = { ...EMPTY_EXERCISE, id: --lastNewId };
+    show([...newestItems.current, added]);
+    setItemIndex(items.length);
     setStageIndex(0);
     setOnGeneralInfo(false);
-    saveItems(next);
+    saves.addItem(module.id, added.id, toApiItem(added));
   }
 
   const canGoNext =
@@ -1142,7 +1187,9 @@ function EditModuleWizard({
   }
 
   function removeActivityAt(index: number) {
-    saveItems(items.filter((_, i) => i !== index));
+    const { id } = items[index];
+    show(newestItems.current.filter((it) => it.id !== id));
+    saves.removeItem(module.id, id);
   }
 
   return (
@@ -1172,10 +1219,14 @@ function EditModuleWizard({
             <Field label="Title">
               <input
                 required
+                maxLength={200}
                 defaultValue={module.title}
                 onBlur={(e) => {
-                  if (e.target.value !== module.title) {
-                    onSave({ title: e.target.value });
+                  if (!e.target.value.trim()) {
+                    e.target.value = module.title;
+                    onError("Title is required");
+                  } else if (e.target.value !== module.title) {
+                    saves.saveFields(module.id, { title: e.target.value });
                   }
                 }}
                 className="min-h-[44px] rounded-xl border border-stone-300 px-3"
@@ -1186,7 +1237,7 @@ function EditModuleWizard({
                 defaultValue={module.explanation ?? ""}
                 onBlur={(e) => {
                   if (e.target.value !== (module.explanation ?? "")) {
-                    onSave({ explanation: e.target.value });
+                    saves.saveFields(module.id, { explanation: e.target.value });
                   }
                 }}
                 className="rounded-xl border border-stone-300 px-3 py-2"
@@ -1195,7 +1246,7 @@ function EditModuleWizard({
             <TypeSelect
               types={types}
               value={module.type_id}
-              onChange={(type_id) => onSave({ type_id })}
+              onChange={(type_id) => saves.saveFields(module.id, { type_id })}
             />
             <Field label="Icon (optional)">
               <input
@@ -1203,7 +1254,7 @@ function EditModuleWizard({
                 defaultValue={module.icon ?? ""}
                 onBlur={(e) => {
                   if (e.target.value !== (module.icon ?? "")) {
-                    onSave({ icon: e.target.value });
+                    saves.saveFields(module.id, { icon: e.target.value || null });
                   }
                 }}
                 placeholder={
@@ -1214,7 +1265,7 @@ function EditModuleWizard({
             </Field>
             <ActivitiesList
               items={items}
-              onReorder={saveItems}
+              onReorder={reorderItems}
               onSelect={selectActivity}
               onRemove={removeActivityAt}
             />
@@ -1223,10 +1274,10 @@ function EditModuleWizard({
         ) : (
           currentItem && (
             <ItemStageContent
-              key={`${itemIndex}-${stage}`}
+              key={`${currentItem.id}-${stage}`}
               item={currentItem}
               stage={stage}
-              onChange={updateCurrentItem}
+              onChange={(patch) => updateItem(currentItem.id, patch)}
               onError={onError}
             />
           )
@@ -1413,13 +1464,14 @@ export default function TrainingModules({
   const [showArchived, setShowArchived] = useState(() => loadStoredFilters().showArchived);
   const [groupByType, setGroupByType] = useState(() => loadStoredFilters().groupByType);
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
-  const [drawer, setDrawer] = useState<"closed" | "create" | TrainingModule>(
-    "closed"
-  );
+  // The id of the session that is open.
+  const [drawer, setDrawer] = useState<"closed" | "create" | number>("closed");
   const [editGeneralInfo, setEditGeneralInfo] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [athletes, setAthletes] = useState<AthleteOption[]>([]);
   const [schedulingModule, setSchedulingModule] = useState<TrainingModule | null>(null);
+
+  const saves = useSessionSaves(setModules, showError);
 
   useEffect(() => {
     load();
@@ -1470,25 +1522,6 @@ export default function TrainingModules({
   function handleCreated(created: TrainingModule) {
     setModules((prev) => (prev ? [...prev, created] : [created]));
     setDrawer("closed");
-  }
-
-  async function updateModule(id: number, patch: Record<string, unknown>) {
-    try {
-      const { module: updated } = await api.patch<{ module: TrainingModule }>(
-        `/training-modules/${id}`,
-        patch
-      );
-      setModules((prev) =>
-        prev ? prev.map((m) => (m.id === id ? updated : m)) : prev
-      );
-      setDrawer((prev) =>
-        prev !== "closed" && prev !== "create" && prev.id === id
-          ? updated
-          : prev
-      );
-    } catch (err) {
-      showError(err);
-    }
   }
 
   async function deleteModule(id: number) {
@@ -1563,7 +1596,7 @@ export default function TrainingModules({
     );
   }
 
-  const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
+  const editing = modules.find((m) => m.id === drawer) ?? null;
   const filtered = modules.filter((m) => {
     const matchesQuery = m.title
       .toLowerCase()
@@ -1651,7 +1684,7 @@ export default function TrainingModules({
         <button
           onClick={() => {
             setEditGeneralInfo(true);
-            setDrawer(m);
+            setDrawer(m.id);
           }}
           aria-label={`Open ${m.title}`}
           className="absolute inset-0 text-left"
@@ -1695,7 +1728,7 @@ export default function TrainingModules({
         leftOptions={[{ label: "📅 Schedule", onTrigger: () => setSchedulingModule(m) }]}
         deepRightAction={{
           label: m.archived ? "📤 Unarchive" : "📦 Archive",
-          onTrigger: () => updateModule(m.id, { archived: !m.archived }),
+          onTrigger: () => saves.saveFields(m.id, { archived: !m.archived }),
         }}
         className="rounded-2xl"
       >
@@ -1856,7 +1889,7 @@ export default function TrainingModules({
             key={editing.id}
             module={editing}
             types={types}
-            onSave={(patch) => updateModule(editing.id, patch)}
+            saves={saves}
             onDelete={() => deleteModule(editing.id)}
             onGeneralInfo={editGeneralInfo}
             setOnGeneralInfo={setEditGeneralInfo}
