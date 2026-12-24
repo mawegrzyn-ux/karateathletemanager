@@ -98,10 +98,14 @@ export default function AdminUsers() {
     const key = PROFILE_KEYS[kind];
     const path = `/admin/users/${userId}/${PROFILE_PATHS[kind]}`;
     const body = { [PROFILE_BODY_KEYS[kind]]: nextIds };
-    await api.put(path, body);
+    // The first profile gives an account its role, and the last one to go
+    // takes it along.
+    const { user } = await api.put<{ user?: Partial<ManagedUser> }>(path, body);
     setUsers((prev) =>
       prev
-        ? prev.map((u) => (u.id === userId ? { ...u, [key]: nextIds } : u))
+        ? prev.map((u) =>
+            u.id === userId ? { ...u, ...user, [key]: nextIds } : u
+          )
         : prev
     );
   }

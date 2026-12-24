@@ -74,8 +74,9 @@ function runMigrations(env) {
 function createSession(baseUrl) {
   let cookie = null;
 
-  async function send(method, url, body) {
+  async function send(method, url, body, shownPerson) {
     const headers = {};
+    if (shownPerson) headers["x-acting-as"] = shownPerson;
     if (cookie) headers.cookie = cookie;
     if (body !== undefined) headers["content-type"] = "application/json";
     const res = await fetch(`${baseUrl}/api${url}`, {
@@ -90,13 +91,15 @@ function createSession(baseUrl) {
     return { status: res.status, body: text ? JSON.parse(text) : null };
   }
 
-  return {
-    get: (url) => send("GET", url),
-    post: (url, body = {}) => send("POST", url, body),
-    put: (url, body) => send("PUT", url, body),
-    patch: (url, body) => send("PATCH", url, body),
-    del: (url) => send("DELETE", url),
-  };
+  const methods = (shownPerson) => ({
+    get: (url) => send("GET", url, undefined, shownPerson),
+    post: (url, body = {}) => send("POST", url, body, shownPerson),
+    put: (url, body) => send("PUT", url, body, shownPerson),
+    patch: (url, body) => send("PATCH", url, body, shownPerson),
+    del: (url) => send("DELETE", url, undefined, shownPerson),
+  });
+  // The same session, from a screen that's showing this person (personKey).
+  return { ...methods(), as: methods };
 }
 
 async function startApi() {
@@ -165,6 +168,8 @@ async function startApi() {
       admin,
       session: () => createSession(baseUrl),
       query: async (sql, params) => (await db.query(sql, params)).rows,
+      // Every deploy runs them again, on top of what's there by then.
+      migrate: () => runMigrations(env),
       // Everything the API printed, for "why did this return 500?".
       output: () => output,
       stop,

@@ -2325,9 +2325,9 @@ missing `nk_athletes`/`nk_coaches` row(s) from the user's name/email/
 phone, links `nk_athlete_clubs`/`nk_coach_clubs` if `requested_club_id`
 is set, and — only if `role` is still null — assigns `role: 'coach'`
 (preferred, since it's the superset of access) or `'athlete'`. It never
-overwrites a role or profile link an admin already set manually, and
-no-ops entirely if both profiles already exist, so it's safe to call
-on every activation.
+overwrites a role or profile link an admin already set manually, and it
+clears the `wants_*` flags it has acted on: an account that is turned
+off and on again gets nothing back that was deleted in between.
 
 A coach who admins a specific club (see the scoped-admin section above)
 can approve signups requesting *that* club without full admin access:
@@ -2338,51 +2338,29 @@ by `isClubAdmin`) list/activate `status='pending'` users whose
 actually for that club before running `activateUser`. Surfaced as a
 "Pending members" section in the club's detail drawer in `Clubs.tsx`.
 
-### PIN-based parent↔athlete linking
+### Guardians
 
-`nk_parent_athletes` (parent user ↔ athlete, many-to-many) is populated
-self-service, without ever showing a parent-to-be a searchable list of
-athletes (GDPR — no directory of children's names is ever exposed):
+A guardian is an account linked to someone else's athlete profile. While
+acting as that athlete it can do everything the athlete can; there is no
+separate role.
 
-- `nk_athletes.link_pin` / `.link_pin_expires_at` hold at most one
-  active PIN per athlete at a time. `POST /api/athletes/:id/generate-pin`
-  (allowed for the athlete themself, their coach, or an admin — same
-  access shape as `GET /:id`) generates a random zero-padded 6-digit
-  code, retrying on the rare collision against another athlete's still-
-  valid PIN, and sets a 1-hour expiry. Surfaced as a "Link a parent"
-  section on the athlete's own read-only profile view
-  (`MyAthleteProfile` in `Athletes.tsx`).
-- `POST /api/auth/link-child` `{pin}` — self-service, any authenticated
-  user. Matches the PIN against `nk_athletes` (must be non-expired),
-  inserts the `nk_parent_athletes` row, clears the athlete's PIN
-  (single-use), and sets `role = COALESCE(role, 'parent')` — same
-  never-overwrite auto-role pattern as `activateUser`. Surfaced as a
-  "Link a child" section on `Profile.tsx`, which also lists the user's
-  already-linked children via `GET /api/auth/my-children`.
-- `api/src/utils/pinRateLimit.js` — a small in-memory per-user attempt
-  cap (5 wrong guesses locks that user out of `/link-child` for 5
-  minutes) guarding the 6-digit PIN against brute-force guessing. Reset
-  on a successful link.
-- `nk_users.is_parent` is a computed `EXISTS(SELECT 1 FROM
-  nk_parent_athletes WHERE user_id = ...)`, included in `req.user` and
-  every auth response — mirrors how `athlete_id`/`coach_id` already
-  drive the `Profile.tsx` "Acting as" switcher (`POST /api/auth/switch-role`
-  now also accepts `'parent'`, valid only when `is_parent` is true). The
-  switcher shows a pill for each identity the account actually has
-  whenever 2 or more of {athlete, coach, parent} apply.
-- **Unlinking** is symmetric, self-service from either side, and just
-  deletes the one `nk_parent_athletes` row - no admin needed. `DELETE
-  /api/auth/my-children/:athleteId` (parent-initiated, `auth.js`) checks
-  only that the row belongs to the calling user, then returns the
-  refreshed `user` (so `is_parent` flips to `false` immediately once
-  their last child is unlinked). `DELETE
-  /api/athletes/:id/parents/:userId` (athlete-initiated, `athletes.js`)
-  uses the same self-or-coach-or-admin access check as
-  `generate-pin`/`:id/styles`. Both are `DeleteButton`-confirmed: a 🗑
-  next to each name in `Profile.tsx`'s "Your children" list, and in a
-  new "Linked parents" section (`LinkedParents` in
-  `AthleteSelfProfile.tsx`, fetched via `GET /api/athletes/:id/parents`)
-  shown just above "Link a parent" on the athlete's own profile.
+- **The link** is a `nk_user_athletes` row with `is_guardian_link = true`
+  — the same table that holds an account's own profiles (see "Multiple
+  athlete/coach profiles per account").
+- **Inviting**: `POST /api/athletes/:id/guardian-invite-link` (the
+  athlete, any coach or an admin) sets
+  `nk_athletes.guardian_invite_token`, one per athlete and good for any
+  number of people until it's replaced or revoked. Someone new registers
+  through it (`POST /api/auth/register` `{guardian_invite_token}`) and is
+  active at once; someone with an account pastes it on their profile
+  (`POST /api/auth/link-guardian`).
+- **Removing**: `DELETE /api/athletes/:id/guardians/:userId` (the same
+  people) deletes the link and moves the account on (see
+  `settleActiveProfile` below). It revokes the invite link as well, since
+  the person removed usually still has it; the other guardians keep their
+  access, but whoever comes next needs a new one. Turning off or deleting
+  an account revokes the links of all its athletes for the same reason
+  (`endGuardianLinks`, `adminUsers.js`).
 
 ### Club join links
 
@@ -2390,15 +2368,12 @@ A club admin (per `isClubAdmin` — the club's global admin, or a coach
 holding `is_admin` on that club in `nk_coach_clubs`) can generate a
 shareable link that takes new registrants straight to a registration
 form pre-locked to "athlete, assigned to this club" — skipping the
-checkboxes and club search entirely. Deliberately modeled as a variant
-of the PIN-linking pattern above, but multi-use and long-lived rather
-than single-use/short-lived, since many people register from the same
-link over time rather than one parent redeeming one code:
+checkboxes and club search entirely. It is multi-use and long-lived,
+since many people register from the same link over time:
 
-- `nk_clubs.join_token` (nullable, unique) holds a long random hex
-  string (`crypto.randomBytes(24).toString("hex")`, not a short PIN —
-  it's embedded in a URL, not typed in by hand, so brute-force
-  guessability isn't a concern the way it is for the 6-digit PIN).
+- `nk_clubs.join_token` (nullable, unique) holds a random hex string
+  (`crypto.randomBytes(24).toString("hex")`) — it's embedded in a URL,
+  not typed in by hand, so it can be too long to guess.
   `GET/POST/DELETE /api/admin/clubs/:id/join-link` (all `isClubAdmin`-
   gated, in `clubs.js`) read the current token, generate/regenerate one
   (overwriting any previous token — old links stop working
@@ -2458,10 +2433,7 @@ still `'pending'`, staged on `nk_users` itself the same way
 - `wants_athlete` is now included in `USER_SELECT_FIELDS` (previously
   write-only — set at registration, never read back), so the client can
   tell a still-pending user registered with athlete intent before
-  `role`/`athlete_id` exist to confirm it. `Profile.tsx` uses this (plus
-  `role === 'athlete'` once active) to hide the "Link a child" section —
-  someone registering as an athlete via a join link is the athlete, not
-  a parent, so the child-PIN UI doesn't apply to them.
+  `role`/`athlete_id` exist to confirm it.
 
 ### Profile invite links
 
@@ -2487,9 +2459,8 @@ copy and share themselves, not an actual sent email.
   token, an invite expires (14 days — `api/src/utils/profileInvites.js`'s
   `INVITE_TTL_INTERVAL`) since it's tied to one specific recipient rather
   than shared indefinitely. Deleting the person deletes their unused
-  invite in the same statement (`deleteProfile` in `profileInvites.js`,
-  used by all three profile `DELETE` routes), since there's no foreign
-  key to do it. Which tables go with which `profile_type` is one map,
+  invite with them (`deleteProfile` in `profileInvites.js`, used by all
+  three profile `DELETE` routes), since there's no foreign key to do it. Which tables go with which `profile_type` is one map,
   `api/src/utils/profileTypes.js` — never build a table name from the
   type, "coach" + "s" isn't "coaches".
 - `GET/POST/DELETE /api/athletes/:id/invite-link`,
@@ -2591,17 +2562,37 @@ many, mirroring `nk_parent_athletes`) hold the full set; `nk_users.
 athlete_id`/`coach_id` remain single columns that point at whichever
 profile in that set is *currently active* — every other permission
 check and query in the codebase keeps reading those two columns
-unchanged.
+unchanged. The set is what gives access: `USER_SELECT_FIELDS`
+(`api/src/utils/userFields.js`), which every request's `req.user` comes
+from, reads a pointer without a matching row as empty, and the `role`
+that rests on it too.
 
+- **After any change to an account's links**, call `settleActiveProfile()`
+  (`api/src/utils/activeProfile.js`) in the same transaction. The account
+  goes on as the same person if it can, or else as the next profile it
+  has: its own before a child it guards, then one in another role, or
+  nobody. A pointer left behind would come back to life, because
+  `migrate.js` creates the missing link for one on every deploy. That goes
+  for deleting a profile too, which `deleteProfile`
+  (`api/src/utils/profileInvites.js`) takes care of.
+- **An open app may be showing someone the account isn't any more** (a
+  guardian was removed, another phone switched). So every request says who
+  the screen is showing (`X-Acting-As`, the same `personKey` that says
+  whose data the phone holds), and `api/src/middleware/actingAs.js`
+  refuses it if that's no longer so. On a refusal, and when the app comes
+  back to the front, `AuthContext.tsx` asks who the account is, and starts
+  over if that's someone else. The two `personKey` functions
+  (`app/src/utils/localData.ts`, `api/src/utils/userFields.js`) have to
+  agree, also with the app's previous version.
 - `activateUser.js` inserts into the join table alongside setting the
   single-column pointer when it self-provisions a profile.
 - `PUT /api/admin/users/:id/athletes` / `/coaches` / `/referees`
   (`{athleteIds: [...]}` / `{coachIds: [...]}` / `{refereeIds: [...]}`,
   replace-all, same shape as `PUT /api/admin/clubs/:id/athletes`) let an
   admin link/unlink profiles from the admin Users page (`MemberEditor`
-  search-picker, same convention as `Clubs.tsx`). If the currently-active
-  pointer is no longer in the saved set, it falls back to the first
-  remaining profile (or `NULL`).
+  search-picker, same convention as `Clubs.tsx`). The first profile also
+  gives an account its role, and the last one to go takes it along; the
+  reply carries the result as `user`.
 - `GET /api/auth/my-profiles` lists the calling user's own linked
   athlete/coach profiles by name. `POST /api/auth/switch-role` now
   accepts an optional `profile_id`, validated against that same set,

@@ -1,8 +1,10 @@
 const { Router } = require("express");
 const pool = require("../db/pool");
+const transaction = require("../db/transaction");
 const authorize = require("../middleware/authorize");
 const asyncHandler = require("../utils/asyncHandler");
 const { activateUser } = require("../utils/activateUser");
+const { settleActiveProfile } = require("../utils/activeProfile");
 
 const router = Router();
 const ROLES = ["coach", "athlete", "referee"];
@@ -103,6 +105,9 @@ router.patch(
       if (status === "active") {
         user = await activateUser(client, user);
       }
+      if (status === "disabled") {
+        await endGuardianLinks(client, user.id);
+      }
 
       await client.query("COMMIT");
       res.json({
@@ -143,15 +148,27 @@ router.delete(
         .json({ error: { message: "You can't delete your own account" } });
     }
 
-    const { rowCount } = await pool.query(`DELETE FROM nk_users WHERE id = $1`, [
-      req.params.id,
-    ]);
+    const { rowCount } = await transaction(async (client) => {
+      await endGuardianLinks(client, req.params.id);
+      return client.query(`DELETE FROM nk_users WHERE id = $1`, [req.params.id]);
+    });
     if (rowCount === 0) {
       return res.status(404).json({ error: { message: "User not found" } });
     }
     res.status(204).end();
   })
 );
+
+// Whoever opens an athlete's guardian link is in at once. Someone whose
+// account ends mustn't come back that way, and they can have the link of
+// every athlete on it.
+function endGuardianLinks(client, userId) {
+  return client.query(
+    `UPDATE nk_athletes SET guardian_invite_token = NULL
+     WHERE id IN (SELECT athlete_id FROM nk_user_athletes WHERE user_id = $1)`,
+    [userId]
+  );
+}
 
 router.put(
   "/:id/athletes",
@@ -175,18 +192,9 @@ router.put(
           [req.params.id, athleteId]
         );
       }
-      // Keep the "currently active" athlete_id pointer valid: if it's no
-      // longer among the linked profiles, fall back to the first one
-      // (or NULL if none remain).
-      await client.query(
-        `UPDATE nk_users SET
-           athlete_id = CASE WHEN athlete_id = ANY($2::int[]) THEN athlete_id ELSE $3 END,
-           updated_at = NOW()
-         WHERE id = $1`,
-        [req.params.id, athleteIds, athleteIds[0] ?? null]
-      );
+      const user = await settleActiveProfile(client, req.params.id);
       await client.query("COMMIT");
-      res.json({ athleteIds });
+      res.json({ athleteIds, user });
     } catch (err) {
       await client.query("ROLLBACK");
       if (err.code === "23503") {
@@ -223,15 +231,9 @@ router.put(
           [req.params.id, coachId]
         );
       }
-      await client.query(
-        `UPDATE nk_users SET
-           coach_id = CASE WHEN coach_id = ANY($2::int[]) THEN coach_id ELSE $3 END,
-           updated_at = NOW()
-         WHERE id = $1`,
-        [req.params.id, coachIds, coachIds[0] ?? null]
-      );
+      const user = await settleActiveProfile(client, req.params.id);
       await client.query("COMMIT");
-      res.json({ coachIds });
+      res.json({ coachIds, user });
     } catch (err) {
       await client.query("ROLLBACK");
       if (err.code === "23503") {
@@ -268,15 +270,9 @@ router.put(
           [req.params.id, refereeId]
         );
       }
-      await client.query(
-        `UPDATE nk_users SET
-           referee_id = CASE WHEN referee_id = ANY($2::int[]) THEN referee_id ELSE $3 END,
-           updated_at = NOW()
-         WHERE id = $1`,
-        [req.params.id, refereeIds, refereeIds[0] ?? null]
-      );
+      const user = await settleActiveProfile(client, req.params.id);
       await client.query("COMMIT");
-      res.json({ refereeIds });
+      res.json({ refereeIds, user });
     } catch (err) {
       await client.query("ROLLBACK");
       if (err.code === "23503") {

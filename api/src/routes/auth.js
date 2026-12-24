@@ -1,9 +1,12 @@
 const { Router } = require("express");
 const bcrypt = require("bcryptjs");
 const pool = require("../db/pool");
+const transaction = require("../db/transaction");
 const { signSession, SESSION_MAX_AGE_MS } = require("../utils/jwt");
+const authorize = require("../middleware/authorize");
 const asyncHandler = require("../utils/asyncHandler");
-const { USER_SELECT_FIELDS } = require("../utils/userFields");
+const { USER_SELECT_FIELDS, findUser } = require("../utils/userFields");
+const { settleActiveProfile } = require("../utils/activeProfile");
 const { PROFILE_TYPES } = require("../utils/profileTypes");
 const {
   findInviteByToken,
@@ -54,15 +57,15 @@ async function registerViaInvite(req, res, token) {
     const { rows } = await client.query(
       `INSERT INTO nk_users (email, password_hash, status, is_admin, role, ${idColumn})
        VALUES ($1, $2, 'active', FALSE, $3, $4)
-       RETURNING ${USER_SELECT_FIELDS}`,
+       RETURNING id`,
       [invite.email, passwordHash, invite.profile_type, invite.profile_id]
     );
-    const user = rows[0];
+    const userId = rows[0].id;
 
     await client.query(
       `INSERT INTO ${userTable} (user_id, ${idColumn}) VALUES ($1, $2)
        ON CONFLICT DO NOTHING`,
-      [user.id, invite.profile_id]
+      [userId, invite.profile_id]
     );
 
     if (invite.club_id && clubTable) {
@@ -74,9 +77,10 @@ async function registerViaInvite(req, res, token) {
     }
 
     await consumeInviteToken(client, token);
+    const user = await findUser(client, userId);
     await client.query("COMMIT");
 
-    setSessionCookie(res, user.id);
+    setSessionCookie(res, userId);
     res.status(201).json({ user });
   } catch (err) {
     await client.query("ROLLBACK");
@@ -136,19 +140,20 @@ async function registerViaGuardianInvite(req, res, token) {
     const { rows } = await client.query(
       `INSERT INTO nk_users (email, password_hash, status, is_admin, role, athlete_id)
        VALUES ($1, $2, 'active', FALSE, 'athlete', $3)
-       RETURNING ${USER_SELECT_FIELDS}`,
+       RETURNING id`,
       [email.toLowerCase(), passwordHash, athleteId]
     );
-    const user = rows[0];
+    const userId = rows[0].id;
 
     await client.query(
       `INSERT INTO nk_user_athletes (user_id, athlete_id, is_guardian_link)
        VALUES ($1, $2, true) ON CONFLICT DO NOTHING`,
-      [user.id, athleteId]
+      [userId, athleteId]
     );
 
+    const user = await findUser(client, userId);
     await client.query("COMMIT");
-    setSessionCookie(res, user.id);
+    setSessionCookie(res, userId);
     res.status(201).json({ user });
   } catch (err) {
     await client.query("ROLLBACK");
@@ -370,11 +375,8 @@ router.patch(
 
 router.post(
   "/switch-role",
+  authorize(),
   asyncHandler(async (req, res) => {
-    if (!req.user) {
-      return res.status(401).json({ error: { message: "Not authenticated" } });
-    }
-
     const { role, profile_id } = req.body ?? {};
     if (role !== "athlete" && role !== "coach" && role !== "referee") {
       return res.status(400).json({
@@ -455,14 +457,18 @@ router.post(
       }
     }
 
-    const { rows } = await pool.query(
-      `UPDATE nk_users SET role = $1, athlete_id = $2, coach_id = $3, referee_id = $4, updated_at = NOW()
-       WHERE id = $5
-       RETURNING ${USER_SELECT_FIELDS}`,
-      [role, athleteId, coachId, refereeId, req.user.id]
-    );
+    const user = await transaction(async (client) => {
+      await client.query(
+        `UPDATE nk_users SET role = $1, athlete_id = $2, coach_id = $3, referee_id = $4, updated_at = NOW()
+         WHERE id = $5`,
+        [role, athleteId, coachId, refereeId, req.user.id]
+      );
+      // The link may have gone since it was looked up.
+      await settleActiveProfile(client, req.user.id);
+      return findUser(client, req.user.id);
+    });
 
-    res.json({ user: rows[0] });
+    res.json({ user });
   })
 );
 
@@ -537,11 +543,17 @@ router.post(
     }
 
     const athlete = rows[0];
-    await pool.query(
-      `INSERT INTO nk_user_athletes (user_id, athlete_id, is_guardian_link)
-       VALUES ($1, $2, true) ON CONFLICT DO NOTHING`,
-      [req.user.id, athlete.id]
-    );
+    const user = await transaction(async (client) => {
+      await client.query(
+        `INSERT INTO nk_user_athletes (user_id, athlete_id, is_guardian_link)
+         VALUES ($1, $2, true) ON CONFLICT DO NOTHING`,
+        [req.user.id, athlete.id]
+      );
+      // Somebody whose last profile was taken away has nothing to switch
+      // from, so this one is theirs right away.
+      await settleActiveProfile(client, req.user.id);
+      return findUser(client, req.user.id);
+    });
 
     res.json({
       athlete: {
@@ -549,6 +561,7 @@ router.post(
         first_name: athlete.first_name,
         last_name: athlete.last_name,
       },
+      user,
     });
   })
 );

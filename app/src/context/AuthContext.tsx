@@ -3,11 +3,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PropsWithChildren,
 } from "react";
-import { useApi } from "../hooks/useApi";
+import { REFUSED_EVENT, setShownPerson, useApi } from "../hooks/useApi";
 import {
   clearLocalData,
   isLocalDataOf,
@@ -102,6 +103,12 @@ interface AuthContextValue {
   updateNavTabs: (navTabs: string[] | null) => Promise<void>;
 }
 
+// A request that got lost on the way mustn't hold up everything after it.
+function atMost5s(earlier: Promise<void>) {
+  const enough = new Promise<void>((resolve) => setTimeout(resolve, 5000));
+  return Promise.race([earlier, enough]);
+}
+
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -113,6 +120,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   // the new person out again.
   const settlingRef = useRef<Promise<void>>(Promise.resolve());
   const switchingRef = useRef<Promise<void>>(Promise.resolve());
+
+  // In a layout effect, so that it's there before any page asks for anything.
+  useLayoutEffect(() => setShownPerson(personKey(user)), [user]);
 
   // Every way of becoming someone - log in, register, switch profile, or
   // just opening the app and finding out who's signed in - ends here. What
@@ -152,6 +162,38 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     settlingRef.current = refresh();
   }, [refresh]);
+
+  // An account can change while the app is open: a guardian is removed, a
+  // sign-up approved, a profile switched on another phone. Checked when the
+  // app comes back to the front and when the server refuses something. If
+  // it's someone else now, the app starts over. Someone who has just been
+  // approved goes on where they are: they may be filling in their profile.
+  useEffect(() => {
+    if (!user) return;
+    let current = true;
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      await atMost5s(switchingRef.current);
+      const now = await api
+        .get<{ user: User | null }>("/auth/me")
+        .then((res) => res.user)
+        .catch(() => null);
+      if (!current || !now) return;
+      if (personKey(now) === personKey(user) && now.status === user.status) {
+        return;
+      }
+      if (user.status === "pending") await enterAs(now);
+      else window.location.reload();
+    };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener(REFUSED_EVENT, check);
+    return () => {
+      current = false;
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener(REFUSED_EVENT, check);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   const login = useCallback(async (email: string, password: string) => {
     await settlingRef.current;
@@ -195,15 +237,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const updateProfile = useCallback(async (update: ProfileUpdate) => {
     const { user } = await api.patch<{ user: User }>("/auth/me", update);
-    setUser(user);
+    await enterAs(user);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // One at a time, so that the server and the app both end up with the last
-  // one asked for.
+  // one asked for. If one turns out to be on its way still, the API refuses
+  // what comes next and the app starts over (check(), above).
   const switchRole = useCallback(
     (role: "athlete" | "coach" | "referee", profileId?: number) => {
-      const switching = switchingRef.current.then(async () => {
+      const switching = atMost5s(switchingRef.current).then(async () => {
         const { user } = await api.post<{ user: User }>("/auth/switch-role", {
           role,
           profile_id: profileId,
@@ -227,10 +270,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const linkGuardian = useCallback(async (token: string) => {
-    const { athlete } = await api.post<{ athlete: GuardianAthlete }>(
-      "/auth/link-guardian",
-      { token }
-    );
+    const { athlete, user } = await api.post<{
+      athlete: GuardianAthlete;
+      user?: User; // not from an API that's a version behind, mid-deploy
+    }>("/auth/link-guardian", { token });
+    if (user) await enterAs(user);
     return athlete;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -239,7 +283,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const { user } = await api.patch<{ user: User }>("/auth/me/nav-tabs", {
       nav_tabs: navTabs,
     });
-    setUser(user);
+    await enterAs(user);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

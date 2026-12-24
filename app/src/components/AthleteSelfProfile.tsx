@@ -69,7 +69,31 @@ export function ReadOnlyField({
   );
 }
 
-export function LinkedGuardians({ athleteId }: { athleteId: number }) {
+// Who looks after an athlete, and the link that lets them in. Removing
+// someone ends that link too, so it's looked up again.
+export function Guardians({ athleteId }: { athleteId: number }) {
+  const [removals, setRemovals] = useState(0);
+  return (
+    <>
+      <LinkedGuardians
+        athleteId={athleteId}
+        onRemoved={() => setRemovals((n) => n + 1)}
+      />
+      <GuardianInviteLink
+        key={removals}
+        endpoint={`/athletes/${athleteId}/guardian-invite-link`}
+      />
+    </>
+  );
+}
+
+function LinkedGuardians({
+  athleteId,
+  onRemoved,
+}: {
+  athleteId: number;
+  onRemoved: () => void;
+}) {
   const api = useApi();
   const [guardians, setGuardians] = useState<Guardian[] | null>(null);
 
@@ -86,6 +110,7 @@ export function LinkedGuardians({ athleteId }: { athleteId: number }) {
     setGuardians((prev) =>
       prev ? prev.filter((g) => g.id !== guardian.id) : prev
     );
+    onRemoved();
   }
 
   if (!guardians || guardians.length === 0) return null;
@@ -237,8 +262,7 @@ export function AthleteSelfProfile({ athleteId }: { athleteId: number }) {
 
       <CompetitionResultsSection athleteId={athlete.id} />
 
-      <LinkedGuardians athleteId={athlete.id} />
-      <GuardianInviteLink endpoint={`/athletes/${athlete.id}/guardian-invite-link`} />
+      <Guardians athleteId={athlete.id} />
     </div>
   );
 }

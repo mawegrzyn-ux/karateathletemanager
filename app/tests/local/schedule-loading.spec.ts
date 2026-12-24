@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { PASSWORD } from "../../../api/test/helpers/api.js";
-import { startApp } from "./app";
+import { scrollDownTo, startApp, swipeLeft } from "./app";
 
 // The schedule's list on a bad connection: answers that come late, all at
 // once or not at all.
@@ -139,6 +139,19 @@ test.describe("with answers held up", () => {
     await expect(today(page, "Nia")).toBeVisible();
     expect(await daysOf(page, "Tom")).toEqual([]);
   });
+
+  test("a switch that gets lost doesn't stop the next one", async ({ page }) => {
+    await openAsNia(page);
+    let lost = 0;
+    await page.route("**/api/auth/switch-role", async (route) => {
+      if (lost++ > 0) await route.continue();
+    });
+    await openSwitcher(page);
+    await page.getByRole("button", { name: "Tom Test" }).click();
+    await page.getByRole("button", { name: "Tom Test" }).click();
+    await expect(today(page, "Tom")).toBeVisible({ timeout: 10000 });
+    expect(await daysOf(page, "Nia")).toEqual([]);
+  });
 });
 
 async function openAsNia(page: Page) {
@@ -196,23 +209,5 @@ async function openSwitcher(page: Page) {
     await tab.dispatchEvent("pointermove", { clientX: 40, clientY: 700 });
     await tab.dispatchEvent("pointerup");
     await expect(page.getByText("Switch profile")).toBeVisible({ timeout: 300 });
-  }).toPass();
-}
-
-async function swipeLeft(page: Page, row: ReturnType<typeof today>) {
-  const { x, y } = (await row.boundingBox())!;
-  await page.mouse.move(x + 100, y + 5);
-  await page.mouse.down();
-  await page.mouse.move(x + 15, y + 5, { steps: 5 });
-  await page.mouse.up();
-}
-
-async function scrollDownTo(page: Page, title: string) {
-  await page.mouse.move(200, 400);
-  await expect(async () => {
-    await page.mouse.wheel(0, 600);
-    await expect(page.getByText(title, { exact: true })).toBeVisible({
-      timeout: 300,
-    });
   }).toPass();
 }

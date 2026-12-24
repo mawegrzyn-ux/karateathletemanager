@@ -19,7 +19,8 @@ export default function Profile() {
   const [saved, setSaved] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  // A sign-up that's approved while it's being filled in stays open.
+  const [editing, setEditing] = useState(user?.status === "pending");
 
   const showActiveNav = user?.status === "active" && user.role;
 
@@ -164,7 +165,7 @@ export default function Profile() {
           </form>
         )}
 
-        <LinkGuardian />
+        <LinkGuardian canSwitch={canSwitch} />
         {toast && <Toast message={toast} />}
 
         {showActiveNav && (
@@ -191,7 +192,7 @@ function extractGuardianToken(input: string): string {
   }
 }
 
-function LinkGuardian() {
+function LinkGuardian({ canSwitch }: { canSwitch: boolean }) {
   const { linkGuardian } = useAuth();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -240,8 +241,8 @@ function LinkGuardian() {
       {error && <p className="text-sm text-red-700">{error}</p>}
       {confirmed && (
         <p className="text-sm text-green-700">
-          Linked to {confirmed.first_name} {confirmed.last_name}. Switch to
-          it from "Acting as" above.
+          Linked to {confirmed.first_name} {confirmed.last_name}.
+          {canSwitch && ' Switch to it from "Acting as" above.'}
         </p>
       )}
     </div>

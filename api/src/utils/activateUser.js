@@ -1,3 +1,5 @@
+const { settleActiveProfile } = require("./activeProfile");
+
 async function activateUser(client, user) {
   let athleteId = user.athlete_id;
   let coachId = user.coach_id;
@@ -74,12 +76,15 @@ async function activateUser(client, user) {
         ? "referee"
         : null;
 
+  // What they asked for is only made once. Turning an account off and on again
+  // would otherwise make a coach who was deleted a coach again.
   const { rows } = await client.query(
     `UPDATE nk_users SET
        athlete_id = COALESCE(athlete_id, $1),
        coach_id   = COALESCE(coach_id, $2),
        referee_id = COALESCE(referee_id, $3),
        role       = COALESCE(role, $4),
+       wants_athlete = FALSE, wants_coach = FALSE, wants_referee = FALSE,
        updated_at = NOW()
      WHERE id = $5
      RETURNING id, email, role, status, is_admin, athlete_id, coach_id, referee_id,
@@ -87,7 +92,9 @@ async function activateUser(client, user) {
     [athleteId, coachId, refereeId, autoRole, user.id]
   );
 
-  return rows[0];
+  // Somebody who only pasted a guardian link while they waited is that child
+  // from here on.
+  return { ...rows[0], ...(await settleActiveProfile(client, user.id)) };
 }
 
 module.exports = { activateUser };

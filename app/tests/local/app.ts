@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { preview, type PreviewServer } from "vite";
 import { startApi, PASSWORD } from "../../../api/test/helpers/api.js";
 
@@ -95,4 +95,22 @@ async function done(request: Promise<{ status: number; body: any }>) {
   const { status, body } = await request;
   if (status >= 300) throw new Error(`${status}: ${JSON.stringify(body)}`);
   return body;
+}
+
+export async function swipeLeft(page: Page, row: Locator) {
+  const { x, y } = (await row.boundingBox())!;
+  await page.mouse.move(x + 100, y + 5);
+  await page.mouse.down();
+  await page.mouse.move(x + 15, y + 5, { steps: 5 });
+  await page.mouse.up();
+}
+
+export async function scrollDownTo(page: Page, title: string) {
+  await page.mouse.move(200, 400);
+  await expect(async () => {
+    await page.mouse.wheel(0, 600);
+    await expect(page.getByText(title, { exact: true })).toBeVisible({
+      timeout: 300,
+    });
+  }).toPass();
 }

@@ -1,6 +1,7 @@
 const { Router } = require("express");
 const crypto = require("crypto");
 const pool = require("../db/pool");
+const transaction = require("../db/transaction");
 const authorize = require("../middleware/authorize");
 const asyncHandler = require("../utils/asyncHandler");
 const { canManageProfileInvite } = require("../utils/permissions");
@@ -10,6 +11,7 @@ const {
   deleteInvite,
   deleteProfile,
 } = require("../utils/profileInvites");
+const { settleActiveProfile } = require("../utils/activeProfile");
 
 const router = Router();
 
@@ -392,12 +394,22 @@ router.delete(
       return res.status(403).json({ error: { message: "Forbidden" } });
     }
 
-    const { rowCount } = await pool.query(
-      `DELETE FROM nk_user_athletes
-       WHERE athlete_id = $1 AND user_id = $2 AND is_guardian_link = true`,
-      [req.params.id, req.params.userId]
-    );
-    if (rowCount === 0) {
+    const removed = await transaction(async (client) => {
+      const { rowCount } = await client.query(
+        `DELETE FROM nk_user_athletes
+         WHERE athlete_id = $1 AND user_id = $2 AND is_guardian_link = true`,
+        [req.params.id, req.params.userId]
+      );
+      if (rowCount === 0) return false;
+      await settleActiveProfile(client, req.params.userId);
+      // They still have the link that let them in.
+      await client.query(
+        `UPDATE nk_athletes SET guardian_invite_token = NULL WHERE id = $1`,
+        [req.params.id]
+      );
+      return true;
+    });
+    if (!removed) {
       return res.status(404).json({ error: { message: "Link not found" } });
     }
     res.status(204).end();

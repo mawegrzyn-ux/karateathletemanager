@@ -12,10 +12,9 @@ import {
   Toast,
   BeltSwatch,
 } from "../components/ui";
-import { AthleteSelfProfile, LinkedGuardians } from "../components/AthleteSelfProfile";
+import { AthleteSelfProfile, Guardians } from "../components/AthleteSelfProfile";
 import { CompetitionResultsSection } from "../components/CompetitionResults";
 import { ProfileInviteLink } from "../components/ProfileInviteLink";
-import { GuardianInviteLink } from "../components/GuardianInviteLink";
 
 interface Athlete {
   id: number;
@@ -491,10 +490,7 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
               endpoint={`/athletes/${editing.id}/invite-link`}
               showClubPicker
             />
-            <LinkedGuardians athleteId={editing.id} />
-            <GuardianInviteLink
-              endpoint={`/athletes/${editing.id}/guardian-invite-link`}
-            />
+            <Guardians athleteId={editing.id} />
             <label className="flex items-center gap-2 text-sm text-stone-600">
               <input
                 type="checkbox"
