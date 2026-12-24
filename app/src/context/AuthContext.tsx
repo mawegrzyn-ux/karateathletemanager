@@ -3,10 +3,19 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type PropsWithChildren,
 } from "react";
 import { useApi } from "../hooks/useApi";
+import {
+  clearLocalData,
+  isLocalDataOf,
+  isLogoutPending,
+  personKey,
+  saveSignedIn,
+  setLogoutPending,
+} from "../utils/localData";
 
 export type Role = "admin" | "coach" | "athlete" | "referee";
 export type Status = "pending" | "active" | "disabled";
@@ -99,11 +108,39 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const api = useApi();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  // What a log in or registration has to wait for: finding out at the start
+  // who's signed in, or a log out that's still on its way. Either would put
+  // the new person out again.
+  const settlingRef = useRef<Promise<void>>(Promise.resolve());
+  const switchingRef = useRef<Promise<void>>(Promise.resolve());
+
+  // Every way of becoming someone - log in, register, switch profile, or
+  // just opening the app and finding out who's signed in - ends here. What
+  // the phone kept for anyone else goes first.
+  const enterAs = useCallback(async (next: User | null) => {
+    const person = personKey(next);
+    if (!isLocalDataOf(person)) {
+      await clearLocalData(person);
+      if (next) await saveSignedIn(next);
+    }
+    setUser(next);
+  }, []);
+
+  // Ends the session on the server. Without a connection it can't, so it
+  // stays pending and refresh() sees to it the next time the app starts.
+  const endSession = useCallback(async () => {
+    await api.post("/auth/logout", {});
+    setLogoutPending(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
+      // A reply that was slower than the last log out was kept after all.
+      if (isLocalDataOf("")) await clearLocalData("");
+      if (isLogoutPending()) await endSession();
       const { user } = await api.get<{ user: User | null }>("/auth/me");
-      setUser(user);
+      await enterAs(user);
     } catch {
       setUser(null);
     } finally {
@@ -113,34 +150,46 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    refresh();
+    settlingRef.current = refresh();
   }, [refresh]);
 
   const login = useCallback(async (email: string, password: string) => {
+    await settlingRef.current;
     const { user } = await api.post<{ user: User }>("/auth/login", {
       email,
       password,
     });
-    setUser(user);
+    setLogoutPending(false);
+    await enterAs(user);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const register = useCallback(
     async (email: string, password: string, options?: RegisterOptions) => {
+      await settlingRef.current;
       const { user } = await api.post<{ user: User }>("/auth/register", {
         email,
         password,
         ...options,
       });
-      setUser(user);
+      setLogoutPending(false);
+      await enterAs(user);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
 
-  const logout = useCallback(async () => {
-    await api.post("/auth/logout", {});
+  // Takes effect on this phone at once, connection or not; the server hears
+  // about it second. Clears again after that, for replies that were still on
+  // their way the first time.
+  const logout = useCallback(() => {
+    setLogoutPending(true);
     setUser(null);
+    settlingRef.current = clearLocalData("")
+      .then(endSession)
+      .catch(() => {})
+      .then(() => clearLocalData(""));
+    return settlingRef.current;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -150,13 +199,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // One at a time, so that the server and the app both end up with the last
+  // one asked for.
   const switchRole = useCallback(
-    async (role: "athlete" | "coach" | "referee", profileId?: number) => {
-      const { user } = await api.post<{ user: User }>("/auth/switch-role", {
-        role,
-        profile_id: profileId,
+    (role: "athlete" | "coach" | "referee", profileId?: number) => {
+      const switching = switchingRef.current.then(async () => {
+        const { user } = await api.post<{ user: User }>("/auth/switch-role", {
+          role,
+          profile_id: profileId,
+        });
+        await enterAs(user);
       });
-      setUser(user);
+      switchingRef.current = switching.catch(() => {});
+      return switching;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []

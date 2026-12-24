@@ -46,7 +46,13 @@ import { EventCompetitionResults } from "../components/CompetitionResults";
 import type { Post } from "../components/AthleteSocialProfile";
 import { todayStr, addDaysStr, dateLabel, groupByDate } from "../utils/dates";
 import { feedbackTick, feedbackConfirm } from "../utils/feedback";
-import { loadCachedSchedule, mergeIntoCachedSchedule } from "../utils/offlineSchedule";
+import { personKey } from "../utils/localData";
+import {
+  loadCachedSchedule,
+  mergeEvents,
+  replaceBetween,
+  updateCachedSchedule,
+} from "../utils/offlineSchedule";
 
 type CompletionStatus = "pending" | "completed" | "failed";
 
@@ -504,15 +510,6 @@ function isOverdue(event: Event) {
   return event.my_status === "pending" && toDateInput(event.end_date) < todayStr();
 }
 
-// Merges a newly-fetched slice into the already-loaded events, replacing
-// any duplicate by id rather than assuming the windows never overlap -
-// keeps lazy-loaded pages idempotent to re-fetch.
-function mergeEvents(prev: Event[] | null, incoming: Event[]) {
-  const map = new Map((prev ?? []).map((e) => [e.id, e]));
-  for (const e of incoming) map.set(e.id, e);
-  return [...map.values()];
-}
-
 // Drives the "jump to today" scroll ourselves (repeatedly assigning
 // scrollTop across a rAF loop) instead of Element.scrollIntoView({behavior:
 // "smooth"}) - that native API has long-standing WebKit/iOS Safari bugs
@@ -623,6 +620,9 @@ const INITIAL_WINDOW_FUTURE_DAYS = 7;
 const LAZY_LOAD_STEP_DAYS = 14;
 const MAX_WINDOW_DAYS = 365;
 
+// How long the first load gets before the saved copy stands in for it.
+const SLOW_LOAD_MS = 8000;
+
 function formatHour(hour: number) {
   const h = hour % 24;
   const period = h < 12 ? "AM" : "PM";
@@ -633,9 +633,18 @@ function formatHour(hour: number) {
 export default function Schedule() {
   const { user } = useAuth();
 
-  if (user?.is_admin || user?.role === "coach" || user?.role === "athlete") {
+  if (user && (user.is_admin || user.role === "coach" || user.role === "athlete")) {
+    // The key makes switching profile start the page from scratch - list,
+    // loaded window, search, filters, open drawers - so nothing of the
+    // previous person's stays up while the new schedule loads, and a reply
+    // still on its way for them has nowhere to land.
+    const owner = personKey(user);
     return (
-      <ScheduleManager canPickAthletes={!!user.is_admin || user.role === "coach"} />
+      <ScheduleManager
+        key={owner}
+        owner={owner}
+        canPickAthletes={user.is_admin || user.role === "coach"}
+      />
     );
   }
 
@@ -649,7 +658,13 @@ export default function Schedule() {
   );
 }
 
-function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
+function ScheduleManager({
+  owner,
+  canPickAthletes,
+}: {
+  owner: string;
+  canPickAthletes: boolean;
+}) {
   const api = useApi();
   const { user } = useAuth();
   const [events, setEvents] = useState<Event[] | null>(null);
@@ -693,7 +708,12 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
   const loadingFutureRef = useRef(false);
   const [loadingPast, setLoadingPast] = useState(false);
   const [loadingFuture, setLoadingFuture] = useState(false);
-  const suppressLazyLoadRef = useRef(false);
+  // On until the first list is up and scrolled to today: a page restarted by
+  // a switch of profile is scrolled to the top by the browser first, which
+  // isn't somebody looking for earlier weeks.
+  const suppressLazyLoadRef = useRef(true);
+  const loadAttemptRef = useRef(0);
+  const changesRef = useRef(0);
 
   const filteredEvents = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -792,15 +812,6 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
     });
   }
 
-  // Re-fetches whenever the active profile actually changes - switching
-  // between two profiles that share the same role (e.g. your own athlete
-  // profile and one you guard, both role: "athlete") re-renders this same
-  // component instance without unmounting it, so a mount-only effect
-  // would otherwise keep showing the previous profile's stale schedule
-  // until a manual page refresh. Left as a plain background re-fetch
-  // (events isn't cleared first) rather than a full reload, same as the
-  // existing "retry on reconnect" behavior below - whatever's already on
-  // screen stays up until the new data actually arrives.
   useEffect(() => {
     load();
     // Retries automatically once connectivity returns, so the offline
@@ -808,7 +819,16 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
     window.addEventListener("online", load);
     return () => window.removeEventListener("online", load);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.role, user?.athlete_id, user?.coach_id]);
+  }, []);
+
+  // Keeps this person's copy for opening the schedule offline, marks made
+  // since it loaded included. An effect rather than part of each request,
+  // so a reply that arrives after they've signed out or switched profile
+  // (this page is gone by then) isn't saved for whoever comes next.
+  useEffect(() => {
+    if (!events) return;
+    updateCachedSchedule(owner, events, loadedFromRef.current, loadedToRef.current);
+  }, [owner, events]);
 
   // Now that the initial load window spans a week either side of today
   // instead of starting exactly at today, the first render would
@@ -875,22 +895,18 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
     let from = addDaysStr(loadedFromRef.current, -LAZY_LOAD_STEP_DAYS);
     if (from < oldestAllowed) from = oldestAllowed;
     try {
-      const res = await api.get<{ events: Event[] }>(
-        `/events?from=${from}&to=${to}`
-      );
-      setEvents((prev) => mergeEvents(prev, res.events));
-      mergeIntoCachedSchedule(res.events);
+      await fetchBetween(from, to);
       loadedFromRef.current = from;
       feedbackTick(500);
     } catch {
       // leave the window as-is; the next scroll near the edge retries -
       // but if there's anything already cached for this range, show it in
       // the meantime rather than leaving the list stuck at its old edge.
-      const cached = loadCachedSchedule<Event>().filter(
+      const cached = loadCachedSchedule<Event>(owner).filter(
         (e) => e.end_date >= from && e.start_date <= to
       );
       if (cached.length > 0) {
-        setEvents((prev) => mergeEvents(prev, cached));
+        setEvents((prev) => mergeEvents(prev ?? [], cached));
         setOffline(true);
       }
     } finally {
@@ -908,22 +924,18 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
     let to = addDaysStr(loadedToRef.current, LAZY_LOAD_STEP_DAYS);
     if (to > newestAllowed) to = newestAllowed;
     try {
-      const res = await api.get<{ events: Event[] }>(
-        `/events?from=${from}&to=${to}`
-      );
-      setEvents((prev) => mergeEvents(prev, res.events));
-      mergeIntoCachedSchedule(res.events);
+      await fetchBetween(from, to);
       loadedToRef.current = to;
       feedbackTick(500);
     } catch {
       // leave the window as-is; the next scroll near the edge retries -
       // but if there's anything already cached for this range, show it in
       // the meantime rather than leaving the list stuck at its old edge.
-      const cached = loadCachedSchedule<Event>().filter(
+      const cached = loadCachedSchedule<Event>(owner).filter(
         (e) => e.end_date >= from && e.start_date <= to
       );
       if (cached.length > 0) {
-        setEvents((prev) => mergeEvents(prev, cached));
+        setEvents((prev) => mergeEvents(prev ?? [], cached));
         setOffline(true);
       }
     } finally {
@@ -932,33 +944,52 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
     }
   }
 
+  // Puts what the server lists between two dates in place of what the page
+  // had for them. An answer from before a change made here meanwhile doesn't
+  // have it, so then it asks again.
+  async function fetchBetween(from: string, to: string): Promise<void> {
+    const changes = changesRef.current;
+    const res = await api.get<{ events: Event[] }>(
+      `/events?from=${from}&to=${to}`
+    );
+    if (changesRef.current !== changes) return fetchBetween(from, to);
+    setEvents((prev) => replaceBetween(prev ?? [], res.events, from, to));
+  }
+
+  // Whatever's already been seen and saved locally for the loaded window,
+  // unless there's a list up already: that has it all, and may be newer.
+  function showCached() {
+    const cached = loadCachedSchedule<Event>(owner).filter(
+      (e) =>
+        e.end_date >= loadedFromRef.current && e.start_date <= loadedToRef.current
+    );
+    if (cached.length > 0) setEvents((prev) => prev ?? cached);
+    setOffline(true);
+  }
+
   function load() {
-    api
-      .get<{ events: Event[] }>(
-        `/events?from=${loadedFromRef.current}&to=${loadedToRef.current}`
-      )
-      .then((res) => {
-        setEvents(res.events);
+    // Coming back online starts a new attempt, maybe while the last one
+    // still hangs. What becomes of that one no longer matters then.
+    const attempt = ++loadAttemptRef.current;
+    const isLatest = () => loadAttemptRef.current === attempt;
+    // A connection that hangs instead of failing (full bars at the dojo,
+    // nothing coming through) can take minutes to give up. The saved copy
+    // stands in until the answer does arrive.
+    const slow = setTimeout(() => isLatest() && showCached(), SLOW_LOAD_MS);
+    fetchBetween(loadedFromRef.current, loadedToRef.current)
+      .then(() => {
         setError(null);
         setOffline(false);
-        mergeIntoCachedSchedule(res.events);
       })
       .catch(() => {
-        // No network (or the request otherwise failed) - fall back to
-        // whatever's already been seen and cached locally for this same
-        // window, rather than blanking the whole page. Only a genuine
-        // first-ever load with nothing cached yet shows the error page.
-        const cached = loadCachedSchedule<Event>().filter(
-          (e) =>
-            e.end_date >= loadedFromRef.current && e.start_date <= loadedToRef.current
-        );
-        if (cached.length > 0) {
-          setEvents(cached);
-          setOffline(true);
-        } else {
-          setError("Failed to load schedule");
-        }
-      });
+        if (!isLatest()) return;
+        // No network (or the request otherwise failed) - fall back to the
+        // saved copy rather than blanking the whole page. Only a genuine
+        // first-ever load with nothing saved yet shows the error page.
+        showCached();
+        setError("Failed to load schedule");
+      })
+      .finally(() => clearTimeout(slow));
 
     if (canPickAthletes) {
       api
@@ -1002,6 +1033,12 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
       .then((res) => setEventTypes(res.types))
       .catch(() => setEventTypes([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }
+
+  // Every change made on this page, as opposed to a list from the server.
+  function changeEvents(change: (events: Event[]) => Event[]) {
+    changesRef.current++;
+    setEvents((prev) => (prev ? change(prev) : prev));
   }
 
   function openCreate() {
@@ -1060,7 +1097,7 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
       payload
     );
     const created = res.events ?? (res.event ? [res.event] : []);
-    setEvents((prev) => (prev ? [...prev, ...created] : created));
+    changeEvents((prev) => [...prev, ...created]);
     setDrawer("closed");
   }
 
@@ -1094,7 +1131,7 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
 
   async function deleteEvent(id: number) {
     await api.del(`/events/${id}`);
-    setEvents((prev) => (prev ? prev.filter((e) => e.id !== id) : prev));
+    changeEvents((prev) => prev.filter((e) => e.id !== id));
     setDrawer("closed");
   }
 
@@ -1103,22 +1140,22 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
       `/events/${event.id}/series`
     );
     const deletedSet = new Set(deleted_ids);
-    setEvents((prev) => (prev ? prev.filter((e) => !deletedSet.has(e.id)) : prev));
+    changeEvents((prev) => prev.filter((e) => !deletedSet.has(e.id)));
     setDrawer("closed");
   }
 
   function updateEventInList(updated: Event) {
     // Merge (not replace): the event-detail endpoints don't recompute the
     // list-only `my_status` rollup, so keep whatever the list already has.
-    setEvents((prev) =>
-      prev ? prev.map((e) => (e.id === updated.id ? { ...e, ...updated } : e)) : prev
+    changeEvents((prev) =>
+      prev.map((e) => (e.id === updated.id ? { ...e, ...updated } : e))
     );
   }
 
   async function swipeEventStatus(event: Event, status: CompletionStatus) {
     await api.patch(`/events/${event.id}/status`, { status });
-    setEvents((prev) =>
-      prev ? prev.map((e) => (e.id === event.id ? { ...e, my_status: status } : e)) : prev
+    changeEvents((prev) =>
+      prev.map((e) => (e.id === event.id ? { ...e, my_status: status } : e))
     );
   }
 
@@ -1134,7 +1171,8 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
     updateEventInList(updated);
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
+  if (error && !events)
+    return <div className="p-4 text-red-700">{error}</div>;
   if (!events)
     return (
       <div className="flex justify-center p-8">
@@ -1747,12 +1785,10 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
         onSaved={(place) => {
           if (resultDrawerEvent) {
             const savedId = resultDrawerEvent.id;
-            setEvents((prev) =>
-              prev
-                ? prev.map((e) =>
-                    e.id === savedId ? { ...e, my_result_place: place } : e
-                  )
-                : prev
+            changeEvents((prev) =>
+              prev.map((e) =>
+                e.id === savedId ? { ...e, my_result_place: place } : e
+              )
             );
           }
           setResultDrawerEvent(null);
@@ -1773,10 +1809,8 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
           setGalleryRefreshKey((k) => k + 1);
           if (captureEvent) {
             const capturedId = captureEvent.id;
-            setEvents((prev) =>
-              prev
-                ? prev.map((e) => (e.id === capturedId ? { ...e, has_media: true } : e))
-                : prev
+            changeEvents((prev) =>
+              prev.map((e) => (e.id === capturedId ? { ...e, has_media: true } : e))
             );
           }
         }}
@@ -1788,10 +1822,8 @@ function ScheduleManager({ canPickAthletes }: { canPickAthletes: boolean }) {
         refreshKey={galleryRefreshKey}
         onClose={() => setGalleryEvent(null)}
         onCountChange={(eventId, count) =>
-          setEvents((prev) =>
-            prev
-              ? prev.map((e) => (e.id === eventId ? { ...e, has_media: count > 0 } : e))
-              : prev
+          changeEvents((prev) =>
+            prev.map((e) => (e.id === eventId ? { ...e, has_media: count > 0 } : e))
           )
         }
       />

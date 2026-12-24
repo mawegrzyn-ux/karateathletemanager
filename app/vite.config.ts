@@ -62,21 +62,18 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
-            // Matched before the generic /api/ rule below (Workbox uses the
-            // first matching entry) so the schedule list responds from
-            // cache immediately rather than waiting out NetworkFirst's
-            // timeout - Schedule.tsx's own offlineSchedule.ts cache is the
-            // primary offline fallback (keyed by event id, not the sliding
-            // date-window query string this URL-keyed cache uses), but
-            // StaleWhileRevalidate here still helps the raw HTTP request
-            // itself resolve fast while offline instead of stalling.
+            // Never cached here: these copies are keyed by URL, and the
+            // schedule's URL is the same for everyone, so after a switch
+            // of profile this answered with the previous person's list.
+            // offlineSchedule.ts keeps the one copy for offline use,
+            // tagged with whose it is. The rule has to stay, ahead of the
+            // generic /api/ one (Workbox uses the first match), or the
+            // schedule lands in api-cache instead. "no-store" because the
+            // browser's own cache makes a request wait, for up to 20
+            // seconds, while an earlier one for the same URL hangs.
             urlPattern: ({ url }) => url.pathname === "/api/events",
-            handler: "StaleWhileRevalidate",
-            options: {
-              cacheName: "events-cache",
-              cacheableResponse: { statuses: [0, 200] },
-              expiration: { maxEntries: 60, maxAgeSeconds: 30 * 24 * 60 * 60 },
-            },
+            handler: "NetworkOnly",
+            options: { fetchOptions: { cache: "no-store" } },
           },
           {
             urlPattern: ({ url }) => url.pathname.startsWith("/api/"),
