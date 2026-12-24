@@ -4,6 +4,7 @@ const transaction = require("../db/transaction");
 const authorize = require("../middleware/authorize");
 const asyncHandler = require("../utils/asyncHandler");
 const { activateUser } = require("../utils/activateUser");
+const { saveMembers } = require("../utils/saveMembers");
 const { settleActiveProfile } = require("../utils/activeProfile");
 
 const router = Router();
@@ -183,15 +184,18 @@ router.put(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query(`DELETE FROM nk_user_athletes WHERE user_id = $1`, [
+      const removed = await saveMembers(
+        client,
+        { table: "nk_user_athletes", owner: "user_id", member: "athlete_id" },
         req.params.id,
-      ]);
-      for (const athleteId of athleteIds) {
-        await client.query(
-          `INSERT INTO nk_user_athletes (user_id, athlete_id) VALUES ($1, $2)`,
-          [req.params.id, athleteId]
-        );
-      }
+        athleteIds
+      );
+      // The same as when a guardian is removed on the athlete's own page, and
+      // not only for those marked as one: that mark used to get lost here.
+      await client.query(
+        `UPDATE nk_athletes SET guardian_invite_token = NULL WHERE id = ANY($1::int[])`,
+        [removed.map((link) => link.athlete_id)]
+      );
       const user = await settleActiveProfile(client, req.params.id);
       await client.query("COMMIT");
       res.json({ athleteIds, user });
@@ -222,15 +226,12 @@ router.put(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query(`DELETE FROM nk_user_coaches WHERE user_id = $1`, [
+      await saveMembers(
+        client,
+        { table: "nk_user_coaches", owner: "user_id", member: "coach_id" },
         req.params.id,
-      ]);
-      for (const coachId of coachIds) {
-        await client.query(
-          `INSERT INTO nk_user_coaches (user_id, coach_id) VALUES ($1, $2)`,
-          [req.params.id, coachId]
-        );
-      }
+        coachIds
+      );
       const user = await settleActiveProfile(client, req.params.id);
       await client.query("COMMIT");
       res.json({ coachIds, user });
@@ -261,15 +262,12 @@ router.put(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query(`DELETE FROM nk_user_referees WHERE user_id = $1`, [
+      await saveMembers(
+        client,
+        { table: "nk_user_referees", owner: "user_id", member: "referee_id" },
         req.params.id,
-      ]);
-      for (const refereeId of refereeIds) {
-        await client.query(
-          `INSERT INTO nk_user_referees (user_id, referee_id) VALUES ($1, $2)`,
-          [req.params.id, refereeId]
-        );
-      }
+        refereeIds
+      );
       const user = await settleActiveProfile(client, req.params.id);
       await client.query("COMMIT");
       res.json({ refereeIds, user });

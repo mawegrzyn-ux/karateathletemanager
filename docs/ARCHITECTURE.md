@@ -1008,7 +1008,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   with `is_admin: true` in `nk_coach_clubs`, or a global admin) via
   `api/src/utils/clubCollections.js`'s `registerClubCollection` — a
   shared helper registering the full CRUD + `PUT .../athletes`
-  (replace-all-membership) route set once, called twice in
+  (the whole membership at once) route set once, called twice in
   `api/src/routes/clubs.js` (once for squads, once for groups) since the
   two are structurally identical. `nk_venues` (`club_id` nullable —
   `NULL` means a global venue) is either admin-managed globally
@@ -2588,11 +2588,16 @@ that rests on it too.
   single-column pointer when it self-provisions a profile.
 - `PUT /api/admin/users/:id/athletes` / `/coaches` / `/referees`
   (`{athleteIds: [...]}` / `{coachIds: [...]}` / `{refereeIds: [...]}`,
-  replace-all, same shape as `PUT /api/admin/clubs/:id/athletes`) let an
-  admin link/unlink profiles from the admin Users page (`MemberEditor`
-  search-picker, same convention as `Clubs.tsx`). The first profile also
-  gives an account its role, and the last one to go takes it along; the
-  reply carries the result as `user`.
+  the whole set at once, same shape as `PUT /api/admin/clubs/:id/athletes`)
+  let an admin link/unlink profiles from the admin Users page
+  (`MemberEditor` search-picker, same convention as `Clubs.tsx`). The
+  first profile also gives an account its role, and the last one to go
+  takes it along; the reply carries the result as `user`.
+- **Saving a set only writes the differences** (`saveMembers` in
+  `api/src/utils/saveMembers.js`, used by these routes, the club ones and
+  squads/groups). A row can say more than that someone belongs:
+  `nk_user_athletes.is_guardian_link`, `nk_coach_clubs.is_admin`. Never
+  delete everyone and insert the list again.
 - `GET /api/auth/my-profiles` lists the calling user's own linked
   athlete/coach profiles by name. `POST /api/auth/switch-role` now
   accepts an optional `profile_id`, validated against that same set,
