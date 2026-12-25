@@ -2,8 +2,9 @@
 # Fast, read-only smoke test against a running deployment. No auth, no
 # side effects — safe to run against production right after a deploy.
 #
-# Usage: scripts/smoke-test.sh [base-url]
+# Usage: scripts/smoke-test.sh [base-url] [commit]
 #   base-url defaults to https://nadakarate.com
+#   commit, if given, is the one that has to be running there
 
 set -euo pipefail
 
@@ -39,6 +40,9 @@ echo "Smoke testing $BASE_URL"
 echo
 
 check "API health check" "$BASE_URL/api/health" 200 '"status":"ok"'
+if [[ -n "${2:-}" ]]; then
+  check "The API runs $2" "$BASE_URL/api/health" 200 "\"version\":\"$2\""
+fi
 check "Frontend root serves the SPA" "$BASE_URL/" 200 '<div id="root"'
 check "Login route serves the SPA (client-side routed)" "$BASE_URL/login" 200 '<div id="root"'
 

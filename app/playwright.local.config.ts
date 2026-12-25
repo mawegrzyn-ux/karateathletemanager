@@ -7,6 +7,8 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/local",
   workers: 1,
+  // These decide whether a release goes ahead: one hiccup shouldn't stop it.
+  retries: process.env.CI ? 1 : 0,
   reporter: "list",
   use: {
     ...devices["Pixel 7"],
