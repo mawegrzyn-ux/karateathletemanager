@@ -3002,7 +3002,7 @@ images, etc. - instead of only ever answering from live app data.
 - **Ingestion** (`api/src/routes/knowledgeBase.js`, `authorize("coach")`
   throughout, mounted `/kb`): `POST /kb/documents` accepts either a
   multipart file (extracted via `pdf-parse` v2's `PDFParse` class for
-  PDF, `mammoth` for .docx, `cheerio` for HTML/a link's fetched page,
+  PDF, `mammoth` for .docx, `parse5` for HTML/a link's fetched page,
   direct UTF-8 read for plain text) or a JSON `{source_type: "link",
   source_url}` body (fetched server-side). Uses a separate
   `multer.memoryStorage()` (not `uploads.js`'s `ConfigurableStorage`,
