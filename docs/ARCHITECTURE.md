@@ -3305,7 +3305,7 @@ const migrations = [
 - `useApi()` hook wraps fetch with auth headers (if applicable)
 - Shared UI components in `components/ui.tsx` (Modal, Toast, Field, Badge, Spinner, etc.)
 - Tailwind design tokens as CSS custom properties in `index.css`
-- SPA routing via `react-router-dom` v6
+- SPA routing via `react-router-dom` v7
 - Build output: `app/dist/` → copied to `/var/www/nadakarate/frontend/` on deploy
 - Touch targets minimum 44px height
 - Use `safe-area-inset-*` for notch/home-bar padding on iOS
