@@ -56,14 +56,7 @@ function runMigrations(env) {
     ["scripts/migrate.js"],
     { cwd: API_DIR, env, encoding: "utf8" }
   );
-  // The knowledge base tables need the optional pgvector extension, which
-  // an empty database doesn't have (see migrate.js) - anything else that
-  // fails is a broken migration.
-  const failures = stderr
-    .split("\n")
-    .filter((line) => line.startsWith("Migration statement failed"))
-    .filter((line) => !/"vector"|"nk_kb_chunks"/.test(line));
-  if (failures.length > 0 || !/migration statements/.test(stdout + stderr)) {
+  if (status !== 0) {
     throw new Error(`npm run migrate exited with ${status}:\n${stdout}${stderr}`);
   }
 }
@@ -139,6 +132,7 @@ async function startApi() {
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   await onServer(`ALTER DATABASE ${database} SET timezone TO '${timeZone}'`);
   const db = new Pool(connection(database));
+  const query = async (sql, params) => (await db.query(sql, params)).rows;
   let server = null;
   let output = "";
 
@@ -186,9 +180,14 @@ async function startApi() {
       baseUrl,
       admin,
       session: () => createSession(baseUrl),
-      query: async (sql, params) => (await db.query(sql, params)).rows,
-      // Every deploy runs them again, on top of what's there by then.
+      query,
+      connect: () => db.connect(),
       migrate: () => runMigrations(env),
+      // As on a database from before it was noted which ones have run.
+      migrateAgain: async () => {
+        await query("DROP TABLE nk_schema_migrations");
+        runMigrations(env);
+      },
       // Everything the API printed, for "why did this return 500?".
       output: () => output,
       stop,

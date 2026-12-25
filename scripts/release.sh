@@ -56,9 +56,7 @@ trap finish EXIT
 [[ -f $screens/index.html ]] || { echo "No screens in $screens"; exit 1; }
 
 use "$commit"
-# Goes on after a failure: two of the statements need a database extension
-# that the server doesn't have.
-(cd api && npm run migrate) || true
+(cd api && npm run migrate)
 restart_api "$commit"
 
 # index.html names the files in assets/, so those have to be there first.

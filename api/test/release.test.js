@@ -146,6 +146,17 @@ test("packages that can't be installed leave the old version running", async () 
   assert.equal(git("rev-parse", "main"), old);
 });
 
+test("a migration that fails leaves the old version running", async () => {
+  const { old, next } = arrives({
+    "api/package.json": JSON.stringify({ scripts: { migrate: "exit 1" } }),
+  });
+  const pid = read("pid");
+  assert.equal(release(next).status, 1);
+  assert.equal(read("pid"), pid);
+  assert.equal(read("frontend/index.html"), "old");
+  assert.equal(git("rev-parse", "main"), old);
+});
+
 test("nothing happens without the new screens", async () => {
   const { old, next } = arrives();
   fs.rmSync(path.join(server, "frontend-next", next), { recursive: true });

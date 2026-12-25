@@ -1130,6 +1130,11 @@ router.put(
           [req.params.id, athleteId]
         );
       }
+      // One that Osu made has no club until someone takes part.
+      await client.query(
+        `UPDATE nk_events SET club_id = $2 WHERE id = $1 AND club_id IS NULL`,
+        [req.params.id, await resolveEventClubId(req.user, undefined, athleteIds)]
+      );
       await client.query("COMMIT");
       syncToGoogleCalendar(async () => {
         const added = athleteIds.filter((id) => !oldAthleteIds.includes(id));

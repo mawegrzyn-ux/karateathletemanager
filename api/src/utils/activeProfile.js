@@ -5,9 +5,8 @@
 // account that was nobody becomes the first one it's linked to. Returns who
 // it is now.
 //
-// Leaving the old pointer in place wouldn't do any harm by itself
-// (userFields.js ignores one without a link), but migrate.js creates the
-// missing link for it on the next deploy.
+// The old pointer isn't left in place, although userFields.js ignores one
+// without a link: a new link would bring it back.
 async function settleActiveProfile(client, userId) {
   // A second change to the same account waits here for the first to finish,
   // and then goes by what that has left.
