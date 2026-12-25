@@ -1,5 +1,8 @@
-name: Deploy
+name: Check and deploy
 
+# Every pull request gets the checks. A push to main gets them too, and goes
+# live only if they pass.
+#
 # Requires repo secrets before this can run against a real server:
 #   SSH_HOST, SSH_USER, SSH_KEY (private key with access to the Lightsail box)
 # Optional, for the authenticated Playwright check (skipped without them):
@@ -9,10 +12,37 @@ name: Deploy
 on:
   push:
     branches: [main]
+  pull_request:
+
+# One run at a time, checks included: otherwise the checks of an earlier merge
+# could finish last and put the older version live.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
-  deploy:
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: only-for-the-tests
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: postgres
+      DB_PASSWORD: only-for-the-tests
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,50 +52,94 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install frontend dependencies
-        working-directory: app
-        run: npm install
+      - name: Install API packages
+        working-directory: api
+        run: npm ci
 
-      - name: Build frontend
+      - name: Install app packages
+        working-directory: app
+        run: npm ci
+
+      - name: Build the app
         working-directory: app
         run: npm run build
 
-      - name: Copy frontend build to server
-        uses: appleboy/scp-action@v0.1.7
+      - name: API tests
+        working-directory: api
+        run: npm test
+
+      - name: Install a browser
+        working-directory: app
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        working-directory: app
+        run: npx playwright test -c playwright.local.config.ts --workers 2
+
+      # What goes live is this build, not another one of the same commit.
+      - name: Keep the build
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: app/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Get the build
+        uses: actions/download-artifact@v4
+        with:
+          name: screens
+          path: app/dist/
+
+      # Next to the ones that are live: release.sh puts them in place. Both
+      # actions get the server's key, so they're pinned to the exact code.
+      - name: Copy the new screens to the server
+        uses: appleboy/scp-action@917f8b81dfc1ccd331fef9e2d61bdc6c8be94634 # v0.1.7
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           source: "app/dist/*"
-          target: "/var/www/nadakarate/frontend"
+          target: "/var/www/nadakarate/frontend-next/${{ github.sha }}"
           strip_components: 2
 
-      - name: Deploy on server
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Release on the server
+        uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           script: |
-            cd /var/www/nadakarate
-            git pull origin main
-            cd api
-            npm install --production
-            npm run migrate
-            pm2 restart nadakarate-api
-            sudo nginx -s reload
+            cd /var/www/nadakarate &&
+            git fetch origin main &&
+            git show ${{ github.sha }}:scripts/release.sh > /tmp/nadakarate-release.sh &&
+            bash /tmp/nadakarate-release.sh ${{ github.sha }}
 
-      - name: Health check
+      - name: Check that this version is live
         run: |
-          sleep 5
-          curl -f https://nadakarate.com/api/health
+          bash scripts/smoke-test.sh https://nadakarate.com ${{ github.sha }}
+          curl -fsS https://nadakarate.com/ | cmp - app/dist/index.html
 
-      - name: Smoke test
-        run: bash scripts/smoke-test.sh https://nadakarate.com
-
-      - name: Install Playwright browsers
+      - name: Install a browser
         working-directory: app
-        run: npx playwright install --with-deps chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
 
       - name: Run Playwright smoke tests
         working-directory: app

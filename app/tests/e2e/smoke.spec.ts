@@ -6,7 +6,7 @@ import { test, expect } from "@playwright/test";
 test("API health check responds ok", async ({ request, baseURL }) => {
   const res = await request.get(`${baseURL}/api/health`);
   expect(res.status()).toBe(200);
-  expect(await res.json()).toEqual({ status: "ok" });
+  expect(await res.json()).toMatchObject({ status: "ok" });
 });
 
 test("uploads path reaches the API, not nginx's static-asset cache rule", async ({

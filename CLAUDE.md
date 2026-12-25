@@ -337,7 +337,9 @@ read-only info to show at a glance than there is to edit. See
   extra dependency): `startApi()` from `api/test/helpers/api.js` runs the
   real API against a throwaway database of its own. Browser tests that
   create data are `app/tests/local/*.spec.ts` (`npm run test:local` in
-  `app/`) — never `app/tests/e2e`, which runs against production.
+  `app/`) — never `app/tests/e2e`, which runs against production. The
+  API and local browser tests run on every pull request, and nothing goes
+  live unless they pass.
 - Mobile-first, 44px minimum tap targets, bottom tab nav — see the
   "Design Principles" section of `docs/ARCHITECTURE.md`.
 - Bottom nav tabs: Profile (an `Avatar` of the logged-in user's own name

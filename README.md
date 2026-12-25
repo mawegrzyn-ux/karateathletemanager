@@ -70,10 +70,11 @@ are skipped automatically if unset.
 
 ## Deploying
 
-Push to `main` runs `.github/workflows/deploy.yml`, which builds the
-frontend and deploys to the Lightsail server over SSH (build → SCP the
-build → SSH in for `git pull` + `npm run migrate` + `pm2 restart` → health
-check → smoke test → Playwright smoke suite). It relies on three
+A push to `main` runs `.github/workflows/deploy.yml`: the API and browser
+tests first, and only if they pass, the release on the Lightsail server
+(`scripts/release.sh`), followed by read-only checks of the live site. If
+the new version doesn't start, the old one is put back. Pull requests get
+the same tests. See "Deploy" in `docs/ARCHITECTURE.md`. It relies on three
 repository secrets:
 
 - `SSH_HOST`
@@ -85,8 +86,7 @@ repository secrets:
 The Lightsail instance is provisioned, DNS points at it, SSL is live via
 Certbot, and this pipeline has a verified successful run end-to-end. See
 the "Initial Server Setup" section of `docs/ARCHITECTURE.md` if you ever
-need to bootstrap a replacement server, and `deploy.sh` for the manual
-redeploy steps.
+need to bootstrap a replacement server.
 
 Note: nginx config (`nginx/nadakarate.com.conf`) is **not** part of this
 pipeline — it's a reference copy. Changes to it require manually updating

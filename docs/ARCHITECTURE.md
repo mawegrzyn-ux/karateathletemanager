@@ -67,7 +67,9 @@ Domain: nadakarate.com
 │       └── pages/
 │           └── ...             # Page components
 │
-├── deploy.sh                   # Production deploy script
+├── scripts/
+│   ├── release.sh              # Puts one commit live, on the server
+│   └── smoke-test.sh           # Read-only checks of a running site
 ├── .github/
 │   └── workflows/
 │       └── deploy.yml          # CI/CD pipeline
@@ -3591,7 +3593,8 @@ server {
 │   └── uploads/                 # User-uploaded media (gitignored, persists
 │                                 # across deploys — not touched by git pull)
 ├── app/                         # Frontend source (React)
-└── frontend/                    # Built frontend (served by Nginx)
+├── frontend/                    # Built frontend (served by Nginx)
+└── frontend-next/               # Screens of a release that is under way
 
 /etc/nginx/sites-available/
 └── nadakarate.com               # Nginx server config (already created)
@@ -3604,22 +3607,32 @@ PM2 processes:
 
 ### CI/CD (GitHub Actions)
 
-The deploy workflow triggers on push to `main`:
-1. Checkout code
-2. Install frontend dependencies
-3. Build React app (`npm run build`)
-4. SCP built frontend to server
-5. SSH into server: `git pull`, `npm install`, `npm run migrate`, `pm2 restart`
-6. Reload Nginx
-7. Health check
-8. `scripts/smoke-test.sh` — fast curl-based checks (see below)
-9. Playwright smoke suite (`app/tests/e2e/smoke.spec.ts`)
+`.github/workflows/deploy.yml` has two jobs:
 
-Both test steps run read-only against the live site (`https://nadakarate.com`)
-right after the health check, so a broken deploy is caught immediately —
-though note the deploy itself has already happened by that point; there's
-no automatic rollback. A failing Playwright run uploads its report
-(`playwright-report/`) as a workflow artifact for debugging.
+1. **check** — on every pull request and every push to `main`: builds the
+   app, runs the API tests (`npm test` in `api/`, migrations included)
+   against an empty Postgres, and the browser tests on a local copy.
+2. **deploy** — only on `main`, and only when `check` has passed. It copies
+   the screens that were just tested to `frontend-next/<commit>` on the
+   server and runs that commit's `scripts/release.sh` there. Then
+   `scripts/smoke-test.sh` checks from outside that this very commit
+   answers, and the Playwright smoke suite (`app/tests/e2e/smoke.spec.ts`)
+   looks at the live site. Both are read-only.
+
+`release.sh` checks out the commit, installs the API's packages, runs the
+migrations and restarts the API. Only when `/api/health` answers (it also
+asks the database) does it copy the new screens over the old ones. If a
+step fails, it goes back to the commit from before, restarts the old API if
+it had been stopped, and the job turns red. Migrations are not undone, so
+write them in such a way that the version before can still run on them.
+`api/test/release.test.js` plays this through.
+
+Runs on `main` wait for each other, so that a merge can't overtake the one
+before it. A failure after the screens have been copied (smoke tests) does
+not go back by itself: revert the merge. A failing Playwright run uploads
+its report (`playwright-report/`) as a workflow artifact for debugging.
+
+`/api/health` also says which commit is running.
 
 **Version footer**: `app/vite.config.ts` runs `git rev-parse --short HEAD`
 at build time (works identically in CI, since `actions/checkout` gives it
@@ -3648,11 +3661,11 @@ runner. `startApi()` (`api/test/helpers/api.js`) creates an empty database
 `src/index.js` on a free port and registers an admin; `stop()` drops the
 database again. Tests drive it over HTTP the way the app does
 (`api.admin`, `api.session()`), with `api.query()` for checking or setting
-up rows no endpoint reaches. Not part of the deploy workflow yet.
+up rows no endpoint reaches.
 
 ### Smoke tests
 
-- `scripts/smoke-test.sh [base-url]` — bash + curl, no dependencies beyond
+- `scripts/smoke-test.sh [base-url] [commit]` — bash + curl, no dependencies beyond
   `curl`/`grep`. Checks `/api/health`, that `/` and `/login` serve the SPA,
   and — the one regression-specific check — that a bogus
   `/api/uploads/files/*.png` path reaches Express (401/404 with a JSON
@@ -3679,24 +3692,11 @@ front of the API tests' `startApi()`, so these tests can create, change
 and delete whatever they need — which is why they live apart from
 `tests/e2e`, the suite every deploy runs against production.
 
-### Manual deploy
+### Without the workflow
 
-```bash
-ssh ubuntu@<server-ip>
-cd /var/www/nadakarate
-git pull origin main
-
-# API
-cd api && npm install --production
-npm run migrate
-pm2 restart nadakarate-api
-
-# Frontend
-cd ../app && npm install && npm run build
-rm -rf ../frontend/*
-cp -r dist/* ../frontend/
-sudo nginx -s reload
-```
+Build the app somewhere, copy `app/dist/` to `frontend-next/<commit>/` in
+`/var/www/nadakarate` on the server, then run `git fetch origin main` and
+`bash scripts/release.sh <commit>` there, with the same safeguards.
 
 ## Initial Server Setup
 
@@ -3849,4 +3849,4 @@ S3_PUBLIC_BASE_URL=
 - Branch: `main` for production
 - Feature branches: `feature/description` or `fix/description`
 - Commit messages: imperative tense, describe the why not the what
-- Deploy triggers on push to `main`
+- A push to `main` goes live once its checks have passed

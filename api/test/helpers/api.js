@@ -199,4 +199,4 @@ async function startApi() {
   }
 }
 
-module.exports = { startApi, PASSWORD };
+module.exports = { startApi, freePort, PASSWORD };
