@@ -1502,7 +1502,8 @@ coach-run attendance) — this is personal athlete itinerary planning.
   small leading strip/badge — the same visual language the overdue `!`
   marker already used (a colored block occupying part of the tile) —
   with the overdue marker taking priority over the type strip whenever
-  both would apply to the same event. An event-level icon override
+  both would apply to the same event (no longer on List view rows, see
+  "What a List view row says"). An event-level icon override
   (`nk_events.icon`, below) or a training-module-inherited icon are
   always plain emoji with no image of their own, so `eventTypeInfo`'s
   `icon_url` is only ever non-null on the final, type-level fallback -
@@ -1651,8 +1652,8 @@ coach-run attendance) — this is personal athlete itinerary planning.
   when `event.my_status === "failed"` (plain white otherwise) — the same
   reddish background an item row gets, just applied one level up, at the
   event row itself.
-- **Completed title: tinted, not struck through.** All three places a
-  title/name reflects `"completed"` status (the List view tile, the
+- **Completed title: tinted, not struck through.** Both places a
+  title/name reflects `"completed"` status (the
   coach/admin `AthleteStatusList` roster, and an itinerary item row in
   `ItemsSection`) render it `text-green-300` rather than
   `line-through text-stone-400` — a soft green close to its own
@@ -1842,6 +1843,11 @@ coach-run attendance) — this is personal athlete itinerary planning.
   competition rows — `null` for non-competition events, non-athlete
   viewers, or a competition with no recorded result yet. Displayed as a
   small 🏆 badge on the Schedule List tile.
+- **What a List view row says.** The title, then the time in the display
+  font, the type badge and, for an event over several days, which day it
+  is. The title is always dark: the row's tint and its right segment say
+  what the status is, in words for a screen reader. An event the athlete
+  never marked keeps its type's colour and icon and says "Not marked".
 - **Three-segment chevron tile layout.** The List view's event row was
   reshaped from a plain icon-square + content bar into three overlapping
   chevron-cut segments (left type icon, center content — the largest of
@@ -2081,7 +2087,7 @@ third-party OAuth.
   or amber (cyclable, the List view's two-option picker), deep-left
   orange, shallow-right red (single "✗", `ItemsSection`) or blue (custom
   single action), deep-right indigo.
-  The List view wires it back to (left) ✓ Completed / ✗ Failed at the
+  The List view wires it back to (left) ✓ Done / ✗ Missed at the
   shallow tier and 🏆 Record result (competitions only) / 📝 Add post at
   the deep tier - restoring the original deep-swipe destination for
   those two actions rather than the "auto-open after Completed" side
@@ -2186,7 +2192,7 @@ third-party OAuth.
   right edge for a left swipe (or the card's own right edge when no
   result segment renders, e.g. a non-competition event with no status
   yet). The ▲/▼ vertical-cycle indicators were removed outright rather
-  than relocated - cycling between options (e.g. ✓ Completed / ✗ Failed)
+  than relocated - cycling between options (e.g. ✓ Done / ✗ Missed)
   still works exactly the same via vertical drag, just without an arrow
   icon cue; the label text swapping is the only visual feedback now, so
   it grew from `text-xs font-medium` to `text-sm font-semibold` (the

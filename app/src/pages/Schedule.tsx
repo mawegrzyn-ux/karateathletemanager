@@ -435,6 +435,19 @@ function occurrenceSortKey(o: EventOccurrence): number {
   return timeToMinutes(o.event.start_time) ?? -1;
 }
 
+// The time on a schedule row: "18:00–19:30", or only the end that falls on
+// this day when the event runs over several.
+function occurrenceTimeLabel({ event, dayIndex, totalDays }: EventOccurrence) {
+  const start = toTimeInput(event.start_time);
+  const end = event.end_time === event.start_time ? "" : toTimeInput(event.end_time);
+  if (totalDays === 1 || event.daily_times) {
+    return [start, end].filter(Boolean).join("–");
+  }
+  if (dayIndex === 1 && start) return `from ${start}`;
+  if (dayIndex === totalDays && end) return `until ${end}`;
+  return "";
+}
+
 function groupOccurrencesByDate(occurrences: EventOccurrence[]) {
   return groupByDate(occurrences, (o) => o.date).map(({ date, items }) => ({
     date,
@@ -1428,13 +1441,14 @@ function ScheduleManager({
                   // pass/fail/trophy signal.
                   const resultShadow = "drop-shadow(0 3px 3px rgba(20,20,18,0.45))";
                   const isCompetition = e.event_type === "competition";
+                  const when = occurrenceTimeLabel(occ);
                   const leftOptions = [
                     {
-                      label: "✓ Completed",
+                      label: "✓ Done",
                       onTrigger: () => swipeEventStatus(e, "completed"),
                     },
                     {
-                      label: "✗ Failed",
+                      label: "✗ Missed",
                       onTrigger: () => swipeEventStatus(e, "failed"),
                     },
                   ];
@@ -1510,47 +1524,27 @@ function ScheduleManager({
                           e.my_status === "failed";
                         return (
                           <div className="isolate flex overflow-hidden rounded-md shadow-card">
-                            {isOverdue(e) ? (
-                              <div
-                                aria-hidden
-                                className="relative z-10 flex w-12 shrink-0 items-center justify-center bg-red-600 text-5xl font-black leading-none text-red-50"
-                                style={{
-                                  clipPath: "polygon(0 0, 100% 0, 78% 100%, 0 100%)",
-                                  filter: sideShadow,
-                                  transform: `translateX(${iconTranslate}px)`,
-                                  transition: segTransition,
-                                }}
-                              >
-                                !
-                                {showRightChevron && (
-                                  <span className="absolute left-0.5 text-2xl font-black leading-none text-white/80">
-                                    ▶
-                                  </span>
-                                )}
-                              </div>
-                            ) : (
-                              <div
-                                aria-hidden
-                                className="relative z-10 flex w-12 shrink-0 items-center justify-center text-xl"
-                                style={{
-                                  backgroundColor: info.bg_color,
-                                  clipPath: "polygon(0 0, 100% 0, 78% 100%, 0 100%)",
-                                  filter: sideShadow,
-                                  transform: `translateX(${iconTranslate}px)`,
-                                  transition: segTransition,
-                                }}
-                              >
-                                <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={20} />
-                                {showRightChevron && (
-                                  <span className="absolute left-0.5 text-2xl font-black leading-none text-white/80">
-                                    ▶
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                            <div
+                              aria-hidden
+                              className="relative z-10 flex w-12 shrink-0 items-center justify-center text-xl"
+                              style={{
+                                backgroundColor: info.bg_color,
+                                clipPath: "polygon(0 0, 100% 0, 78% 100%, 0 100%)",
+                                filter: sideShadow,
+                                transform: `translateX(${iconTranslate}px)`,
+                                transition: segTransition,
+                              }}
+                            >
+                              <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={20} />
+                              {showRightChevron && (
+                                <span className="absolute left-0.5 text-2xl font-black leading-none text-white/80">
+                                  ▶
+                                </span>
+                              )}
+                            </div>
                             <button
                               onClick={() => setDrawer(e)}
-                              className={`relative my-1 -ml-3 flex min-h-[44px] w-full flex-1 flex-col items-start gap-1 rounded-sm py-3 pl-5 pr-4 text-left shadow-sm ${
+                              className={`relative my-1 -ml-3 flex min-h-[44px] w-full flex-1 flex-col items-start gap-0.5 rounded-sm py-2.5 pl-5 pr-4 text-left shadow-sm ${
                                 e.my_status === "failed"
                                   ? "bg-red-50"
                                   : e.my_status === "completed"
@@ -1562,19 +1556,32 @@ function ScheduleManager({
                                 transition: segTransition,
                               }}
                             >
-                              <span
-                                className={`font-medium ${
-                                  e.my_status === "completed"
-                                    ? "text-green-300"
-                                    : e.my_status === "failed"
-                                    ? "text-red-700"
-                                    : ""
-                                }`}
-                              >
+                              {/* A status never changes the title's colour: the
+                                  tint and the end cap say it. */}
+                              <span className="font-semibold text-stone-900">
                                 {e.title}
                               </span>
-                              <div className="flex items-center gap-2">
+                              {hasResultSegment && (
+                                <span className="sr-only">
+                                  {showTrophy
+                                    ? e.my_result_place
+                                    : e.my_status === "completed"
+                                    ? "Done"
+                                    : "Missed"}
+                                </span>
+                              )}
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                {when && (
+                                  <span className="font-display text-base font-medium leading-6 text-stone-900">
+                                    {when}
+                                  </span>
+                                )}
                                 <Badge>{info.label}</Badge>
+                                {occ.totalDays > 1 && (
+                                  <span className="text-sm text-stone-600">
+                                    Day {occ.dayIndex} of {occ.totalDays}
+                                  </span>
+                                )}
                                 {e.has_media && (
                                   <span
                                     aria-label="Has photos or videos"
@@ -1584,28 +1591,11 @@ function ScheduleManager({
                                     📷
                                   </span>
                                 )}
-                                <span className="text-xs text-stone-500">
-                                  {occ.totalDays === 1 || e.daily_times ? (
-                                    <>
-                                      {e.start_time ? toTimeInput(e.start_time) : ""}
-                                      {e.end_time && e.end_time !== e.start_time
-                                        ? `–${toTimeInput(e.end_time)}`
-                                        : ""}
-                                    </>
-                                  ) : (
-                                    <>
-                                      {occ.dayIndex === 1 && e.start_time
-                                        ? `from ${toTimeInput(e.start_time)}`
-                                        : ""}
-                                      {occ.dayIndex === occ.totalDays && e.end_time
-                                        ? `until ${toTimeInput(e.end_time)}`
-                                        : ""}
-                                    </>
-                                  )}
-                                  {occ.totalDays > 1
-                                    ? ` · Day ${occ.dayIndex} of ${occ.totalDays}`
-                                    : ""}
-                                </span>
+                                {isOverdue(e) && (
+                                  <span className="text-sm font-medium text-red-700">
+                                    Not marked
+                                  </span>
+                                )}
                               </div>
                               {showLeftChevron && !hasResultSegment && (
                                 <span
@@ -3697,7 +3687,7 @@ function venueLabel(v: Venue) {
 
 // The "Record result" quick composer for a competition-type event, opened
 // automatically right after its List view row is swiped left to "✓
-// Completed" (see the List view's leftOptions above). Deliberately
+// Done" (see the List view's leftOptions above). Deliberately
 // minimal - just rounds won and place, not the full
 // EventCompetitionResults form - since this is meant as a fast one-tap
 // capture right after the swipe; a fuller record (location/notes) can
