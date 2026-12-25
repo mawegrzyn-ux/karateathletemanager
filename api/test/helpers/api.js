@@ -74,19 +74,29 @@ function runMigrations(env) {
 function createSession(baseUrl) {
   let cookie = null;
 
-  async function send(method, url, body, shownPerson) {
-    const headers = {};
-    if (shownPerson) headers["x-acting-as"] = shownPerson;
-    if (cookie) headers.cookie = cookie;
-    if (body !== undefined) headers["content-type"] = "application/json";
+  async function request(url, { headers, ...options } = {}) {
     const res = await fetch(`${baseUrl}/api${url}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...options,
+      headers: { ...headers, ...(cookie && { cookie }) },
     });
     for (const value of res.headers.getSetCookie()) {
       if (value.startsWith("session=")) cookie = value.split(";")[0];
     }
+    return res;
+  }
+
+  async function send(method, url, body, shownPerson) {
+    const headers = {};
+    if (shownPerson) headers["x-acting-as"] = shownPerson;
+    const isForm = body instanceof FormData; // fetch says so by itself
+    if (body !== undefined && !isForm) {
+      headers["content-type"] = "application/json";
+    }
+    const res = await request(url, {
+      method,
+      headers,
+      body: body === undefined || isForm ? body : JSON.stringify(body),
+    });
     const text = await res.text();
     return { status: res.status, body: text ? JSON.parse(text) : null };
   }
@@ -98,8 +108,14 @@ function createSession(baseUrl) {
     patch: (url, body) => send("PATCH", url, body, shownPerson),
     del: (url) => send("DELETE", url, undefined, shownPerson),
   });
-  // The same session, from a screen that's showing this person (personKey).
-  return { ...methods(), as: methods };
+  return {
+    ...methods(),
+    // The same session, from a screen that's showing this person (personKey).
+    as: methods,
+    // For what isn't JSON: takes and returns the same as fetch().
+    request,
+    cookie: () => cookie,
+  };
 }
 
 async function startApi() {

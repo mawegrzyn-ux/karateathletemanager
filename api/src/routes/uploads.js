@@ -18,6 +18,15 @@ fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 const ALLOWED_MIME_PREFIXES = ["image/", "video/", "audio/"];
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
+const newFilename = (file) =>
+  `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`;
+
+// multer's own, because it also clears up after an upload that breaks off.
+const disk = multer.diskStorage({
+  destination: UPLOADS_DIR,
+  filename: (req, file, cb) => cb(null, newFilename(file)),
+});
+
 // Checks S3 config per-upload (not once at startup) so an admin turning
 // it on/off in the settings UI (More > Configuration > S3 storage) takes
 // effect immediately, no redeploy - same pattern as every other optional
@@ -26,23 +35,17 @@ const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 // AWS setup yet still works out of the box.
 class ConfigurableStorage {
   _handleFile(req, file, cb) {
-    const ext = path.extname(file.originalname).toLowerCase();
-    const filename = `${crypto.randomUUID()}${ext}`;
-
     getS3Config()
       .then(async (s3) => {
         if (!s3) {
-          const destPath = path.join(UPLOADS_DIR, filename);
-          const outStream = fs.createWriteStream(destPath);
-          file.stream.on("error", cb);
-          outStream.on("error", cb);
-          file.stream.pipe(outStream);
-          outStream.on("finish", () =>
-            cb(null, { url: `/api/uploads/files/${filename}`, path: destPath })
-          );
+          disk._handleFile(req, file, (err, info) => {
+            if (err) return cb(err);
+            cb(null, { ...info, url: `/api/uploads/files/${info.filename}` });
+          });
           return;
         }
 
+        const filename = newFilename(file);
         const client = new S3Client({
           region: s3.region,
           credentials: {
@@ -72,11 +75,8 @@ class ConfigurableStorage {
   }
 
   _removeFile(req, file, cb) {
-    if (file.path) {
-      fs.unlink(file.path, () => cb(null));
-    } else {
-      cb(null);
-    }
+    if (file.path) disk._removeFile(req, file, cb);
+    else cb(null);
   }
 }
 

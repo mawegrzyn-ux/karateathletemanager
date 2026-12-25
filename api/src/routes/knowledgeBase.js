@@ -6,7 +6,6 @@ const multer = require("multer");
 const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
 const { PDFParse } = require("pdf-parse");
 const mammoth = require("mammoth");
-const cheerio = require("cheerio");
 const pool = require("../db/pool");
 const authorize = require("../middleware/authorize");
 const asyncHandler = require("../utils/asyncHandler");
@@ -38,7 +37,7 @@ const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB, matches uploads.js's cap
 
 // A separate multer instance from uploads.js's - memoryStorage (not
 // ConfigurableStorage's streaming-to-disk-or-S3) since text extraction
-// (pdf-parse/mammoth/cheerio) needs the raw buffer in-process, and
+// (pdf-parse/mammoth/parse5) needs the raw buffer in-process, and
 // documents are small enough that buffering is simpler than streaming.
 // The buffer still ends up on local disk or S3 via persistBuffer below,
 // just as a separate explicit step once extraction has already happened.
@@ -82,6 +81,20 @@ async function persistBuffer(buffer, originalName, mimetype) {
   return publicUrlFor(s3, filename);
 }
 
+// All the text on a page.
+async function htmlText(html) {
+  const { parse } = await import("parse5"); // an ES module: no require()
+  const root = parse(html).childNodes.find((node) => node.nodeName === "html");
+  const nodes = root.childNodes.filter((node) => node.nodeName === "body");
+  let text = "";
+  while (nodes.length > 0) {
+    const { nodeName, value, childNodes = [] } = nodes.pop();
+    if (nodeName === "#text") text += value;
+    for (const child of childNodes.toReversed()) nodes.push(child);
+  }
+  return text.replace(/\s+/g, " ").trim();
+}
+
 // Returns plain text for anything text-bearing; null for an image (no
 // text extraction attempted - see the migration's comment on why images
 // embedded inside a document are out of scope).
@@ -99,9 +112,7 @@ async function extractText(sourceType, buffer) {
   }
   if (sourceType === "docx") return (await mammoth.extractRawText({ buffer })).value;
   if (sourceType === "text") return buffer.toString("utf-8");
-  if (sourceType === "html") {
-    return cheerio.load(buffer.toString("utf-8"))("body").text().replace(/\s+/g, " ").trim();
-  }
+  if (sourceType === "html") return htmlText(buffer.toString("utf-8"));
   return null;
 }
 
@@ -110,8 +121,7 @@ async function extractLinkText(url) {
   if (!res.ok) {
     throw Object.assign(new Error(`Couldn't fetch that link (${res.status})`), { status: 400 });
   }
-  const html = await res.text();
-  return cheerio.load(html)("body").text().replace(/\s+/g, " ").trim();
+  return htmlText(await res.text());
 }
 
 const DOCUMENT_FIELDS = `id, title, source_type, source_url, raw_text, status, error_message, created_at`;
