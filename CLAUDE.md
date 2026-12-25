@@ -331,7 +331,9 @@ read-only info to show at a glance than there is to edit. See
   instead of being indistinguishable from an omitted field.
 - Migrations are a flat, append-only array of idempotent SQL statements
   in `api/scripts/migrate.js` (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN
-  IF NOT EXISTS`) — never edit a past entry, only append new ones.
+  IF NOT EXISTS`) — never edit a past entry, only append new ones. Each
+  runs once per database, so nothing may count on one running again, and
+  the first that fails stops the release.
 - A bug fix ships with a test that fails without it. API tests are
   `api/test/*.test.js` (`npm test` in `api/`, Node's built-in runner, no
   extra dependency): `startApi()` from `api/test/helpers/api.js` runs the

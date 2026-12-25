@@ -11,6 +11,7 @@
 // same way api/src/utils/activateUser.js does.
 const pool = require("../db/pool");
 const { activateUser } = require("../utils/activateUser");
+const { seedStandardEventTypes } = require("../utils/standardEventTypes");
 const {
   ascendApiRequest,
   normalizeExerciseListItem,
@@ -125,6 +126,7 @@ const tools = [
          RETURNING id, name, location, contact_email, contact_phone`,
         [name, location ?? null, contact_email ?? null, contact_phone ?? null]
       );
+      await seedStandardEventTypes(pool, rows[0].id);
       return { club: rows[0] };
     },
   },

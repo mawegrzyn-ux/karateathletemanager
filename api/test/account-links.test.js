@@ -112,7 +112,7 @@ test("a guardian who is removed can't reach the child any more", async () => {
   assert.deepEqual([role, athlete_id, athlete_name], [null, null, null]);
 
   // Nor does the next deploy, or logging in again, let them back in.
-  api.migrate();
+  await api.migrateAgain();
   await done(
     goes.post("/auth/login", { email: "goes@example.com", password: PASSWORD })
   );
@@ -323,7 +323,7 @@ test("turning an account off and on brings back nothing that was deleted", async
   await offAndOn();
   // What an account that was approved before this version still says.
   await api.query("UPDATE nk_users SET wants_coach = TRUE WHERE id = $1", [former.id]);
-  api.migrate();
+  await api.migrateAgain();
   await offAndOn();
 });
 

@@ -249,11 +249,11 @@ coach-run attendance) — this is personal athlete itinerary planning.
   `nk_event_item_athlete_status.completed` (the original boolean column)
   is intentionally never dropped, even though the app no longer reads or
   writes it — an already-shipped migration statement unconditionally
-  re-adds `nk_event_items.completed` every deploy and, whenever that
-  column exists (which is every deploy), backfills into
-  `nk_event_item_athlete_status.completed` as an INSERT target; dropping
-  that column would break that statement on every future deploy. If you
-  ever touch this migration, keep that column around.
+  re-adds `nk_event_items.completed` and, whenever that column exists,
+  backfills into `nk_event_item_athlete_status.completed` as an INSERT
+  target; dropping that column would break that statement on every database
+  that hasn't noted it as applied yet. If you ever touch this migration,
+  keep that column around.
 - **Swipe-to-flag gesture**: `SwipeableRow` (pointer events, same
   approach as the Day view's drag-to-move) wraps a row and calls
   `onSwipeComplete`/`onSwipeFailed` once the horizontal drag passes
@@ -2604,9 +2604,7 @@ that rests on it too.
   (`api/src/utils/activeProfile.js`) in the same transaction. The account
   goes on as the same person if it can, or else as the next profile it
   has: its own before a child it guards, then one in another role, or
-  nobody. A pointer left behind would come back to life, because
-  `migrate.js` creates the missing link for one on every deploy. That goes
-  for deleting a profile too, which `deleteProfile`
+  nobody. That goes for deleting a profile too, which `deleteProfile`
   (`api/src/utils/profileInvites.js`) takes care of.
 - **An open app may be showing someone the account isn't any more** (a
   guardian was removed, another phone switched). So every request says who
@@ -2991,8 +2989,8 @@ images, etc. - instead of only ever answering from live app data.
   (needs superuser or a "trusted" extension) - `CREATE EXTENSION IF NOT
   EXISTS vector` is a one-time manual step per environment (see First-
   time setup above), deliberately NOT part of `migrate.js`'s own
-  transactional statement list, since a failure there would roll back
-  every future migration on any environment where it hasn't been run yet.
+  statement list, since a failure there would stop every later migration.
+  The entries that need the extension wait until it is there.
 - **Schema** (`api/scripts/migrate.js`): `nk_kb_documents` (title,
   `source_type` one of pdf/docx/text/html/link/image, `source_url`,
   `raw_text`, `uploaded_by_user_id`, `status` ready/failed +
@@ -3248,7 +3246,7 @@ bulk operations scoped to the whole enrollment.
 - Engine: PostgreSQL 14+
 - Database name: `nadakarate`
 - Table prefix: `nk_`
-- Migrations: `api/scripts/migrate.js` — array of SQL statements executed in order inside a transaction. Run via `npm run migrate`.
+- Migrations: `api/scripts/migrate.js` — array of SQL statements. Each one runs once per database, in order, in a transaction of its own. Run via `npm run migrate`.
 
 ### Migration pattern
 
@@ -3281,7 +3279,7 @@ const migrations = [
 - Route registry at `api/src/routes/index.js` mounts all sub-routers
 - JSON request/response (`Content-Type: application/json`)
 - Error responses: `{ "error": { "message": "..." } }`
-- Health check: `GET /api/health` → `{ "status": "ok" }`
+- Health check: `GET /api/health` → `{ "status": "ok", "version": "<commit>" }`, or 503 without a database
 - Use `pool.query()` for simple queries, `pool.connect()` + client for transactions
 
 ## Frontend Conventions
@@ -3620,10 +3618,10 @@ PM2 processes:
    looks at the live site. Both are read-only.
 
 `release.sh` checks out the commit, installs the API's packages, runs the
-migrations and restarts the API. Only when `/api/health` answers (it also
-asks the database) does it copy the new screens over the old ones. If a
-step fails, it goes back to the commit from before, restarts the old API if
-it had been stopped, and the job turns red. Migrations are not undone, so
+migrations that haven't run there yet and restarts the API. Only when
+`/api/health` answers (it also asks the database) does it copy the new
+screens over the old ones. If a step fails, it goes back to the commit from
+before, restarts the old API if it had been stopped, and the job turns red. Migrations are not undone, so
 write them in such a way that the version before can still run on them.
 `api/test/release.test.js` plays this through.
 
@@ -3718,9 +3716,8 @@ sudo -u postgres psql -c "ALTER USER nadakarate PASSWORD 'your-password';"
 # Required once per environment before migrate.js runs there for the
 # first time after the Knowledge Base feature is deployed - the app's
 # own DB role isn't superuser and can't run this itself (CREATE
-# EXTENSION needs superuser or a "trusted" extension), and putting it
-# inside migrate.js's own transactional statement list would break every
-# future migration wherever this hasn't been run yet.
+# EXTENSION needs superuser or a "trusted" extension). Without it, the
+# migrations that need it wait, and Osu has no knowledge base.
 apt-get install -y postgresql-16-pgvector   # or your Postgres version's package
 sudo -u postgres psql -d nadakarate -c "CREATE EXTENSION IF NOT EXISTS vector;"
 

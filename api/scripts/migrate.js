@@ -1,5 +1,6 @@
 require("dotenv").config();
 
+const { createHash } = require("crypto");
 const pool = require("../src/db/pool");
 
 const migrations = [
@@ -1286,14 +1287,10 @@ const migrations = [
   // image) embedded into pgvector so Osu can retrieve grounded context
   // via the search_knowledge_base tool (api/src/mcp/tools.js). Requires
   // the `vector` Postgres extension, which the app's own DB role can't
-  // self-provision (needs superuser or a "trusted" extension) - this is
-  // deliberately NOT `CREATE EXTENSION` here, since a failure here would
-  // roll back this whole migration transaction and break every future
-  // deploy. It's a one-time manual step instead, documented in
-  // docs/ARCHITECTURE.md alongside the existing createuser/createdb
-  // setup instructions: `CREATE EXTENSION IF NOT EXISTS vector;`, run
-  // once per environment before this migration runs there for the first
-  // time.
+  // self-provision (needs superuser or a "trusted" extension). So that's a
+  // one-time manual step, documented in docs/ARCHITECTURE.md alongside the
+  // existing createuser/createdb setup instructions, and the entries below
+  // that need it wait until it has been done.
   //
   // Only a document uploaded AS a standalone image gets embedded via
   // Voyage's image mode - extracting images embedded inside a PDF/DOCX
@@ -1316,7 +1313,9 @@ const migrations = [
   // is null for an image chunk (image_url set instead); chunk_index is
   // generation order within its document, not meaningful across
   // documents.
-  `CREATE TABLE IF NOT EXISTS nk_kb_chunks (
+  {
+    extension: "vector",
+    sql: `CREATE TABLE IF NOT EXISTS nk_kb_chunks (
      id            SERIAL PRIMARY KEY,
      document_id   INTEGER NOT NULL REFERENCES nk_kb_documents(id) ON DELETE CASCADE,
      chunk_index   INTEGER NOT NULL,
@@ -1326,9 +1325,13 @@ const migrations = [
      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
      UNIQUE (document_id, chunk_index)
   )`,
+  },
 
-  `CREATE INDEX IF NOT EXISTS nk_kb_chunks_embedding_idx
+  {
+    extension: "vector",
+    sql: `CREATE INDEX IF NOT EXISTS nk_kb_chunks_embedding_idx
      ON nk_kb_chunks USING hnsw (embedding vector_cosine_ops)`,
+  },
 
   // Links an itinerary item to one specific exercise within a training
   // module, as opposed to training_module_id (which links the item to
@@ -1452,44 +1455,65 @@ const migrations = [
   `ALTER TABLE nk_training_module_items ADD COLUMN IF NOT EXISTS app_key TEXT`,
 ];
 
-// Each statement runs in its own transaction rather than one big
-// all-or-nothing block: every statement here is already written to be
-// idempotent (CREATE TABLE/INDEX IF NOT EXISTS, ADD COLUMN IF NOT
-// EXISTS, ON CONFLICT DO NOTHING), so re-running a past success is
-// always a safe no-op, and isolating failures means one environment
-// missing an optional prerequisite (e.g. the pgvector extension the
-// Knowledge Base tables need - see docs/ARCHITECTURE.md) only skips the
-// statements that actually depend on it instead of silently rolling
-// back and permanently blocking every unrelated migration appended
-// after it.
-async function migrate() {
+// Runs each entry once per database, in its own transaction, and notes it in
+// nk_schema_migrations by its text. The first one that fails ends the run,
+// and with it the release (scripts/release.sh): the next ones may need it.
+async function migrate(client, entries = migrations) {
+  await client.query(
+    `CREATE TABLE IF NOT EXISTS nk_schema_migrations (
+       id         TEXT PRIMARY KEY,
+       applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`
+  );
+  const idsFrom = async (sql) =>
+    new Set((await client.query(sql)).rows.map((row) => row.id));
+  const applied = await idsFrom(`SELECT id FROM nk_schema_migrations`);
+  const extensions = await idsFrom(`SELECT extname AS id FROM pg_extension`);
+  const seen = new Map();
+  let ran = 0;
+
+  for (const [index, entry] of entries.entries()) {
+    const { sql, extension } = typeof entry === "string" ? { sql: entry } : entry;
+    // Some entries say the same as an earlier one, and are needed again.
+    seen.set(sql, (seen.get(sql) ?? 0) + 1);
+    const id = createHash("sha256").update(`${seen.get(sql)}:${sql}`).digest("hex");
+    if (applied.has(id)) continue;
+
+    const start = sql.trim().split("\n")[0].slice(0, 45);
+    const name = `Migration ${index + 1} (${start}...)`;
+    if (extension && !extensions.has(extension)) {
+      console.log(`${name} waits for the "${extension}" extension`);
+      continue;
+    }
+    try {
+      await client.query("BEGIN");
+      await client.query(sql);
+      await client.query(`INSERT INTO nk_schema_migrations (id) VALUES ($1)`, [id]);
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw new Error(`${name} failed: ${err.message}`);
+    }
+    ran++;
+  }
+  return ran;
+}
+
+async function main() {
   const client = await pool.connect();
-  let failures = 0;
   try {
-    for (const statement of migrations) {
-      try {
-        await client.query("BEGIN");
-        await client.query(statement);
-        await client.query("COMMIT");
-      } catch (err) {
-        await client.query("ROLLBACK");
-        failures++;
-        console.error("Migration statement failed, skipped:", err.message);
-        console.error(statement.slice(0, 200));
-      }
-    }
-    if (failures > 0) {
-      console.error(
-        `${failures} of ${migrations.length} migration statements failed (see above) - the rest were applied.`
-      );
-      process.exitCode = 1;
-    } else {
-      console.log(`Ran ${migrations.length} migration statements successfully.`);
-    }
+    console.log(`Migrations that ran: ${await migrate(client)}`);
   } finally {
     client.release();
     await pool.end();
   }
 }
 
-migrate();
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err.message);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { migrate };

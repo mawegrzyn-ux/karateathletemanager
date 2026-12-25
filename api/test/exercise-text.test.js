@@ -117,7 +117,7 @@ test("a deploy leaves an athlete's own notes alone", async () => {
     })
   );
 
-  await api.migrate();
+  await api.migrateAgain();
   const notes = (await itemsOf(eventId)).map(
     (item) => item.athlete_status[0].notes
   );
@@ -152,11 +152,11 @@ test("a picked exercise brings its own text, unless the coach has typed one", as
      WHERE id = $1`,
     [oiZuki.id, "<p>Low stance</p>"]
   );
-  await api.migrate();
+  await api.migrateAgain();
   const noteOf = async (at) => (await itemsOf(eventId))[at].notes;
   assert.equal(await noteOf(0), "<p>Knee first</p>");
   await change({ notes: "<p>Low stance</p>" });
-  await api.migrate();
+  await api.migrateAgain();
   assert.equal(await noteOf(0), "<p>Low stance</p>");
 });
 
@@ -208,6 +208,6 @@ test("made-up times are known from the ones a coach has set", async () => {
     api.admin.patch(`/events/${eventId}/items/${bagWork.id}`, { end_time: "09:30" })
   );
   await api.query("UPDATE nk_event_items SET time_is_placeholder = NULL");
-  await api.migrate();
+  await api.migrateAgain();
   assert.deepEqual(await madeUp(), ["Warm-up jog — 300s", "Rest"]);
 });
