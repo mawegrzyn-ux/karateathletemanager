@@ -11,10 +11,10 @@
     "test:local": "npm run build && playwright test -c playwright.local.config.ts"
   },
   "dependencies": {
-    "dompurify": "^3.4.14",
+    "dompurify": "^3.5.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.26.2"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@playwright/test": "^1.47.0",
