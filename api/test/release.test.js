@@ -110,7 +110,11 @@ test("the new screens go live after the new API", async () => {
 });
 
 test("an API that doesn't start is replaced by the old one", async () => {
-  const { old, next } = arrives({ "api/index.js": "process.exit(1)" });
+  const { old, next } = arrives({
+    "api/index.js": "process.exit(1)",
+    // npm would like to bring this one up to date, in the way of the old one.
+    "api/package-lock.json": JSON.stringify({ name: "y", lockfileVersion: 3 }),
+  });
   const { status, stdout } = release(next);
   assert.equal(status, 1);
   assert.match(stdout, /FAILED/);

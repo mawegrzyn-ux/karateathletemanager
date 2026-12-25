@@ -15,10 +15,11 @@ screens=frontend-next/$commit
 before=$(git rev-parse HEAD)
 restarted=
 
-# The running API isn't touched by this until it's restarted.
+# The running API isn't touched by this until it's restarted. --no-save: npm
+# would otherwise rewrite package-lock.json, and git not go back over that.
 use() {
   git checkout --quiet -B main "$1" &&
-    (cd api && npm install --omit=dev --no-audit --no-fund)
+    (cd api && npm install --omit=dev --no-save --no-audit --no-fund)
 }
 
 # Waits until the API answers, and if a commit is given, until it's that one:
