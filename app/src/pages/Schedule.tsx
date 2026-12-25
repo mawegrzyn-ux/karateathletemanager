@@ -80,6 +80,9 @@ interface Event {
   my_status: CompletionStatus | null;
   my_result_place: string | null;
   has_media: boolean;
+  // Only on an opened event, not in the list. The contact is left out for
+  // whoever it isn't meant for.
+  venue?: (Pick<Venue, "name" | "address"> & Partial<Venue>) | null;
 }
 
 interface AthleteStatus {
@@ -2670,6 +2673,14 @@ function EventDetail({
       </div>
     );
 
+  const venueContact = [
+    event.venue?.contact_name,
+    event.venue?.contact_phone,
+    event.venue?.contact_email,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   const linkedModule =
     event.event_type === "training" && event.training_module_id
       ? modules.find((m) => m.id === event.training_module_id)
@@ -2897,32 +2908,18 @@ function EventDetail({
             {eventTypeInfo(eventTypes, event, modules).label}
           </Badge>
           <p className="text-base font-semibold text-stone-800">{eventWhenLabel(event)}</p>
-          {event.venue_id != null &&
-            (() => {
-              const venue = venues.find((v) => v.id === event.venue_id);
-              if (!venue) return null;
-              const contact = [
-                venue.contact_name,
-                venue.contact_phone,
-                venue.contact_email,
-              ]
-                .filter(Boolean)
-                .join(" · ");
-              return (
-                <>
-                  <p className="text-sm text-stone-600">
-                    📍 {venue.name}
-                    {venue.address ? ` – ${venue.address}` : ""}
-                  </p>
-                  {contact && (
-                    <p className="text-xs text-stone-500">{contact}</p>
-                  )}
-                </>
-              );
-            })()}
+          {event.venue && (
+            <p className="text-sm text-stone-600">
+              📍 {event.venue.name}
+              {event.venue.address ? ` – ${event.venue.address}` : ""}
+            </p>
+          )}
+          {venueContact && (
+            <p className="text-xs text-stone-500">{venueContact}</p>
+          )}
           {event.location && (
             <p className="text-sm text-stone-600">
-              {event.venue_id != null ? "" : "📍 "}
+              {event.venue ? "" : "📍 "}
               {event.location}
             </p>
           )}

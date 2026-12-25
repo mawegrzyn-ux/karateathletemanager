@@ -1053,7 +1053,11 @@ coach-run attendance) — this is personal athlete itinerary planning.
   (every global venue plus — for a coach — their own clubs' venues, or
   every club's for an admin; readable by any authenticated user, unlike
   squads/groups, since seeing a venue's address isn't sensitive the way
-  athlete-roster membership is). `nk_events` gained a nullable `venue_id`
+  athlete-roster membership is). That list is only for *choosing* a
+  venue: an opened event brings its own along (`event.venue`, see
+  `venueOf` in `events.js`), or its athletes, who aren't given their
+  club's venues to choose from, wouldn't see where it is. `nk_events`
+  gained a nullable `venue_id`
   FK (`ON DELETE SET NULL`) *alongside* the pre-existing free-text
   `location` column, not replacing it — `Schedule.tsx`'s create form and
   `EventDetail` edit mode show a `SingleSelectPicker` for venue right
@@ -1077,7 +1081,9 @@ coach-run attendance) — this is personal athlete itinerary planning.
   of being indistinguishable from an omitted one. `GET /api/venues` (the
   cross-club Schedule picker) and `Schedule.tsx`'s read-only venue display
   also surface the contact info, shown as a second line under the
-  address when any of the three fields are set.
+  address when any of the three fields are set. The contact at a club's
+  own venue is somebody's own number, so athletes and guardians aren't
+  sent that one; the contact at a shared venue is for everyone.
   The Address field itself (`AddressField`, `components/ui.tsx`) is a
   drop-in replacement for a plain `<input>` — same `value`/`onChange`
   contract as `MediaField`, same auto-save-on-blur behavior for whatever
