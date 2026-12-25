@@ -1453,6 +1453,23 @@ const migrations = [
   // What the app calls an exercise that it has added itself (addMissing,
   // trainingModules.js).
   `ALTER TABLE nk_training_module_items ADD COLUMN IF NOT EXISTS app_key TEXT`,
+
+  // An athlete's mark for an event with items used to be worked out from the
+  // items, while their coach set and saw another one on the event itself. Now
+  // the event's is the only one, so it takes over what the athlete saw. Where
+  // a coach had marked the event, that stays.
+  `INSERT INTO nk_event_athlete_status AS mark (event_id, athlete_id, status)
+     SELECT i.event_id, ea.athlete_id,
+       CASE WHEN bool_or(s.status = 'failed') THEN 'failed' ELSE 'completed' END
+     FROM nk_event_items i
+     JOIN nk_event_athletes ea ON ea.event_id = i.event_id
+     LEFT JOIN nk_event_item_athlete_status s
+       ON s.item_id = i.id AND s.athlete_id = ea.athlete_id
+     GROUP BY i.event_id, ea.athlete_id
+     HAVING bool_or(s.status = 'failed')
+       OR bool_and(COALESCE(s.status, 'pending') = 'completed')
+     ON CONFLICT (event_id, athlete_id)
+       DO UPDATE SET status = EXCLUDED.status WHERE mark.status = 'pending'`,
 ];
 
 // Runs each entry once per database, in its own transaction, and notes it in

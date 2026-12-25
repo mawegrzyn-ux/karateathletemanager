@@ -246,6 +246,13 @@ coach-run attendance) — this is personal athlete itinerary planning.
   status/notes; `EventDetail` renders the same `AthleteStatusList` for
   `event.athlete_status`, always visible above the Itinerary section
   regardless of edit mode.
+  **An athlete has one mark per event**, and that's it: the schedule row
+  (`my_status`), the opened event and the coach's list all read
+  `nk_event_athlete_status`, with or without an itinerary. Items are a
+  checklist next to it. Marking the last one marks the event too, done if
+  any of them was done (`markEventAfterLastItem`), but only when the event
+  has no mark yet: one that somebody set changes only by hand. The row's
+  swipe sets the event's mark and all its items.
   `nk_event_item_athlete_status.completed` (the original boolean column)
   is intentionally never dropped, even though the app no longer reads or
   writes it — an already-shipped migration statement unconditionally
@@ -290,13 +297,11 @@ coach-run attendance) — this is personal athlete itinerary planning.
   assigned athlete, since it's read from the same rollup value the title
   styling already used.
   `GET /api/events` attaches `my_status` to each event for athlete
-  viewers only (`attachMyEventStatus`): rolled up from its items if any
-  exist (any `failed` item makes the whole event `failed`,
-  all-`completed` makes it `completed`, otherwise `pending`), or from the
-  event's own status if it has no items. `ScheduleManager`'s
+  viewers only (`attachMyEventStatus`): their own mark for it.
+  `ScheduleManager`'s
   `updateEventInList` merges (rather than replaces) incoming event
-  objects, since the event-detail endpoints don't recompute this
-  list-only rollup field and a plain replace would blank it out after
+  objects, since the event-detail endpoints don't send this
+  list-only field and a plain replace would blank it out after
   any unrelated edit made from the drawer.
 - **Recurring items**: available on every item type (training,
   competition, kata_performance, rest, etc — the form and endpoint never
@@ -1638,14 +1643,10 @@ coach-run attendance) — this is personal athlete itinerary planning.
   the list view's `my_status` badge/checkbox lives on `ScheduleManager`'s
   separate `events` array, computed once server-side at initial load
   (`attachMyEventStatus`) and never recomputed after a status edit made
-  in the detail view. `EventDetail` now mirrors that same rollup logic
-  client-side (`syncMyStatus`: any failed item → failed, all items
-  completed → completed, no items → the event's own direct status) and
-  pushes the recomputed status up through the existing `onUpdated`
-  callback after every relevant change — both the item-level path
-  (`setItemsAndSync`, wrapping the `setItems` passed to `ItemsSection`)
-  and the event-level one (`updateEventAthleteStatus`, for events with no
-  itemized itinerary).
+  in the detail view. `EventDetail`'s `showMark` now pushes the athlete's
+  mark up through the existing `onUpdated` callback, both when they mark
+  the event and when marking its last item did (`event_status` in that
+  answer).
 - **Failed tint on the top-level List/Day/Week row**: alongside the
   existing itinerary-item tint described above, the Schedule List view's
   event row and Day/Week view's timed blocks now also get `bg-red-50`
@@ -1835,7 +1836,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   disable their submit button (showing "Uploading photo..." on it) for
   as long as an upload is in progress.
 - **`my_result_place` on the event list.** `GET /api/events`' existing
-  `attachMyEventStatus` rollup (which computes `my_status` for the
+  `attachMyEventStatus` (which attaches `my_status` for the
   signed-in athlete) now also attaches `my_result_place`: the athlete's
   own most recently recorded `final_position` for that event, via
   `SELECT DISTINCT ON (event_id) ... FROM nk_competition_results ...
