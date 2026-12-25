@@ -328,10 +328,29 @@ async function attachAthleteStatus(user, items, eventAthletes) {
   });
 }
 
-// Same idea as `attachAthleteStatus` but for the event itself, since a
-// simple single-block event (no itemized itinerary) still needs a
-// per-athlete status/notes record of its own.
-async function attachEventAthleteStatus(user, event, eventAthletes) {
+// Where an event is. It comes with the event because GET /venues, which is
+// for choosing one, leaves out the venues of clubs the viewer doesn't coach
+// at. The contact at a club's own venue is somebody's own number, so that
+// one is only for coaches and admins.
+async function venueOf(user, event) {
+  if (event.venue_id == null) return null;
+  const { rows } = await pool.query(
+    `SELECT name, address, club_id, contact_name, contact_phone, contact_email
+     FROM nk_venues WHERE id = $1`,
+    [event.venue_id]
+  );
+  if (rows.length === 0) return null;
+  const { club_id, name, address, ...contact } = rows[0];
+  const seesContact =
+    club_id == null || user.role === "coach" || user.is_admin;
+  return { name, address, ...(seesContact && contact) };
+}
+
+// What an opened event needs on top of its own row: its venue, and a
+// per-athlete status/notes record - same idea as `attachAthleteStatus`,
+// since a simple single-block event (no itemized itinerary) still needs
+// those of its own.
+async function attachEventDetails(user, event, eventAthletes) {
   const { rows } = await pool.query(
     `SELECT athlete_id, status, notes
      FROM nk_event_athlete_status
@@ -344,6 +363,7 @@ async function attachEventAthleteStatus(user, event, eventAthletes) {
 
   return {
     ...event,
+    venue: await venueOf(user, event),
     athlete_status: visible.map((a) => {
       const row = byAthlete.get(a.id);
       return {
@@ -744,7 +764,7 @@ router.get(
       `SELECT 1 FROM nk_event_media WHERE event_id = $1 LIMIT 1`,
       [req.params.id]
     );
-    const event = await attachEventAthleteStatus(
+    const event = await attachEventDetails(
       req.user,
       { ...rows[0], has_media: mediaRows.length > 0 },
       athletes
@@ -899,7 +919,7 @@ router.patch(
       googleCalendar.syncEventToConnectedUsers(rows[0], athletes.map((a) => a.id))
     );
 
-    const event = await attachEventAthleteStatus(req.user, rows[0], athletes);
+    const event = await attachEventDetails(req.user, rows[0], athletes);
     res.json({ event });
   })
 );
@@ -1007,7 +1027,7 @@ router.patch(
       syncToGoogleCalendar(() =>
         googleCalendar.syncEventToConnectedUsers(row, athletes.map((a) => a.id))
       );
-      events.push(await attachEventAthleteStatus(req.user, row, athletes));
+      events.push(await attachEventDetails(req.user, row, athletes));
     }
 
     res.json({ events });
