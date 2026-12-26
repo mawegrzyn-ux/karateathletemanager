@@ -2438,8 +2438,9 @@ since many people register from the same link over time:
   (`${origin}/register?join=${token}`) with Copy/Regenerate/Revoke.
 - `Register.tsx` reads a `?join=` query param and, if present, resolves
   it via the public endpoint on mount. While resolving: a loading line;
-  on success: the checkboxes/`ClubPicker` are replaced entirely by a
-  fixed "You're joining **{club}** as an athlete" banner, and submission
+  on success: the page is headed "Join {club}", says that the club
+  approves new accounts first, and has no checkboxes/`ClubPicker`;
+  submission
   always sends `wants_athlete: true, wants_coach: false,
   wants_referee: false, requested_club_id: <that club>` regardless of
   the (now-hidden) form state; on an invalid/expired token: an error
@@ -2557,10 +2558,10 @@ copy and share themselves, not an actual sent email.
 - `Register.tsx` reads an `?invite=` query param (parallel to `?join=`)
   and resolves it via the public endpoint on mount. While resolving: a
   loading line; on success: email is pre-filled and locked (read-only)
-  to the invite's own email, the checkboxes/club-picker/join-link banner
-  are all replaced by a "You're creating an account for **{name}** as
+  to the invite's own email, the checkboxes/club-picker are gone, and the
+  page is headed with the person's name and "You're creating an account as
   {an athlete|a coach|a referee}[ at **{club}**]. You'll be approved
-  automatically." banner, and submission sends only `invite_token`; on an
+  automatically."; submission sends only `invite_token`; on an
   invalid/expired token, unlike the join-link's graceful fallback to
   plain registration, the form doesn't render at all — just an error and
   a link to log in, since (unlike a club join link) the whole point was
@@ -2793,9 +2794,10 @@ that rests on it too.
   installed, not in the browser. `App.tsx`'s `Shell` component (the
   `<main>` wrapping every route that has the bottom tab nav) now adds
   `pt-[env(safe-area-inset-top)]` alongside its existing bottom padding;
-  `Profile.tsx`, `Login.tsx`, and `Register.tsx` (rendered outside
-  `Shell`, so they don't inherit that fix) get the same treatment
-  directly on their own top-level wrapper. Since `Profile.tsx`'s athlete
+  `Profile.tsx` and `FrontDoor.tsx`, which `Login.tsx` and `Register.tsx`
+  open with (whose app it is, what the page is for, then the form), are
+  rendered outside `Shell`, so they don't inherit that fix, and get the
+  same treatment directly on their own top-level wrapper. Since `Profile.tsx`'s athlete
   self-view renders `AthleteSocialProfile`'s hero photo (with an edit-
   toggle button pinned to its own top-right corner) as the very first
   thing in the tree, that one in particular would otherwise sit partly

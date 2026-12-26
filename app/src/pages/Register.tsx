@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ApiError, useApi } from "../hooks/useApi";
 import { Field } from "../components/ui";
+import { FrontDoor } from "../components/FrontDoor";
 
 interface Club {
   id: number;
@@ -127,19 +128,21 @@ export default function Register() {
     }
   }
 
-  if (inviteToken && invite === undefined) {
+  if (
+    invite === undefined ||
+    guardianAthlete === undefined ||
+    joinClub === undefined
+  ) {
     return (
-      <div className="flex min-h-full flex-col justify-center gap-6 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
-        <h1 className="text-2xl font-bold tracking-tight">Create account</h1>
-        <p className="text-sm text-stone-500">Loading invite link...</p>
-      </div>
+      <FrontDoor title="Create account">
+        <p className="text-sm text-stone-500">Loading link...</p>
+      </FrontDoor>
     );
   }
 
   if (inviteToken && invite === null) {
     return (
-      <div className="flex min-h-full flex-col justify-center gap-6 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
-        <h1 className="text-2xl font-bold tracking-tight">Create account</h1>
+      <FrontDoor title="Create account">
         <p className="text-sm text-red-700">
           This invite link is invalid or has expired. Ask whoever sent it to
           generate a new one.
@@ -149,23 +152,13 @@ export default function Register() {
             Log in
           </Link>
         </p>
-      </div>
-    );
-  }
-
-  if (guardianToken && guardianAthlete === undefined) {
-    return (
-      <div className="flex min-h-full flex-col justify-center gap-6 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
-        <h1 className="text-2xl font-bold tracking-tight">Create account</h1>
-        <p className="text-sm text-stone-500">Loading guardian link...</p>
-      </div>
+      </FrontDoor>
     );
   }
 
   if (guardianToken && guardianAthlete === null) {
     return (
-      <div className="flex min-h-full flex-col justify-center gap-6 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
-        <h1 className="text-2xl font-bold tracking-tight">Create account</h1>
+      <FrontDoor title="Create account">
         <p className="text-sm text-red-700">
           This guardian link is invalid. Ask whoever sent it to generate a
           new one.
@@ -175,17 +168,52 @@ export default function Register() {
             Log in
           </Link>
         </p>
-      </div>
+      </FrontDoor>
     );
   }
 
+  // Whose account this is, before anything is asked for.
+  const { title, note } = invite
+    ? {
+        title: `${invite.first_name} ${invite.last_name}`,
+        note: (
+          <>
+            You're creating an account as {PROFILE_TYPE_LABEL[invite.profile_type]}
+            {invite.club_name && (
+              <>
+                {" "}
+                at <strong>{invite.club_name}</strong>
+              </>
+            )}
+            . You'll be approved automatically.
+          </>
+        ),
+      }
+    : guardianAthlete
+    ? {
+        title: `${guardianAthlete.first_name} ${guardianAthlete.last_name}'s guardian`,
+        note: (
+          <>
+            You're creating your own account, with full access to{" "}
+            {guardianAthlete.first_name}'s profile. You'll be approved
+            automatically.
+          </>
+        ),
+      }
+    : joinClub
+    ? {
+        title: `Join ${joinClub.name}`,
+        note: "You're joining as an athlete. The club approves new accounts first.",
+      }
+    : { title: "Create account", note: undefined };
+
   return (
-    <div className="flex min-h-full flex-col justify-center gap-6 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
-      <h1 className="text-2xl font-bold tracking-tight">Create account</h1>
+    <FrontDoor title={title} note={note}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Field label="Email">
           <input
             type="email"
+            autoComplete="username"
             required
             readOnly={!!invite}
             value={email}
@@ -195,9 +223,10 @@ export default function Register() {
             }`}
           />
         </Field>
-        <Field label="Password">
+        <Field label="Password (8 characters or more)">
           <input
             type="password"
+            autoComplete="new-password"
             required
             minLength={8}
             value={password}
@@ -206,44 +235,13 @@ export default function Register() {
           />
         </Field>
 
-        {joinToken && joinClub === undefined && (
-          <p className="text-sm text-stone-500">Loading join link...</p>
-        )}
         {joinToken && joinClub === null && (
           <p className="text-sm text-red-700">
-            This join link is invalid or has expired. You can still register
-            below.
+            This join link is invalid or has expired. You can still create
+            an account below.
           </p>
         )}
-        {invite ? (
-          <p className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800">
-            You're creating an account for{" "}
-            <strong>
-              {invite.first_name} {invite.last_name}
-            </strong>{" "}
-            as {PROFILE_TYPE_LABEL[invite.profile_type]}
-            {invite.club_name && (
-              <>
-                {" "}
-                at <strong>{invite.club_name}</strong>
-              </>
-            )}
-            . You'll be approved automatically.
-          </p>
-        ) : joinClub ? (
-          <p className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800">
-            You're joining <strong>{joinClub.name}</strong> as an athlete.
-          </p>
-        ) : guardianAthlete ? (
-          <p className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800">
-            You're creating an account as{" "}
-            <strong>
-              {guardianAthlete.first_name} {guardianAthlete.last_name}
-            </strong>
-            's guardian, with full access to their profile. You'll be
-            approved automatically.
-          </p>
-        ) : (
+        {!invite && !joinClub && !guardianAthlete && (
           <>
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-stone-700">
@@ -285,7 +283,7 @@ export default function Register() {
           disabled={submitting}
           className="min-h-[44px] rounded-full bg-red-600 font-medium text-white disabled:opacity-50"
         >
-          Register
+          Create account
         </button>
       </form>
       <p className="text-sm text-stone-600">
@@ -294,7 +292,7 @@ export default function Register() {
           Log in
         </Link>
       </p>
-    </div>
+    </FrontDoor>
   );
 }
 

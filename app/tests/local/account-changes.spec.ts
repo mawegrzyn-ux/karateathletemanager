@@ -125,7 +125,7 @@ test("someone left with no profile gets back in when invited again", async ({
   await page.goto(`${app.url}/register?guardian=${await link()}`);
   await page.getByLabel("Email").fill("parent@example.com");
   await page.getByLabel("Password").fill("password123");
-  await page.getByRole("button", { name: "Register" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Class for Sana")).toBeVisible();
 
   const { body } = await app.api.admin.get(`/athletes/${child}/guardians`);

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { ApiError } from "../hooks/useApi";
 import { Field } from "../components/ui";
+import { FrontDoor } from "../components/FrontDoor";
 
 export default function Login() {
   const { login } = useAuth();
@@ -27,12 +28,12 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-full flex-col justify-center gap-6 p-6 pt-[calc(1.5rem+env(safe-area-inset-top))]">
-      <h1 className="text-2xl font-bold tracking-tight">Log in</h1>
+    <FrontDoor title="Log in">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Field label="Email">
           <input
             type="email"
+            autoComplete="username"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -42,6 +43,7 @@ export default function Login() {
         <Field label="Password">
           <input
             type="password"
+            autoComplete="current-password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -60,9 +62,9 @@ export default function Login() {
       <p className="text-sm text-stone-600">
         No account?{" "}
         <Link to="/register" className="font-medium text-red-700">
-          Register
+          Create account
         </Link>
       </p>
-    </div>
+    </FrontDoor>
   );
 }
