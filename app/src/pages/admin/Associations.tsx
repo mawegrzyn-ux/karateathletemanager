@@ -116,23 +116,9 @@ export default function Associations() {
     setDrawer("closed");
   }
 
-  async function addAdmin(associationId: number, id: number) {
-    const current = admins[associationId] ?? [];
-    if (current.includes(id)) return;
-    const nextIds = [...current, id];
-    await api.put(`/admin/associations/${associationId}/admins`, {
-      coachIds: nextIds,
-    });
-    setAdmins((prev) => ({ ...prev, [associationId]: nextIds }));
-  }
-
-  async function removeAdmin(associationId: number, id: number) {
-    const current = admins[associationId] ?? [];
-    const nextIds = current.filter((existing) => existing !== id);
-    await api.put(`/admin/associations/${associationId}/admins`, {
-      coachIds: nextIds,
-    });
-    setAdmins((prev) => ({ ...prev, [associationId]: nextIds }));
+  async function saveAdmins(associationId: number, coachIds: number[]) {
+    await api.put(`/admin/associations/${associationId}/admins`, { coachIds });
+    setAdmins((prev) => ({ ...prev, [associationId]: coachIds }));
   }
 
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
@@ -294,9 +280,7 @@ export default function Associations() {
                   name: `${c.first_name} ${c.last_name}`,
                 }))}
                 picked={admins[editing.id] ?? []}
-                onPick={(id, wasPicked) =>
-                  wasPicked ? removeAdmin(editing.id, id) : addAdmin(editing.id, id)
-                }
+                onChange={(ids) => saveAdmins(editing.id, ids)}
               />
             )}
 

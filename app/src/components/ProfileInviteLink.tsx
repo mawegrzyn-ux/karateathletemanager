@@ -152,7 +152,7 @@ export function ProfileInviteLink({
               what="clubs"
               options={clubs}
               picked={clubId ? [clubId] : []}
-              onPick={(id, wasPicked) => setClubId(wasPicked ? null : id)}
+              onChange={([id = null]) => setClubId(id)}
             />
           )}
           {error && <p className="text-sm text-red-700">{error}</p>}

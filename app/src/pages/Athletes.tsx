@@ -22,7 +22,7 @@ import {
   useRows,
 } from "../components/FormSection";
 import { ListStatus } from "../components/ListStatus";
-import { Picker } from "../components/Picker";
+import { Picker, StylesPicker } from "../components/Picker";
 import {
   AthleteSelfProfile,
   GradingSummary,
@@ -118,7 +118,6 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
   const [athletes, setAthletes] = useState<Athlete[] | null>(null);
   const [styles, setStyles] = useState<KarateStyle[]>([]);
   const [grades, setGrades] = useState<Grade[]>([]);
-  const [editingStyleIds, setEditingStyleIds] = useState<number[]>([]);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   // What the list on screen was asked for with.
@@ -149,17 +148,6 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const editingId = drawer !== "closed" && drawer !== "create" ? drawer.id : null;
-
-  useEffect(() => {
-    if (editingId == null) return;
-    api
-      .get<{ styleIds: number[] }>(`/athletes/${editingId}/styles`)
-      .then((res) => setEditingStyleIds(res.styleIds))
-      .catch(() => setEditingStyleIds([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingId]);
-
   function load(q: string) {
     // An answer to an earlier search no longer matters.
     const attempt = ++loadAttemptRef.current;
@@ -172,18 +160,6 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
       .get<{ athletes: Athlete[] }>(path)
       .then((res) => isLatest() && setAthletes(res.athletes))
       .catch(() => isLatest() && setFailed(true));
-  }
-
-  async function addStyle(athleteId: number, styleId: number) {
-    const next = [...editingStyleIds, styleId];
-    await api.put(`/athletes/${athleteId}/styles`, { styleIds: next });
-    setEditingStyleIds(next);
-  }
-
-  async function removeStyle(athleteId: number, styleId: number) {
-    const next = editingStyleIds.filter((id) => id !== styleId);
-    await api.put(`/athletes/${athleteId}/styles`, { styleIds: next });
-    setEditingStyleIds(next);
   }
 
   function handleSearch(e: FormEvent) {
@@ -329,9 +305,7 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
             what="grades"
             options={gradeOptions(grades)}
             picked={form.grade_id ? [form.grade_id] : []}
-            onPick={(id, wasPicked) =>
-              setForm({ ...form, grade_id: wasPicked ? null : id })
-            }
+            onChange={([id = null]) => setForm({ ...form, grade_id: id })}
           />
           <Field label="Date of birth">
             <input
@@ -443,8 +417,8 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
               what="grades"
               options={gradeOptions(grades)}
               picked={editing.grade_id ? [editing.grade_id] : []}
-              onPick={(id, wasPicked) =>
-                updateAthlete(editing.id, { grade_id: wasPicked ? null : id })
+              onChange={([id = null]) =>
+                updateAthlete(editing.id, { grade_id: id })
               }
             />
             <Field label="Date of birth">
@@ -520,15 +494,9 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
                 className="rounded-xl border border-stone-300 px-3 py-2"
               />
             </Field>
-            <Picker
-              label="Styles"
+            <StylesPicker
+              path={`/athletes/${editing.id}/styles`}
               options={styles}
-              picked={editingStyleIds}
-              onPick={(id, wasPicked) =>
-                wasPicked
-                  ? removeStyle(editing.id, id)
-                  : addStyle(editing.id, id)
-              }
             />
             <GradingHistorySection athleteId={editing.id} grades={grades} />
             <CompetitionResultsSection athleteId={editing.id} />
@@ -679,9 +647,7 @@ function GradingHistorySection({
             what="grades"
             options={gradeOptions(grades)}
             picked={form.grade_id ? [form.grade_id] : []}
-            onPick={(id, wasPicked) =>
-              setForm({ ...form, grade_id: wasPicked ? null : id })
-            }
+            onChange={([id = null]) => setForm({ ...form, grade_id: id })}
           />
           <Field label="Date">
             <input

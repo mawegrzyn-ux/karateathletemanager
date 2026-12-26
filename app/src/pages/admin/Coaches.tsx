@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
 import { BesidePhoto } from "../../components/FormSection";
 import { ListStatus } from "../../components/ListStatus";
-import { Picker } from "../../components/Picker";
+import { StylesPicker } from "../../components/Picker";
 import {
   Drawer,
   AddButton,
@@ -58,7 +58,6 @@ export default function Coaches() {
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [roles, setRoles] = useState<CoachRole[]>([]);
   const [styles, setStyles] = useState<KarateStyle[]>([]);
-  const [editingStyleIds, setEditingStyleIds] = useState<number[]>([]);
   const [failed, setFailed] = useState(false);
   const [drawer, setDrawer] = useState<"closed" | "create" | Coach>("closed");
   const [form, setForm] = useState(EMPTY_FORM);
@@ -92,17 +91,6 @@ export default function Coaches() {
       })
       .catch(() => setFailed(true));
   }
-
-  const editingId = drawer !== "closed" && drawer !== "create" ? drawer.id : null;
-
-  useEffect(() => {
-    if (editingId == null) return;
-    api
-      .get<{ styleIds: number[] }>(`/admin/coaches/${editingId}/styles`)
-      .then((res) => setEditingStyleIds(res.styleIds))
-      .catch(() => setEditingStyleIds([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingId]);
 
   function openCreate() {
     setForm(EMPTY_FORM);
@@ -138,18 +126,6 @@ export default function Coaches() {
     await api.del(`/admin/coaches/${id}`);
     setCoaches((prev) => (prev ? prev.filter((c) => c.id !== id) : prev));
     setDrawer("closed");
-  }
-
-  async function addStyle(coachId: number, styleId: number) {
-    const next = [...editingStyleIds, styleId];
-    await api.put(`/admin/coaches/${coachId}/styles`, { styleIds: next });
-    setEditingStyleIds(next);
-  }
-
-  async function removeStyle(coachId: number, styleId: number) {
-    const next = editingStyleIds.filter((id) => id !== styleId);
-    await api.put(`/admin/coaches/${coachId}/styles`, { styleIds: next });
-    setEditingStyleIds(next);
   }
 
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
@@ -387,15 +363,9 @@ export default function Coaches() {
                 ))}
               </select>
             </Field>
-            <Picker
-              label="Styles"
+            <StylesPicker
+              path={`/admin/coaches/${editing.id}/styles`}
               options={styles}
-              picked={editingStyleIds}
-              onPick={(id, wasPicked) =>
-                wasPicked
-                  ? removeStyle(editing.id, id)
-                  : addStyle(editing.id, id)
-              }
             />
             <ProfileInviteLink
               endpoint={`/admin/coaches/${editing.id}/invite-link`}

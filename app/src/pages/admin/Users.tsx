@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApi } from "../../hooks/useApi";
 import type { Role, Status } from "../../context/AuthContext";
 import { ListStatus } from "../../components/ListStatus";
+import { Picker } from "../../components/Picker";
 import { Badge, Drawer, Field, DeleteButton } from "../../components/ui";
 
 interface ManagedUser {
@@ -113,35 +114,6 @@ export default function AdminUsers() {
             u.id === userId ? { ...u, ...user, [key]: nextIds } : u
           )
         : prev
-    );
-  }
-
-  async function addLinkedProfile(
-    userId: number,
-    kind: ProfileKind,
-    idValue: string
-  ) {
-    const id = Number(idValue);
-    if (!Number.isInteger(id) || id <= 0) return;
-    const current = users?.find((u) => u.id === userId);
-    if (!current) return;
-    const ids = current[PROFILE_KEYS[kind]] as number[];
-    if (ids.includes(id)) return;
-    await setLinkedProfiles(userId, kind, [...ids, id]);
-  }
-
-  async function removeLinkedProfile(
-    userId: number,
-    kind: ProfileKind,
-    id: number
-  ) {
-    const current = users?.find((u) => u.id === userId);
-    if (!current) return;
-    const ids = current[PROFILE_KEYS[kind]] as number[];
-    await setLinkedProfiles(
-      userId,
-      kind,
-      ids.filter((existing) => existing !== id)
     );
   }
 
@@ -275,26 +247,26 @@ export default function AdminUsers() {
               Admin access
             </label>
 
-            <MemberEditor
+            <Picker
               label="Linked athlete profiles"
-              ids={editing.athlete_ids}
-              options={athletes}
-              onAdd={(value) => addLinkedProfile(editing.id, "athlete", value)}
-              onRemove={(id) => removeLinkedProfile(editing.id, "athlete", id)}
+              what="athletes"
+              options={people(athletes)}
+              picked={editing.athlete_ids}
+              onChange={(ids) => setLinkedProfiles(editing.id, "athlete", ids)}
             />
-            <MemberEditor
+            <Picker
               label="Linked coach profiles"
-              ids={editing.coach_ids}
-              options={coaches}
-              onAdd={(value) => addLinkedProfile(editing.id, "coach", value)}
-              onRemove={(id) => removeLinkedProfile(editing.id, "coach", id)}
+              what="coaches"
+              options={people(coaches)}
+              picked={editing.coach_ids}
+              onChange={(ids) => setLinkedProfiles(editing.id, "coach", ids)}
             />
-            <MemberEditor
+            <Picker
               label="Linked referee profiles"
-              ids={editing.referee_ids}
-              options={referees}
-              onAdd={(value) => addLinkedProfile(editing.id, "referee", value)}
-              onRemove={(id) => removeLinkedProfile(editing.id, "referee", id)}
+              what="referees"
+              options={people(referees)}
+              picked={editing.referee_ids}
+              onChange={(ids) => setLinkedProfiles(editing.id, "referee", ids)}
             />
 
             <DeleteButton
@@ -312,61 +284,9 @@ export default function AdminUsers() {
   );
 }
 
-function MemberEditor({
-  label,
-  ids,
-  options,
-  onAdd,
-  onRemove,
-}: {
-  label: string;
-  ids: number[];
-  options: Person[];
-  onAdd: (value: string) => void;
-  onRemove: (id: number) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const results = options.filter((o) =>
-    `${o.first_name} ${o.last_name}`.toLowerCase().includes(q)
-  );
-
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">
-        {label} ({ids.length})
-      </span>
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={`Search ${label.toLowerCase()}...`}
-        className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-      />
-      <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-        {results.map((o) => {
-          const added = ids.includes(o.id);
-          return (
-            <button
-              key={o.id}
-              type="button"
-              onClick={() => (added ? onRemove(o.id) : onAdd(String(o.id)))}
-              className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3 text-left ${
-                added
-                  ? "border-green-200 bg-green-50 text-green-800"
-                  : "border-stone-200"
-              }`}
-            >
-              <span>
-                {o.first_name} {o.last_name}
-              </span>
-              <span className="text-sm">{added ? "✓ Added" : "+ Add"}</span>
-            </button>
-          );
-        })}
-        {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
-        )}
-      </div>
-    </div>
-  );
+function people(options: Person[]) {
+  return options.map((o) => ({
+    id: o.id,
+    name: `${o.first_name} ${o.last_name}`.trim() || "No name",
+  }));
 }

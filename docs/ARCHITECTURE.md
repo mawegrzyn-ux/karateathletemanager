@@ -2630,9 +2630,13 @@ that rests on it too.
   (`{athleteIds: [...]}` / `{coachIds: [...]}` / `{refereeIds: [...]}`,
   the whole set at once, same shape as `PUT /api/admin/clubs/:id/athletes`)
   let an admin link/unlink profiles from the admin Users page
-  (`MemberEditor` search-picker, same convention as `Clubs.tsx`). The
+  (the shared `Picker`, as in `Clubs.tsx`). The
   first profile also gives an account its role, and the last one to go
   takes it along; the reply carries the result as `user`.
+- **Ticks are saved one after another** (`useSavedList`, `app/src/hooks/`):
+  each `PUT` carries the whole set, so one sent before the last has been
+  answered would undo it. A tick shows at once, and comes off again with a
+  message if it couldn't be saved. The class register uses it as well.
 - **Saving a set only writes the differences** (`saveMembers` in
   `api/src/utils/saveMembers.js`, used by these routes, the club ones and
   squads/groups). A row can say more than that someone belongs:
