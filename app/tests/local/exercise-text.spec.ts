@@ -139,7 +139,7 @@ test("what a coach changes on one event is what its athlete reads", async ({
 
   await page.getByRole("button", { name: /Start session|Continue|Review session/ }).click();
   const player = page.locator(".fixed").last();
-  const next = page.getByRole("button", { name: "Next ›" });
+  const next = page.getByRole("button", { name: "Skip" });
   // How the server wrote "5 min" until now.
   await expect(player.getByRole("heading")).toHaveText("Warm-up jog");
   await expect(player.getByText("5 min", { exact: true })).toBeVisible();
@@ -164,7 +164,7 @@ test("the player calls a rest a rest, and says once how long", async ({
   await app.logIn(page, "ben@example.com");
   await page.getByRole("button", { name: "Kihon class" }).click();
   await page.getByRole("button", { name: /Start session|Continue|Review session/ }).click();
-  const next = page.getByRole("button", { name: "Next ›" });
+  const next = page.getByRole("button", { name: "Skip" });
 
   await next.click();
   await next.click();
@@ -176,6 +176,31 @@ test("the player calls a rest a rest, and says once how long", async ({
   await expect(player.getByText("1 min", { exact: true })).toBeVisible();
   await next.click();
   await expect(player.getByText("3 × 30 s", { exact: true })).toBeVisible();
+});
+
+test("a session goes on where it was left", async ({ page }) => {
+  const zoe = await app.createAthlete("Zoe");
+  const session = await app.createSession("Kihon", EXERCISES);
+  await app.createEvent("Kihon class", zoe, 0, { training_module_id: session });
+  await app.createAccount("zoe@example.com", [zoe]);
+  await app.logIn(page, "zoe@example.com");
+  await page.getByRole("button", { name: "Kihon class" }).click();
+  const player = page.locator(".fixed").last();
+
+  await page.getByRole("button", { name: "Start session" }).click();
+  await player.getByRole("button", { name: "✓ Done, next" }).click();
+  await expect(player.getByText("2 / 4")).toBeVisible();
+  // Going back to what is done doesn't ask for it again.
+  await player.getByRole("button", { name: "Back" }).click();
+  await expect(player.getByRole("button", { name: "Next", exact: true })).toBeVisible();
+  await player.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Continue (1 of 4)" }).click();
+  await expect(player.getByText("2 / 4")).toBeVisible();
+  for (const label of ["✓ Done, next", "✓ Done, next", "✓ Done, finish"]) {
+    await player.getByRole("button", { name: label }).click();
+  }
+  await expect(page.getByRole("button", { name: "Review session" })).toBeVisible();
 });
 
 test("a coach's notes keep their lines, and an exercise's its formatting", async ({

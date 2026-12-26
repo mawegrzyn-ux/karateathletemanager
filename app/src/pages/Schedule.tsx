@@ -5493,6 +5493,7 @@ function ItemsSection({
           steps={playbackSteps}
           initialIndex={Math.max(0, firstOpenStep)}
           canComplete={!!myAthleteId}
+          isDone={isDone}
           onClose={() => setPlaybackOpen(false)}
           onComplete={(itemId) => {
             if (myAthleteId) {
