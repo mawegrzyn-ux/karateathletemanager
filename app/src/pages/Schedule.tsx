@@ -1395,7 +1395,7 @@ function ScheduleManager({
           type="button"
           onClick={() => setTypeFilterDrawerOpen(false)}
           aria-label="Close filters"
-          className="fixed bottom-6 left-6 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-red-600 text-lg text-white shadow-lg"
+          className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] left-6 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-red-600 text-lg text-white shadow-lg"
         >
           ↩
         </button>

@@ -748,7 +748,7 @@ export function Modal({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center">
-      <div className="w-full max-w-md rounded-t-2xl bg-white p-4 sm:rounded-2xl">
+      <div className="w-full max-w-md rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-4">
         <button
           className="mb-2 min-h-[44px] min-w-[44px] text-stone-500"
           onClick={onClose}
@@ -1089,7 +1089,9 @@ export function Drawer({
   if (!mounted) return null;
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col bg-white sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[420px] sm:border-l sm:border-stone-200 sm:shadow-xl ${
+      // The insets are the status bar and the home line of an installed app
+      // on an iPhone; everywhere else they are 0.
+      className={`fixed inset-0 z-50 flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[420px] sm:border-l sm:border-stone-200 sm:shadow-xl ${
         dragX === 0 ? "transition-transform duration-300 ease-out" : ""
       } ${visible ? "translate-x-0" : "translate-x-full"}`}
       style={dragX > 0 ? { transform: `translateX(${dragX}px)` } : undefined}
@@ -1184,7 +1186,7 @@ export function DeleteButton({
 
 export function Toast({ message }: { message: string }) {
   return (
-    <div className="fixed inset-x-4 bottom-20 z-50 mx-auto w-fit rounded-3xl bg-red-600 px-4 py-2 text-sm text-white shadow-lg">
+    <div className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit rounded-3xl bg-red-600 px-4 py-2 text-sm text-white shadow-lg">
       {message}
     </div>
   );
