@@ -5,6 +5,7 @@ import { renderFormattedText } from "../utils/formatText";
 import {
   Avatar,
   BeltSwatch,
+  beltLook,
   DeleteButton,
   Drawer,
   MediaField,
@@ -860,6 +861,55 @@ const COVER_RIGHT_Y = COVER_HEIGHT_PX * 0.8;
 const COVER_CLIP_PATH = `polygon(0 0, 100% 0, 100% 80%, 58% 80%, 42% 100%, 0 100%)`;
 const COVER_EDGE_POINTS = `100,${COVER_RIGHT_Y} 58,${COVER_RIGHT_Y} 42,${COVER_HEIGHT_PX} 0,${COVER_HEIGHT_PX}`;
 
+function CoverEdge({ strokes }: { strokes: [color: string, width: number][] }) {
+  return (
+    <svg
+      aria-hidden
+      className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+      viewBox={`0 0 100 ${COVER_HEIGHT_PX}`}
+      preserveAspectRatio="none"
+    >
+      {strokes.map(([color, width], i) => (
+        <polyline
+          key={i}
+          points={COVER_EDGE_POINTS}
+          fill="none"
+          stroke={color}
+          strokeWidth={width}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+    </svg>
+  );
+}
+
+function BeltEdge({ color }: { color: string }) {
+  const { base, along, tapes, stitch } = beltLook(color);
+  return (
+    // Moved up by half its width, so that all of it lies on the photo.
+    <div aria-hidden className="pointer-events-none absolute inset-0 -translate-y-2">
+      <CoverEdge
+        strokes={[
+          ["#a8a29e", 16],
+          [base, 14],
+          // Two lines of stitching: a wide line with the belt put back inside it.
+          ...(along
+            ? ([[along, 5]] as [string, number][])
+            : ([[stitch, 6], [base, 4]] as [string, number][])),
+        ]}
+      />
+      {Array.from({ length: tapes }).map((_, i) => (
+        <span
+          key={i}
+          className="absolute h-[14px] w-1.5 bg-white"
+          style={{ top: COVER_RIGHT_Y - 7, right: 16 + i * 14 }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function AthleteSocialProfile({
   athleteId,
   isSelf,
@@ -993,32 +1043,20 @@ export function AthleteSocialProfile({
               {profile.first_name} {profile.last_name}
             </span>
             {profile.grade_name && (
-              <span className="flex items-center gap-1 text-sm [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]">
-                {profile.belt_color && <BeltSwatch color={profile.belt_color} />}
+              <span className="pb-1 font-display text-lg [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]">
                 {profile.grade_name}
               </span>
             )}
           </div>
         </div>
-        {/* Traces the same two-level step the clip-path above cuts into the
-            photo, unclipped itself so the stroke isn't cut off mid-line -
-            colored from the photo's own palette so it reads as an accent
-            of the image rather than a fixed brand color. */}
-        <svg
-          aria-hidden
-          className="pointer-events-none absolute inset-0 h-full w-full"
-          viewBox={`0 0 100 ${COVER_HEIGHT_PX}`}
-          preserveAspectRatio="none"
-        >
-          <polyline
-            points={COVER_EDGE_POINTS}
-            fill="none"
-            stroke={accentColor}
-            strokeWidth={4}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        </svg>
+        {/* The step the clip-path above cuts into the photo is finished with
+            the person's own belt. Without a grade it is a thin line in the
+            photo's colour. */}
+        {profile.belt_color ? (
+          <BeltEdge color={profile.belt_color} />
+        ) : (
+          <CoverEdge strokes={[[accentColor, 3]]} />
+        )}
       </div>
 
       <div className="flex flex-col gap-3 bg-stone-100 p-4">
