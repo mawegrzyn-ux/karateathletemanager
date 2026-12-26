@@ -376,12 +376,10 @@ async function attachEventDetails(user, event, eventAthletes) {
   };
 }
 
-// Computes, for an athlete viewer only, a single rolled-up status per event
-// in a list: if the event has itemized itinerary items, any failed item
-// makes the whole event "failed", all-completed makes it "completed",
-// otherwise "pending"; with no items, the event's own status is used
-// directly. Used to drive the swipe-to-complete/fail gesture and status
-// badge on the Schedule List view's event rows. Returns `my_status: null`
+// For an athlete viewer: their own mark for each event in a list, the same
+// one their coach sees and sets on the event. Items don't count here, see
+// markEventAfterLastItem. Drives the swipe-to-complete/fail gesture and the
+// status on the Schedule List view's event rows. Returns `my_status: null`
 // for non-athlete viewers (coach/admin), since a bulk swipe on someone
 // else's behalf isn't a supported gesture.
 async function attachMyEventStatus(user, events) {
@@ -390,20 +388,6 @@ async function attachMyEventStatus(user, events) {
   }
 
   const eventIds = events.map((e) => e.id);
-  const { rows: itemAgg } = await pool.query(
-    `SELECT i.event_id,
-            COUNT(*)::int AS item_count,
-            COUNT(*) FILTER (WHERE COALESCE(s.status, 'pending') = 'completed')::int AS completed_count,
-            COUNT(*) FILTER (WHERE COALESCE(s.status, 'pending') = 'failed')::int AS failed_count
-     FROM nk_event_items i
-     LEFT JOIN nk_event_item_athlete_status s
-       ON s.item_id = i.id AND s.athlete_id = $1
-     WHERE i.event_id = ANY($2::int[])
-     GROUP BY i.event_id`,
-    [user.athlete_id, eventIds]
-  );
-  const itemAggByEvent = new Map(itemAgg.map((r) => [r.event_id, r]));
-
   const { rows: eventStatusRows } = await pool.query(
     `SELECT event_id, status FROM nk_event_athlete_status
      WHERE athlete_id = $1 AND event_id = ANY($2::int[])`,
@@ -430,21 +414,35 @@ async function attachMyEventStatus(user, events) {
     for (const r of resultRows) placeByEvent.set(r.event_id, r.final_position);
   }
 
-  return events.map((e) => {
-    const agg = itemAggByEvent.get(e.id);
-    let my_status = "pending";
-    if (agg && agg.item_count > 0) {
-      if (agg.failed_count > 0) my_status = "failed";
-      else if (agg.completed_count === agg.item_count) my_status = "completed";
-    } else {
-      my_status = eventStatusByEvent.get(e.id) ?? "pending";
-    }
-    return {
-      ...e,
-      my_status,
-      my_result_place: placeByEvent.get(e.id) ?? null,
-    };
-  });
+  return events.map((e) => ({
+    ...e,
+    my_status: eventStatusByEvent.get(e.id) ?? "pending",
+    my_result_place: placeByEvent.get(e.id) ?? null,
+  }));
+}
+
+// Whoever has marked every item of an event needn't mark the event as well:
+// it's done if any of them was done. Only if the event has no mark yet,
+// because one that somebody set is theirs to change. Returns the event's new
+// mark, if it got one.
+async function markEventAfterLastItem(eventId, athleteId) {
+  const { rows } = await pool.query(
+    `INSERT INTO nk_event_athlete_status AS mark (event_id, athlete_id, status)
+     SELECT i.event_id, $2::int,
+            CASE WHEN bool_or(s.status = 'completed') THEN 'completed' ELSE 'failed' END
+     FROM nk_event_items i
+     LEFT JOIN nk_event_item_athlete_status s
+       ON s.item_id = i.id AND s.athlete_id = $2::int
+     WHERE i.event_id = $1
+     GROUP BY i.event_id
+     HAVING bool_and(COALESCE(s.status, 'pending') <> 'pending')
+     ON CONFLICT (event_id, athlete_id)
+       DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()
+       WHERE mark.status = 'pending'
+     RETURNING status`,
+    [eventId, athleteId]
+  );
+  return rows[0]?.status;
 }
 
 // Resolves which club an event belongs to, for the purpose of picking
@@ -1609,8 +1607,12 @@ router.patch(
        RETURNING item_id, athlete_id, status, notes`,
       values
     );
+    const event_status =
+      status && status !== "pending"
+        ? await markEventAfterLastItem(req.params.id, athleteId)
+        : undefined;
 
-    res.json({ status: { ...rows[0], can_edit: true } });
+    res.json({ status: { ...rows[0], can_edit: true }, event_status });
   })
 );
 
@@ -1631,47 +1633,19 @@ router.patch(
       return res.status(400).json({ error: { message: "Invalid status" } });
     }
 
-    const athleteId = req.user.athlete_id;
-    const { rows: items } = await pool.query(
-      `SELECT id FROM nk_event_items WHERE event_id = $1`,
-      [req.params.id]
+    await pool.query(
+      `WITH mark AS (
+         INSERT INTO nk_event_athlete_status (event_id, athlete_id, status)
+         VALUES ($1::int, $2::int, $3::varchar)
+         ON CONFLICT (event_id, athlete_id)
+           DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()
+       )
+       INSERT INTO nk_event_item_athlete_status (item_id, athlete_id, status)
+       SELECT id, $2::int, $3::varchar FROM nk_event_items WHERE event_id = $1::int
+       ON CONFLICT (item_id, athlete_id)
+         DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()`,
+      [req.params.id, req.user.athlete_id, status]
     );
-
-    if (items.length === 0) {
-      await pool.query(
-        `INSERT INTO nk_event_athlete_status (event_id, athlete_id)
-         VALUES ($1, $2) ON CONFLICT (event_id, athlete_id) DO NOTHING`,
-        [req.params.id, athleteId]
-      );
-      await pool.query(
-        `UPDATE nk_event_athlete_status SET status = $1, updated_at = NOW()
-         WHERE event_id = $2 AND athlete_id = $3`,
-        [status, req.params.id, athleteId]
-      );
-    } else {
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        for (const item of items) {
-          await client.query(
-            `INSERT INTO nk_event_item_athlete_status (item_id, athlete_id)
-             VALUES ($1, $2) ON CONFLICT (item_id, athlete_id) DO NOTHING`,
-            [item.id, athleteId]
-          );
-          await client.query(
-            `UPDATE nk_event_item_athlete_status SET status = $1, updated_at = NOW()
-             WHERE item_id = $2 AND athlete_id = $3`,
-            [status, item.id, athleteId]
-          );
-        }
-        await client.query("COMMIT");
-      } catch (err) {
-        await client.query("ROLLBACK");
-        throw err;
-      } finally {
-        client.release();
-      }
-    }
 
     res.json({ status });
   })

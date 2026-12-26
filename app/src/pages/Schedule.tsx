@@ -85,6 +85,8 @@ interface Event {
   venue?: (Pick<Venue, "name" | "address"> & Partial<Venue>) | null;
 }
 
+type EventChange = Pick<Event, "id"> & Partial<Event>;
+
 interface AthleteStatus {
   athlete_id: number;
   status: CompletionStatus;
@@ -1165,9 +1167,9 @@ function ScheduleManager({
     setDrawer("closed");
   }
 
-  function updateEventInList(updated: Event) {
-    // Merge (not replace): the event-detail endpoints don't recompute the
-    // list-only `my_status` rollup, so keep whatever the list already has.
+  function updateEventInList(updated: EventChange) {
+    // Merge (not replace): the event-detail endpoints don't send the
+    // list-only `my_status`, so keep whatever the list already has.
     changeEvents((prev) =>
       prev.map((e) => (e.id === updated.id ? { ...e, ...updated } : e))
     );
@@ -2498,7 +2500,7 @@ function EventDetail({
   groups: AthleteGroup[];
   eventTypes: EventTypeRow[];
   hasSeries: boolean;
-  onUpdated: (event: Event) => void;
+  onUpdated: (event: EventChange) => void;
   onDeleted: () => void;
   onDeletedSeries: () => void;
   onDuplicate: (event: Event, athleteIds: number[]) => void;
@@ -2604,34 +2606,21 @@ function EventDetail({
     setAthleteIds(ids);
   }
 
-  // Recomputes the athlete-facing rollup status the same way the server's
-  // attachMyEventStatus does (any failed item -> failed; all items
-  // completed -> completed; no items -> the event's own direct status) and
-  // pushes it up via onUpdated, so the outer Schedule list's checkbox/badge
-  // for this event doesn't go stale after an item- or event-level status
-  // edit made here in the detail view.
-  function syncMyStatus(currentItems: EventItem[], currentEvent: Event) {
-    if (!user || user.role !== "athlete" || !user.athlete_id) return;
-    let my_status: CompletionStatus = "pending";
-    if (currentItems.length > 0) {
-      const statuses = currentItems.map(
-        (i) =>
-          i.athlete_status.find((s) => s.athlete_id === user.athlete_id)
-            ?.status ?? "pending"
-      );
-      if (statuses.some((s) => s === "failed")) my_status = "failed";
-      else if (statuses.every((s) => s === "completed")) my_status = "completed";
-    } else {
-      my_status =
-        currentEvent.athlete_status.find((s) => s.athlete_id === user.athlete_id)
-          ?.status ?? "pending";
+  // An athlete has one mark per event, so when it's the viewer's own, their
+  // row in the list behind this shows it too.
+  function showMark(athleteId: number, mark: Partial<AthleteStatus>) {
+    setEvent(
+      (prev) =>
+        prev && {
+          ...prev,
+          athlete_status: prev.athlete_status.map((s) =>
+            s.athlete_id === athleteId ? { ...s, ...mark } : s
+          ),
+        }
+    );
+    if (user?.role === "athlete" && user.athlete_id === athleteId && mark.status) {
+      onUpdated({ id: eventId, my_status: mark.status });
     }
-    onUpdated({ ...currentEvent, my_status });
-  }
-
-  function setItemsAndSync(nextItems: EventItem[]) {
-    setItems(nextItems);
-    if (event) syncMyStatus(nextItems, event);
   }
 
   async function updateEventAthleteStatus(
@@ -2642,17 +2631,7 @@ function EventDetail({
       `/events/${eventId}/athletes/${athleteId}`,
       patch
     );
-    setEvent((prev) => {
-      if (!prev) return prev;
-      const next = {
-        ...prev,
-        athlete_status: prev.athlete_status.map((s) =>
-          s.athlete_id === athleteId ? status : s
-        ),
-      };
-      syncMyStatus(items ?? [], next);
-      return next;
-    });
+    showMark(athleteId, status);
   }
 
   if (error) return <div className="text-red-700">{error}</div>;
@@ -2995,7 +2974,8 @@ function EventDetail({
       <ItemsSection
         eventId={eventId}
         items={items}
-        setItems={setItemsAndSync}
+        setItems={setItems}
+        onEventMarked={(athleteId, status) => showMark(athleteId, { status })}
         modules={modules}
         katas={katas}
         editable={isEditing}
@@ -4582,6 +4562,7 @@ function ItemsSection({
   eventId,
   items,
   setItems,
+  onEventMarked,
   modules,
   katas,
   editable,
@@ -4594,6 +4575,8 @@ function ItemsSection({
   eventId: number;
   items: EventItem[];
   setItems: (items: EventItem[]) => void;
+  // Marking the last item marks the event too, unless it was marked already.
+  onEventMarked: (athleteId: number, status: CompletionStatus) => void;
   modules: TrainingModule[];
   katas: Kata[];
   editable: boolean;
@@ -4712,10 +4695,11 @@ function ItemsSection({
     athleteId: number,
     patch: Record<string, unknown>
   ) {
-    const { status } = await api.patch<{ status: AthleteStatus }>(
-      `/events/${eventId}/items/${itemId}/athletes/${athleteId}`,
-      patch
-    );
+    const { status, event_status } = await api.patch<{
+      status: AthleteStatus;
+      event_status?: CompletionStatus;
+    }>(`/events/${eventId}/items/${itemId}/athletes/${athleteId}`, patch);
+    if (event_status) onEventMarked(athleteId, event_status);
     setItems(
       items.map((i) =>
         i.id === itemId
