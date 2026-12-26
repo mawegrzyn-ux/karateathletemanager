@@ -33,7 +33,7 @@ test("tabs, tiles and the back button go where they should", async ({ page }) =>
   await expect(heading(page, "More")).toBeVisible();
   await expect(more).toHaveAttribute("aria-current", "page");
   await expect(schedule).not.toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "🥋 Grades" }).click();
+  await page.getByRole("link", { name: "Grades" }).click();
   await expect(heading(page, "Grades")).toBeVisible();
 
   await page.reload();

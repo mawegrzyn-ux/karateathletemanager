@@ -378,7 +378,7 @@ export default function KataTracker() {
       >
         <Composer
           athleteId={athleteId}
-          fixedShare={{ kind: "kata", id: selected.id, label: `🥋 ${selected.name}` }}
+          fixedShare={{ kind: "kata", id: selected.id, label: selected.name }}
           onSaved={(post) => {
             setPosts((prev) => (prev ? [post, ...prev] : [post]));
             setComposerOpen(false);

@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import {
   MANDATORY_NAV_KEYS,
   availableNavTabs,
@@ -57,7 +58,7 @@ export function NavTabsEditor({
                 key={tab.key}
                 className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 py-2"
               >
-                <span className="text-lg leading-none">{tab.icon}</span>
+                <Icon name={tab.icon} size={22} />
                 <span className="flex-1 font-medium">{tab.label}</span>
                 {!readOnly && (
                   <>
@@ -108,7 +109,7 @@ export function NavTabsEditor({
                 onClick={() => onChange([...value, tab.key])}
                 className="flex min-h-[44px] items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 text-left"
               >
-                <span className="text-lg leading-none">{tab.icon}</span>
+                <Icon name={tab.icon} size={22} />
                 <span className="flex-1 font-medium">{tab.label}</span>
                 <span className="text-sm font-medium text-red-600">+ Add</span>
               </button>

@@ -1,3 +1,4 @@
+import type { IconName } from "../components/Icon";
 import type { Role } from "../context/AuthContext";
 
 // The catalog of pages that can appear as a bottom-nav tab. "schedule"
@@ -8,7 +9,7 @@ import type { Role } from "../context/AuthContext";
 export interface NavTabDef {
   key: string;
   to: string;
-  icon: string;
+  icon: IconName;
   label: string;
   end?: boolean;
   available: (ctx: NavRoleContext) => boolean;
@@ -22,45 +23,45 @@ export interface NavRoleContext {
 export const MANDATORY_NAV_KEYS = ["schedule", "more"];
 
 export const NAV_TAB_REGISTRY: NavTabDef[] = [
-  { key: "schedule", to: "/", icon: "📅", label: "Schedule", end: true, available: () => true },
+  { key: "schedule", to: "/", icon: "calendar", label: "Schedule", end: true, available: () => true },
   {
     key: "athletes",
     to: "/athletes",
-    icon: "👥",
+    icon: "people",
     label: "Athletes",
     available: (ctx) => ctx.role !== "athlete",
   },
-  { key: "grades", to: "/grades", icon: "🥋", label: "Grades", available: () => true },
-  { key: "osu", to: "/osu", icon: "🤖", label: "Osu", available: (ctx) => ctx.is_admin },
+  { key: "grades", to: "/grades", icon: "belt", label: "Grades", available: () => true },
+  { key: "osu", to: "/osu", icon: "chat", label: "Osu", available: (ctx) => ctx.is_admin },
   {
     key: "clubs",
     to: "/admin/clubs",
-    icon: "🏯",
+    icon: "dojo",
     label: "Clubs",
     available: (ctx) => ctx.is_admin || ctx.role === "coach",
   },
   {
     key: "associations",
     to: "/admin/associations",
-    icon: "🌐",
+    icon: "globe",
     label: "Associations",
     available: (ctx) => ctx.is_admin || ctx.role === "coach",
   },
   {
     key: "training-modules",
     to: "/admin/training-modules",
-    icon: "💪",
+    icon: "dumbbell",
     label: "Training",
     available: (ctx) => ctx.is_admin || ctx.role === "coach",
   },
   {
     key: "event-types",
     to: "/admin/event-types",
-    icon: "🏷️",
+    icon: "tag",
     label: "Sched. types",
     available: (ctx) => ctx.is_admin || ctx.role === "coach",
   },
-  { key: "more", to: "/more", icon: "⚙️", label: "More", available: () => true },
+  { key: "more", to: "/more", icon: "grid", label: "More", available: () => true },
 ];
 
 export function availableNavTabs(ctx: NavRoleContext): NavTabDef[] {

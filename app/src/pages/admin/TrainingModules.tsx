@@ -7,6 +7,7 @@ import {
 import { ApiError, useApi } from "../../hooks/useApi";
 import { useSessionSaves, type ItemFields } from "../../hooks/useSessionSaves";
 import { useAuth } from "../../context/AuthContext";
+import { Icon, inkOn, typeOptionLabel } from "../../components/Icon";
 import {
   Spinner,
   Drawer,
@@ -113,8 +114,7 @@ function TypeSelect({
         <option value="">No type</option>
         {types.map((t) => (
           <option key={t.id} value={t.id}>
-            {t.icon ? `${t.icon} ` : ""}
-            {t.name}
+            {typeOptionLabel(t.icon, t.name)}
           </option>
         ))}
       </select>
@@ -517,9 +517,10 @@ function ItemStageContent({
           <button
             type="button"
             onClick={() => setImportOpen(true)}
-            className="min-h-[44px] rounded-xl border border-stone-300 text-sm font-medium text-stone-600"
+            className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-stone-300 text-sm font-medium text-stone-600"
           >
-            🔍 Import from ExerciseDB
+            <Icon name="search" size={18} />
+            Import from ExerciseDB
           </button>
           <RichTextField
             key={`explanation-${importVersion}`}
@@ -778,7 +779,7 @@ function ActivitiesList({
               aria-label={`Remove ${itemSummary(toApiItem(item))}`}
               className="flex h-9 w-9 shrink-0 items-center justify-center text-red-700"
             >
-              🗑
+              <Icon name="trash" size={20} />
             </button>
           </div>
         ))}
@@ -1063,7 +1064,10 @@ function CreateModuleWizard({
               onClick={removeActivity}
               className="min-h-[44px] flex-1 rounded-xl border border-red-200 font-medium text-red-700"
             >
-              🗑 Remove activity
+              <span className="inline-flex items-center gap-2 align-middle">
+                <Icon name="trash" size={20} />
+                Remove activity
+              </span>
             </button>
           </div>
         )}
@@ -1676,9 +1680,9 @@ export default function TrainingModules({
         {m.archived && (
           <div
             aria-hidden
-            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center text-lg text-stone-400"
+            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center text-stone-500"
           >
-            📦
+            <Icon name="box" size={20} />
           </div>
         )}
         <button
@@ -1704,6 +1708,7 @@ export default function TrainingModules({
           className="relative z-10 flex w-12 shrink-0 items-center justify-center text-xl"
           style={{
             backgroundColor: m.type_bg_color ?? "#78716c",
+            color: inkOn(m.type_bg_color ?? "#78716c"),
             clipPath: "polygon(0 0, 100% 0, 78% 100%, 0 100%)",
             filter: "drop-shadow(0 2px 2px rgba(28,25,23,0.35))",
           }}
@@ -1840,7 +1845,11 @@ export default function TrainingModules({
                 >
                   <span
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-lg"
-                    style={selected ? { backgroundColor: "rgba(255,255,255,0.5)" } : undefined}
+                    style={
+                      selected
+                        ? { backgroundColor: "rgba(255,255,255,0.2)", color: "#ffffff" }
+                        : undefined
+                    }
                   >
                     <TypeIcon icon={t.icon ?? "🏷"} iconUrl={t.icon_url} size={20} />
                   </span>

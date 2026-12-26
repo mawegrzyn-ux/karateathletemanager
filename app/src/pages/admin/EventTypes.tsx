@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, useApi } from "../../hooks/useApi";
+import { inkOn } from "../../components/Icon";
 import {
   Spinner,
   Drawer,
@@ -208,7 +209,7 @@ export default function EventTypes() {
             >
               <span
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg"
-                style={{ backgroundColor: t.bg_color }}
+                style={{ backgroundColor: t.bg_color, color: inkOn(t.bg_color) }}
               >
                 <TypeIcon icon={t.icon} iconUrl={t.icon_url} size={20} />
               </span>

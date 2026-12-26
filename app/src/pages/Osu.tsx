@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, useApi } from "../hooks/useApi";
+import { Icon } from "../components/Icon";
 import { Spinner } from "../components/ui";
 import { renderFormattedText } from "../utils/formatText";
 
@@ -87,7 +88,9 @@ export default function Osu() {
   if (!configured) {
     return (
       <div className="flex flex-1 flex-col gap-4 p-4">
-        <h1 className="text-2xl font-bold tracking-tight">Osu 🥋</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+          Osu <Icon name="gi" />
+        </h1>
         <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
           <p className="text-sm text-stone-600">
             Osu needs an Anthropic API key before it can chat. Configure it
@@ -101,7 +104,9 @@ export default function Osu() {
   return (
     <div className="flex min-h-full flex-col">
       <div className="p-4 pb-0">
-        <h1 className="text-2xl font-bold tracking-tight">Osu 🥋</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+          Osu <Icon name="gi" />
+        </h1>
         <p className="text-sm text-stone-600">
           Ask about clubs, athletes, pending sign-ups, or the schedule, search
           the web - or ask Osu to make a change for you.
@@ -138,13 +143,14 @@ export default function Osu() {
                     <span
                       key={j}
                       title={JSON.stringify(a.input)}
-                      className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${
                         a.error
                           ? "bg-red-50 text-red-700"
                           : "bg-stone-100 text-stone-600"
                       }`}
                     >
-                      🔧 {a.name}
+                      <Icon name="wrench" size={14} />
+                      {a.name}
                     </span>
                   ))}
                 </div>

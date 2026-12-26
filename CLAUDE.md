@@ -67,7 +67,7 @@ Don't invent a new layout per page; extend this one.
   existing `onBlur`-triggers-`PATCH` pattern (or `onChange` for
   `<select>`s/checkboxes) — no separate "Save" button, no dirty-state
   tracking. Each field saves itself the moment it's edited.
-- **Deleting a record**: a `DeleteButton` (🗑 icon) at the bottom of the
+- **Deleting a record**: a `DeleteButton` (bin icon) at the bottom of the
   detail drawer. Never a bare text "Delete" button, never inline on the
   list row.
 - **The `Drawer`** (`app/src/components/ui.tsx`) overtakes the full
@@ -103,7 +103,7 @@ native `<video>`/`<img>`). Don't build a page-local copy of this — extend
 single field covering either media type (e.g. the Schedule swipe-to-post
 composer, see `QuickPostDrawer` in `Schedule.tsx`) passes `kind="image"
 allowVideo` instead of adding a second field — the action sheet gains a
-"🎥 Record video" capture option alongside "Take photo"/"Choose from
+"Record video" capture option alongside "Take photo"/"Choose from
 library", and the preview auto-detects video vs. image from the stored
 URL's extension (`isVideoUrl`, also exported from `ui.tsx` — use it
 anywhere else an `image_url`-shaped field might now hold a video, e.g.
@@ -141,9 +141,9 @@ list row has no icon-only tap control for it at all — archive/unarchive
 is triggered by swiping the row (a deliberate deep swipe, since it's a
 status change worth some intent behind it, even though it's reversible
 and non-destructive so it needs no confirmation, unlike `DeleteButton`).
-An archived row instead shows a plain, non-interactive 📦 in the same
-top-right corner spot as a status indicator — nothing renders there when
-the row isn't archived, and nothing renders there for `📤`/unarchiving
+An archived row instead shows a plain, non-interactive box icon in the
+same top-right corner spot as a status indicator — nothing renders there
+when the row isn't archived, and nothing renders there for unarchiving
 either, since that's just "archived or not," not a second icon to tap.
 Actual deletion moves entirely into the entity's detail `Drawer`, as a
 full `DeleteButton` (not `iconOnly`) at the bottom, same placement as any
@@ -243,9 +243,20 @@ upload a real icon image instead of relying on an emoji glyph -
 elsewhere, takes precedence over the plain-text `icon` column when set.
 Render either via the shared `TypeIcon` (`ui.tsx`, `icon`/`iconUrl`/`size`
 props) rather than printing `{type.icon}` directly, so every spot stays
-in sync on which one wins - `TypeIcon` isn't usable inside a native
+in sync on which one wins. It also draws the emoji of the standard types
+(see "icons" below). `TypeIcon` isn't usable inside a native
 `<select><option>` though (browsers only render plain text there), so
-those specific dropdowns fall back to the bare `icon` string.
+those dropdowns use `typeOptionLabel` (`Icon.tsx`).
+
+## UI convention: icons
+
+Tabs, tiles and buttons use `Icon` (`app/src/components/Icon.tsx`), never
+an emoji: one set of line icons in the colour of the text beside them.
+Add a missing one to `PATHS` there (24 × 24, line only). The emoji that
+standard types are stored with are drawn when shown (`EMOJI_ICONS`);
+nothing stored changes, and any other emoji a club has picked stays that
+emoji. On a type's own colour set `color: inkOn(bg_color)`, on white
+`inkOf(bg_color)`, so that the icon always stands out.
 
 ## UI convention: nested line items in a drawer
 
@@ -303,7 +314,7 @@ read-only info to show at a glance than there is to edit. See
   in any sub-component), passed down as `editing`/`onToggleEdit` props to
   whichever pieces need to react to it — this is what lets one icon gate
   multiple, structurally separate blocks of UI at once.
-- The toggle itself is a circular icon button (✏️ / ✓ while editing)
+- The toggle itself is a circular icon button (a pencil / ✓ while editing)
   overlaid top-right on the page's hero image (`absolute right-4 top-4`,
   `bg-black/40 backdrop-blur`), not a text button or a separate row.
   `aria-label` swaps between `"Edit profile"` / `"Done editing"`.

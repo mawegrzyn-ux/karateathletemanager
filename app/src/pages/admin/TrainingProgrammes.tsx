@@ -1,7 +1,17 @@
 import { useEffect, useState } from "react";
 import { ApiError, useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
-import { Spinner, Drawer, AddButton, DeleteButton, Field, Badge, Toast } from "../../components/ui";
+import { Icon, typeOptionLabel } from "../../components/Icon";
+import {
+  Spinner,
+  Drawer,
+  AddButton,
+  DeleteButton,
+  Field,
+  Badge,
+  Toast,
+  TypeIcon,
+} from "../../components/ui";
 import { shortDateLabel } from "../../utils/dates";
 
 // Matches Schedule.tsx's own WEEKDAY_LABELS ordering (Sun-first) and the
@@ -134,7 +144,7 @@ function WeekdaySessionEditor({
                 aria-label={`Remove ${s.module_title ?? "session"} from ${WEEKDAY_LABELS[weekday]}`}
                 className="flex h-8 w-8 items-center justify-center text-red-700"
               >
-                🗑
+                <Icon name="trash" size={20} />
               </button>
             </div>
           ))}
@@ -161,8 +171,8 @@ function WeekdaySessionEditor({
                 onClick={() => onAdd(m.id)}
                 className="flex min-h-[44px] items-center justify-between rounded-xl border border-stone-200 px-3 text-left"
               >
-                <span>
-                  {m.icon ? `${m.icon} ` : ""}
+                <span className="flex items-center gap-2">
+                  {m.icon && <TypeIcon icon={m.icon} size={20} />}
                   {m.title}
                 </span>
                 <span className="text-sm text-stone-500">+ Add</span>
@@ -239,8 +249,7 @@ function ProgramForm({
             <option value="">No type</option>
             {types.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.icon ? `${t.icon} ` : ""}
-                {t.name}
+                {typeOptionLabel(t.icon, t.name)}
               </option>
             ))}
           </select>
@@ -738,8 +747,8 @@ export default function TrainingProgrammesTab() {
             onClick={() => openEdit(p)}
             className="flex min-h-[44px] flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left shadow-card"
           >
-            <span className="font-medium">
-              {p.icon ? `${p.icon} ` : ""}
+            <span className="flex items-center gap-2 font-medium">
+              {p.icon && <TypeIcon icon={p.icon} size={20} />}
               {p.title}
             </span>
             <div className="flex flex-wrap items-center gap-2">

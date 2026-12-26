@@ -10,6 +10,7 @@ import {
 import DOMPurify from "dompurify";
 import { dateLabel } from "../utils/dates";
 import { useApi } from "../hooks/useApi";
+import { Icon, drawnIconFor } from "./Icon";
 import { feedbackTick, feedbackConfirm } from "../utils/feedback";
 
 export function Avatar({
@@ -83,6 +84,8 @@ export function TypeIcon({
       />
     );
   }
+  const drawn = drawnIconFor(icon);
+  if (drawn) return <Icon name={drawn} size={size} className={className} />;
   return (
     <span
       style={{ fontSize: size, lineHeight: 1 }}
@@ -195,7 +198,7 @@ export function MediaField({
               onClick={() => setPickerOpen(true)}
               className="flex h-40 w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-stone-300 text-stone-500"
             >
-              <span className="text-2xl leading-none">📷</span>
+              <Icon name="camera" size={26} />
               <span className="text-sm font-medium">
                 {allowVideo ? "Add photo or video" : "Add photo"}
               </span>
@@ -209,7 +212,7 @@ export function MediaField({
                 aria-label={`Remove ${label.toLowerCase()}`}
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-900/60 text-white"
               >
-                🗑
+                <Icon name="trash" size={18} />
               </button>
               <button
                 type="button"
@@ -217,7 +220,7 @@ export function MediaField({
                 aria-label={`Edit ${label.toLowerCase()}`}
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-900/60 text-white"
               >
-                ✏️
+                <Icon name="pencil" size={18} />
               </button>
             </div>
           )}
@@ -264,7 +267,10 @@ export function MediaField({
               }}
               className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
             >
-              📷 Take photo
+              <span className="inline-flex items-center gap-2 align-middle">
+                <Icon name="camera" size={20} />
+                Take photo
+              </span>
             </button>
             {allowVideo && (
               <button
@@ -275,7 +281,10 @@ export function MediaField({
                 }}
                 className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
               >
-                🎥 Record video
+                <span className="inline-flex items-center gap-2 align-middle">
+                  <Icon name="video" size={20} />
+                  Record video
+                </span>
               </button>
             )}
             <button
@@ -286,7 +295,10 @@ export function MediaField({
               }}
               className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
             >
-              🖼 Choose from library
+              <span className="inline-flex items-center gap-2 align-middle">
+                <Icon name="image" size={20} />
+                Choose from library
+              </span>
             </button>
           </div>
         </Modal>
@@ -806,7 +818,7 @@ export function DateTimeField({
         className="flex min-h-[44px] items-center justify-between rounded-xl border border-stone-300 px-3 text-left"
       >
         <span className={date && time ? "" : "text-stone-400"}>{display}</span>
-        <span aria-hidden>📅</span>
+        <Icon name="calendar" size={20} className="text-stone-500" />
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)}>
@@ -904,7 +916,7 @@ export function DateTimeRangeField({
           <span className={startDate && startTime ? "" : "text-stone-400"}>
             {display(startDate, startTime)}
           </span>
-          <span aria-hidden>📅</span>
+          <Icon name="calendar" size={20} className="text-stone-500" />
         </button>
       </div>
       <div className="flex flex-col gap-1">
@@ -917,7 +929,7 @@ export function DateTimeRangeField({
           <span className={endDate && endTime ? "" : "text-stone-400"}>
             {display(endDate, endTime)}
           </span>
-          <span aria-hidden>📅</span>
+          <Icon name="calendar" size={20} className="text-stone-500" />
         </button>
       </div>
 
@@ -1154,7 +1166,8 @@ export function DeleteButton({
             : "flex min-h-[44px] items-center gap-2 rounded-xl border border-red-200 px-4 text-red-700"
         }
       >
-        {iconOnly ? "🗑" : `🗑 ${label}`}
+        <Icon name="trash" size={20} />
+        {!iconOnly && label}
       </button>
       <Modal open={confirming} onClose={() => setConfirming(false)}>
         <div className="flex flex-col gap-4 p-2">
