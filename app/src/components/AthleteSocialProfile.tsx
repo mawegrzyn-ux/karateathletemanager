@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApi } from "../hooks/useApi";
 import { usePhotoPalette } from "../lib/colorPalette";
+import { Icon, type IconName } from "./Icon";
 import { renderFormattedText } from "../utils/formatText";
 import {
   Avatar,
@@ -67,6 +68,24 @@ interface Shareable {
   }[];
 }
 
+const SHARE_ICONS: Record<ShareKind, IconName> = {
+  event: "calendar",
+  event_item: "calendar",
+  grading: "belt",
+  competition_result: "trophy",
+  kata: "gi",
+};
+
+// What a post is about: its icon and its name, on one line.
+function ShareName({ kind, children }: { kind: ShareKind; children: ReactNode }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2 font-medium text-stone-700">
+      <Icon name={SHARE_ICONS[kind]} size={18} className="text-stone-500" />
+      <span className="min-w-0">{children}</span>
+    </span>
+  );
+}
+
 export function ShareBadge({ post }: { post: Post }) {
   if (post.share_kind === "event" || post.share_kind === "event_item") {
     const title =
@@ -76,7 +95,7 @@ export function ShareBadge({ post }: { post: Post }) {
     if (!title) return null;
     return (
       <div className="flex items-center justify-between rounded-xl bg-stone-100 px-3 py-2 text-sm">
-        <span className="font-medium text-stone-700">🗓️ {title}</span>
+        <ShareName kind={post.share_kind}>{title}</ShareName>
         {date && <span className="text-stone-500">{date.slice(0, 10)}</span>}
       </div>
     );
@@ -86,8 +105,12 @@ export function ShareBadge({ post }: { post: Post }) {
     return (
       <div className="flex items-center justify-between rounded-xl bg-stone-100 px-3 py-2 text-sm">
         <span className="flex items-center gap-2 font-medium text-stone-700">
-          {post.share_grade_color && <BeltSwatch color={post.share_grade_color} />}
-          🥋 {post.share_grade_name}
+          {post.share_grade_color ? (
+            <BeltSwatch color={post.share_grade_color} />
+          ) : (
+            <Icon name={SHARE_ICONS.grading} size={18} className="text-stone-500" />
+          )}
+          {post.share_grade_name}
           {post.share_passed === false && " (not passed)"}
         </span>
         {post.share_graded_at && (
@@ -100,7 +123,7 @@ export function ShareBadge({ post }: { post: Post }) {
     if (!post.share_kata_name) return null;
     return (
       <div className="flex items-center gap-2 rounded-xl bg-stone-100 px-3 py-2 text-sm">
-        <span className="font-medium text-stone-700">🥋 {post.share_kata_name}</span>
+        <ShareName kind="kata">{post.share_kata_name}</ShareName>
         {post.share_kata_style && (
           <span className="text-stone-500">{post.share_kata_style}</span>
         )}
@@ -115,9 +138,7 @@ export function ShareBadge({ post }: { post: Post }) {
     return (
       <div className="flex flex-col gap-0.5 text-sm">
         <span className="flex items-center justify-between">
-          <span className="font-medium text-stone-700">
-            🏆 {post.share_competition_name}
-          </span>
+          <ShareName kind="competition_result">{post.share_competition_name}</ShareName>
           {post.share_competition_date && (
             <span className="text-stone-500">
               {post.share_competition_date.slice(0, 10)}
@@ -169,7 +190,7 @@ export function PostCard({
               aria-label="Edit post"
               className="flex h-8 w-8 items-center justify-center rounded-full text-stone-500"
             >
-              ✏️
+              <Icon name="pencil" size={18} />
             </button>
           )}
           {canDelete && (
@@ -261,7 +282,7 @@ function ShareFromSchedulePicker({
                 onPick(
                   "competition_result",
                   r.id,
-                  `🏆 ${r.competition_name} (${r.competition_date.slice(0, 10)})`
+                  `${r.competition_name} (${r.competition_date.slice(0, 10)})`
                 )
               }
               className="flex min-h-[40px] items-center justify-between rounded-lg border border-stone-200 bg-white px-3 text-left text-sm"
@@ -282,7 +303,7 @@ function ShareFromSchedulePicker({
               key={g.id}
               type="button"
               onClick={() =>
-                onPick("grading", g.id, `🥋 ${g.grade_name} (${g.graded_at.slice(0, 10)})`)
+                onPick("grading", g.id, `${g.grade_name} (${g.graded_at.slice(0, 10)})`)
               }
               className="flex min-h-[40px] items-center justify-between rounded-lg border border-stone-200 bg-white px-3 text-left text-sm"
             >
@@ -302,7 +323,7 @@ function ShareFromSchedulePicker({
               key={i.id}
               type="button"
               onClick={() =>
-                onPick("event_item", i.id, `🗓️ ${i.title} (${i.item_date.slice(0, 10)})`)
+                onPick("event_item", i.id, `${i.title} (${i.item_date.slice(0, 10)})`)
               }
               className="flex min-h-[40px] items-center justify-between rounded-lg border border-stone-200 bg-white px-3 text-left text-sm"
             >
@@ -320,7 +341,7 @@ function ShareFromSchedulePicker({
               key={e.id}
               type="button"
               onClick={() =>
-                onPick("event", e.id, `🗓️ ${e.title} (${e.start_date.slice(0, 10)})`)
+                onPick("event", e.id, `${e.title} (${e.start_date.slice(0, 10)})`)
               }
               className="flex min-h-[40px] items-center justify-between rounded-lg border border-stone-200 bg-white px-3 text-left text-sm"
             >
@@ -496,7 +517,7 @@ function VoiceNoteRecorder({
             aria-label="Remove voice note"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-600"
           >
-            🗑
+            <Icon name="trash" size={18} />
           </button>
         </div>
       ) : recording ? (
@@ -505,7 +526,8 @@ function VoiceNoteRecorder({
           onClick={stop}
           className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-red-300 bg-red-50 font-medium text-red-700"
         >
-          ⏹ Stop recording
+          <Icon name="stop" size={20} />
+          Stop recording
         </button>
       ) : (
         <button
@@ -514,7 +536,14 @@ function VoiceNoteRecorder({
           disabled={uploading}
           className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-stone-300 font-medium text-stone-600 disabled:opacity-50"
         >
-          {uploading ? <Spinner /> : "🎙 Record voice note"}
+          {uploading ? (
+            <Spinner />
+          ) : (
+            <>
+              <Icon name="mic" size={20} />
+              Record voice note
+            </>
+          )}
         </button>
       )}
     </div>
@@ -671,7 +700,7 @@ export function Composer({
       />
       {share && (
         <div className="flex items-center justify-between rounded-xl bg-stone-100 px-3 py-2 text-sm">
-          <span>{share.label}</span>
+          <ShareName kind={share.kind}>{share.label}</ShareName>
           {!fixedShare && (
             <button
               type="button"
@@ -1023,7 +1052,7 @@ export function AthleteSocialProfile({
                 }
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-lg text-white backdrop-blur"
               >
-                {profile.is_public_profile ? "🌐" : "🔒"}
+                <Icon name={profile.is_public_profile ? "globe" : "lock"} size={20} />
               </button>
               <button
                 type="button"
@@ -1031,7 +1060,7 @@ export function AthleteSocialProfile({
                 aria-label={editing ? "Done editing" : "Edit profile"}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-lg text-white backdrop-blur"
               >
-                {editing ? "✓" : "✏️"}
+                {editing ? "✓" : <Icon name="pencil" size={20} />}
               </button>
             </div>
           )}
@@ -1087,7 +1116,7 @@ export function AthleteSocialProfile({
             style={palette ? { color: palette.accentText } : undefined}
           >
             {profile.bio ||
-              (isSelf ? "No bio yet. Tap ✏️ to add one." : null)}
+              (isSelf ? "No bio yet. Tap the pencil to add one." : null)}
           </p>
         )}
         <PostsFeed

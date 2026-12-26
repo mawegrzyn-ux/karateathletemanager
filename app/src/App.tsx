@@ -10,6 +10,7 @@ import { useProfileSwitching } from "./hooks/useProfileSwitching";
 import { feedbackTick } from "./utils/feedback";
 import { Avatar, Toast, SWIPE_THRESHOLD } from "./components/ui";
 import { ProfileSwitchSheet } from "./components/ProfileSwitchSheet";
+import { Icon } from "./components/Icon";
 import Schedule from "./pages/Schedule";
 import Athletes from "./pages/Athletes";
 import Grades from "./pages/Grades";
@@ -47,7 +48,7 @@ import RequireLogin from "./components/RequireLogin";
 import { resolveNavTabs } from "./utils/navTabs";
 
 const tabClassName = ({ isActive }: { isActive: boolean }) =>
-  `my-2 flex min-h-[44px] w-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-xs font-medium transition-colors ${
+  `my-2 flex min-h-[44px] w-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-xs font-medium transition-colors ${
     isActive ? "bg-red-50 text-red-600" : "text-stone-500"
   }`;
 
@@ -243,7 +244,7 @@ function Shell() {
               end={tab.end}
               className={tabClassName}
             >
-              <span className="text-lg leading-none">{tab.icon}</span>
+              <Icon name={tab.icon} size={22} />
               <span className="font-display uppercase tracking-wide">
                 {tab.label}
               </span>

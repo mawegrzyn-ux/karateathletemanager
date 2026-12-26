@@ -1,5 +1,6 @@
 import type { PropsWithChildren } from "react";
 import { Link } from "react-router-dom";
+import { Icon, type IconName } from "../components/Icon";
 import { useAuth } from "../context/AuthContext";
 
 function Tile({
@@ -8,7 +9,7 @@ function Tile({
   label,
 }: {
   to: string;
-  icon: string;
+  icon: IconName;
   label: string;
 }) {
   return (
@@ -16,7 +17,7 @@ function Tile({
       to={to}
       className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl bg-white p-2 text-center shadow-card"
     >
-      <span className="text-3xl leading-none">{icon}</span>
+      <Icon name={icon} size={28} className="text-stone-800" />
       <span className="text-xs font-medium text-stone-700">{label}</span>
     </Link>
   );
@@ -34,12 +35,12 @@ export default function More() {
       <h1 className="text-2xl font-bold tracking-tight">More</h1>
 
       <TileGrid>
-        <Tile to="/profile" icon="👤" label="My profile" />
-        <Tile to="/grades" icon="🥋" label="Grades" />
-        <Tile to="/kata-tracker" icon="🎥" label="Kata tracker" />
-        <Tile to="/menu-settings" icon="🧭" label="Customize menu" />
-        <Tile to="/google-calendar" icon="📆" label="Google Calendar" />
-        <Tile to="/training-programs" icon="🗓️" label="Training" />
+        <Tile to="/profile" icon="person" label="My profile" />
+        <Tile to="/grades" icon="belt" label="Grades" />
+        <Tile to="/kata-tracker" icon="video" label="Kata tracker" />
+        <Tile to="/menu-settings" icon="sliders" label="Customize menu" />
+        <Tile to="/google-calendar" icon="calendar" label="Google Calendar" />
+        <Tile to="/training-programs" icon="clipboard" label="Training" />
       </TileGrid>
 
       {user?.is_admin && (
@@ -48,9 +49,9 @@ export default function More() {
             People
           </span>
           <TileGrid>
-            <Tile to="/athletes" icon="👥" label="Athletes" />
-            <Tile to="/admin/coaches" icon="🧑‍🏫" label="Coaches" />
-            <Tile to="/admin/referees" icon="🚩" label="Referees" />
+            <Tile to="/athletes" icon="people" label="Athletes" />
+            <Tile to="/admin/coaches" icon="clipboard" label="Coaches" />
+            <Tile to="/admin/referees" icon="flag" label="Referees" />
           </TileGrid>
         </div>
       )}
@@ -61,18 +62,18 @@ export default function More() {
             Admin
           </span>
           <TileGrid>
-            <Tile to="/admin/users" icon="🔐" label="Users" />
-            <Tile to="/admin/coach-roles" icon="🏷️" label="Coach roles" />
-            <Tile to="/admin/katas" icon="📜" label="Katas" />
-            <Tile to="/admin/karate-styles" icon="🥋" label="Karate styles" />
+            <Tile to="/admin/users" icon="lock" label="Users" />
+            <Tile to="/admin/coach-roles" icon="tag" label="Coach roles" />
+            <Tile to="/admin/katas" icon="gi" label="Katas" />
+            <Tile to="/admin/karate-styles" icon="belt" label="Karate styles" />
             <Tile
               to="/admin/training-module-types"
-              icon="💪"
+              icon="dumbbell"
               label="Training types"
             />
-            <Tile to="/admin/venues" icon="📍" label="Venues" />
-            <Tile to="/admin/app-icon" icon="🖼️" label="App icon" />
-            <Tile to="/osu" icon="🤖" label="Osu" />
+            <Tile to="/admin/venues" icon="pin" label="Venues" />
+            <Tile to="/admin/app-icon" icon="image" label="App icon" />
+            <Tile to="/osu" icon="chat" label="Osu" />
           </TileGrid>
         </div>
       )}
@@ -83,14 +84,14 @@ export default function More() {
             Configuration
           </span>
           <TileGrid>
-            <Tile to="/admin/osu-api-key" icon="🔑" label="Osu API key" />
-            <Tile to="/admin/brave-api-key" icon="🔍" label="Web search key" />
-            <Tile to="/admin/ascendapi-key" icon="🏋️" label="AscendAPI key" />
-            <Tile to="/admin/voyage-key" icon="📚" label="Voyage AI key" />
-            <Tile to="/admin/s3-storage" icon="🪣" label="S3 storage" />
+            <Tile to="/admin/osu-api-key" icon="key" label="Osu API key" />
+            <Tile to="/admin/brave-api-key" icon="search" label="Web search key" />
+            <Tile to="/admin/ascendapi-key" icon="dumbbell" label="AscendAPI key" />
+            <Tile to="/admin/voyage-key" icon="book" label="Voyage AI key" />
+            <Tile to="/admin/s3-storage" icon="storage" label="S3 storage" />
             <Tile
               to="/admin/google-calendar-config"
-              icon="📆"
+              icon="calendar"
               label="Google Calendar"
             />
           </TileGrid>
@@ -103,15 +104,15 @@ export default function More() {
             Coach
           </span>
           <TileGrid>
-            <Tile to="/admin/clubs" icon="🏯" label="Clubs" />
-            <Tile to="/admin/associations" icon="🌐" label="Associations" />
+            <Tile to="/admin/clubs" icon="dojo" label="Clubs" />
+            <Tile to="/admin/associations" icon="globe" label="Associations" />
             <Tile
               to="/admin/training-modules"
-              icon="💪"
+              icon="dumbbell"
               label="Manage training"
             />
-            <Tile to="/admin/event-types" icon="🏷️" label="Schedule types" />
-            <Tile to="/admin/knowledge-base" icon="📚" label="Knowledge base" />
+            <Tile to="/admin/event-types" icon="tag" label="Schedule types" />
+            <Tile to="/admin/knowledge-base" icon="book" label="Knowledge base" />
           </TileGrid>
         </div>
       )}

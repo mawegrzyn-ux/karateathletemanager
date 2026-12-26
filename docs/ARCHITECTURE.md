@@ -237,7 +237,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   any failed) otherwise; expanding a row always reveals an
   `AthleteStatusList`: for somebody's own mark two buttons in words, Done
   and Missed; for a coach one row per person with ✓/✗, disabled per-row
-  when `can_edit` is false. A note opens on "Add a note" (📝 in a coach's
+  when `can_edit` is false. A note opens on "Add a note" (an icon in a coach's
   row, there from the start so that a mark moves nobody else's row), or by
   itself when there is one. This is interactive regardless of the item's
   edit/read-only mode, same as before. The same model applies one level up, to the
@@ -371,7 +371,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
     - A permanent red "SCHEDULE" wedge (`clip-path` parallelogram, the
       same slant the tab strip used to style whichever tab was active)
       reads as a brand label rather than a tab - it went through text →
-      emoji (📅) as every other label in the bar moved to icon-only (see
+      icon as every other label in the bar moved to icon-only (see
       next point), landing on an `sr-only` "Schedule" span for screen
       readers since there's no visible text left to announce it.
     - The four view-mode tabs (List/Day/Week/Month) are icon-only
@@ -476,7 +476,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
       `SwipeableRow` drags, so swipe-to-complete/fail still slides the
       whole row including its overdue strip.
   - **Month**: a standard 7×6 day grid; each in-month cell shows up to
-    3 small `TYPE_ICONS` emoji (one per overlapping event, `+N` beyond
+    3 small type icons in the type's colour (one per overlapping event, `+N` beyond
     that) rather than full event rows, since a month cell has no room
     for detail. Tapping a day switches to Day view for that date.
   - **Week**: transposed from Day view's layout — 7 day *rows* × hourly
@@ -1503,7 +1503,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   type's icon (via the shared `TypeIcon`, `ui.tsx` — `iconUrl` wins over
   `icon` when set, sized in px so an uploaded image and the emoji
   fallback occupy the same visual footprint; not usable inside a native
-  `<select><option>`, which stays emoji-only) on its `bg_color` as a
+  `<select><option>`, which shows the name, see `typeOptionLabel`) on its `bg_color` as a
   small leading strip/badge — the same visual language the overdue `!`
   marker already used (a colored block occupying part of the tile) —
   with the overdue marker taking priority over the type strip whenever
@@ -3295,6 +3295,13 @@ const migrations = [
 
 ## Frontend Conventions
 
+- **Icons** are one drawn set, `Icon` in `components/Icon.tsx`: lines in
+  the colour of the text beside them. Until December 2026 they were emoji,
+  which look different on every phone and can't take the colour of the
+  open tab; older passages in this file still name some of them by emoji.
+  Types keep their emoji in the database: `TypeIcon` draws the ones in
+  `EMOJI_ICONS` and shows any other as it is. `inkOn`/`inkOf` pick a colour
+  that stands out on, or from, a type's own.
 - Mobile-first layout — bottom tab navigation. Profile is an `Avatar`
   showing the logged-in user's own name initials (the account, not the
   linked athlete/coach record, so no photo lookup needed) and links to

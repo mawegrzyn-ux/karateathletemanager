@@ -46,6 +46,7 @@ import {
   type TrainingModuleItem,
 } from "../components/TrainingModuleView";
 import { PlaybackPlayer, type PlaybackStep } from "../components/PlaybackPlayer";
+import { Icon, inkOf, inkOn, typeOptionLabel } from "../components/Icon";
 import { EventCompetitionResults } from "../components/CompetitionResults";
 import type { Post } from "../components/AthleteSocialProfile";
 import {
@@ -1245,7 +1246,7 @@ function ScheduleManager({
             className="flex shrink-0 items-center bg-red-600 pl-4 pr-5 text-lg text-white"
             style={{ clipPath: "polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%)" }}
           >
-            <span aria-hidden>📅</span>
+            <Icon name="calendar" size={20} />
             <span className="sr-only">Schedule</span>
           </div>
           <div className="flex flex-1 items-center gap-1 overflow-x-auto px-2">
@@ -1372,7 +1373,10 @@ function ScheduleManager({
                 >
                   <span
                     className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
-                    style={{ backgroundColor: selected ? "rgba(255,255,255,0.5)" : t.bg_color }}
+                    style={{
+                      backgroundColor: selected ? "rgba(255,255,255,0.2)" : t.bg_color,
+                      color: inkOn(t.bg_color),
+                    }}
                   >
                     <TypeIcon icon={t.icon} iconUrl={t.icon_url} size={20} />
                   </span>
@@ -1533,6 +1537,7 @@ function ScheduleManager({
                               className="relative z-10 flex w-12 shrink-0 items-center justify-center text-xl"
                               style={{
                                 backgroundColor: info.bg_color,
+                                color: inkOn(info.bg_color),
                                 clipPath: "polygon(0 0, 100% 0, 78% 100%, 0 100%)",
                                 filter: sideShadow,
                                 transform: `translateX(${iconTranslate}px)`,
@@ -1592,7 +1597,7 @@ function ScheduleManager({
                                     title="Has photos or videos"
                                     className="text-xs"
                                   >
-                                    📷
+                                    <Icon name="camera" size={18} />
                                   </span>
                                 )}
                                 {isOverdue(e) && (
@@ -1629,7 +1634,7 @@ function ScheduleManager({
                               >
                                 {showTrophy ? (
                                   <>
-                                    <span className="text-xl leading-none">🏆</span>
+                                    <Icon name="trophy" size={22} />
                                     <span className="text-xs font-semibold leading-none">
                                       {e.my_result_place}
                                     </span>
@@ -2014,7 +2019,7 @@ function CreateEventWizard({
                 >
                   <span
                     className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
-                    style={{ backgroundColor: "rgba(255,255,255,0.5)" }}
+                    style={{ backgroundColor: "rgba(255,255,255,0.2)", color: "#ffffff" }}
                   >
                     <TypeIcon icon={t.icon} iconUrl={t.icon_url} size={20} />
                   </span>
@@ -2035,7 +2040,7 @@ function CreateEventWizard({
             >
               <span
                 className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
-                style={{ backgroundColor: "rgba(255,255,255,0.5)" }}
+                style={{ backgroundColor: "rgba(255,255,255,0.2)", color: "#ffffff" }}
               >
                 <TypeIcon icon="📋" size={20} />
               </span>
@@ -2152,7 +2157,8 @@ function CreateEventWizard({
                 )}
               </span>
               <span className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-stone-700 shadow-sm">
-                🕐 Ends {form.end_time || "—"}
+                <Icon name="stopwatch" size={18} className="text-stone-500" />
+                Ends {form.end_time || "—"}
               </span>
               <DurationDial
                 minutes={Math.max(
@@ -2730,7 +2736,7 @@ function EventDetail({
                 .filter((t) => t.club_id === event.club_id)
                 .map((t) => (
                   <option key={t.key} value={t.key}>
-                    {t.icon} {t.label}
+                    {typeOptionLabel(t.icon, t.label)}
                   </option>
                 ))}
             </select>
@@ -2941,7 +2947,10 @@ function EventDetail({
               onClick={() => setGalleryOpen(true)}
               className="flex min-h-[44px] items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 text-sm font-medium text-stone-700"
             >
-              🖼 View photos &amp; videos
+              <span className="inline-flex items-center gap-2 align-middle">
+                <Icon name="image" size={20} />
+                View photos &amp; videos
+              </span>
             </button>
           )}
           {myPost && (
@@ -2949,7 +2958,10 @@ function EventDetail({
               to={`/athletes/${myPost.athlete_id}/profile`}
               className="flex min-h-[44px] items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 text-sm font-medium text-red-700"
             >
-              📝 View your post about this
+              <span className="inline-flex items-center gap-2 align-middle">
+                <Icon name="pencil" size={20} />
+                View your post about this
+              </span>
             </Link>
           )}
         </>
@@ -3251,8 +3263,8 @@ function MonthView({
                 {dayEvents.slice(0, 3).map((e) => {
                   const info = eventTypeInfo(eventTypes, e, modules);
                   return (
-                    <span key={e.id} title={e.title}>
-                      <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={10} />
+                    <span key={e.id} title={e.title} style={{ color: inkOf(info.bg_color) }}>
+                      <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={12} />
                     </span>
                   );
                 })}
@@ -3361,8 +3373,9 @@ function WeekView({
                           title={e.title}
                           onClick={() => onOpenEvent(e)}
                           className="leading-none"
+                          style={{ color: inkOf(info.bg_color) }}
                         >
-                          <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={11} />
+                          <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={12} />
                         </button>
                       );
                     })}
@@ -3402,7 +3415,7 @@ function WeekView({
                       }`}
                       style={{ left, width, borderTopColor: info.bg_color }}
                     >
-                      <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={9} /> {e.title}
+                      <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={10} /> {e.title}
                     </button>
                   );
                 })}
@@ -3542,7 +3555,7 @@ function DayView({
                 <span
                   aria-hidden
                   className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm"
-                  style={{ backgroundColor: info.bg_color }}
+                  style={{ backgroundColor: info.bg_color, color: inkOn(info.bg_color) }}
                 >
                   <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={13} />
                 </span>
@@ -3624,7 +3637,7 @@ function DayView({
                   <div
                     aria-hidden
                     className="flex w-6 shrink-0 items-center justify-center text-xs"
-                    style={{ backgroundColor: info.bg_color }}
+                    style={{ backgroundColor: info.bg_color, color: inkOn(info.bg_color) }}
                   >
                     <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={12} />
                   </div>
@@ -3934,8 +3947,8 @@ function EnrollInProgramDrawer({
                   onClick={() => setSelected(p)}
                   className="flex min-h-[44px] items-center justify-between rounded-2xl bg-white p-4 text-left shadow-card"
                 >
-                  <span className="font-medium">
-                    {p.icon ? `${p.icon} ` : ""}
+                  <span className="flex items-center gap-2 font-medium">
+                    {p.icon && <TypeIcon icon={p.icon} size={20} />}
                     {p.title}
                   </span>
                   <Badge>{p.duration_weeks} weeks</Badge>
@@ -4217,7 +4230,10 @@ function CaptureSheet({
             disabled={uploading}
             className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700 disabled:opacity-50"
           >
-            📷 Take photo
+            <span className="inline-flex items-center gap-2 align-middle">
+              <Icon name="camera" size={20} />
+              Take photo
+            </span>
           </button>
           <button
             type="button"
@@ -4225,7 +4241,10 @@ function CaptureSheet({
             disabled={uploading}
             className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700 disabled:opacity-50"
           >
-            🎥 Record video
+            <span className="inline-flex items-center gap-2 align-middle">
+              <Icon name="video" size={20} />
+              Record video
+            </span>
           </button>
           <button
             type="button"
@@ -4233,7 +4252,10 @@ function CaptureSheet({
             disabled={uploading}
             className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700 disabled:opacity-50"
           >
-            🖼 Choose from library
+            <span className="inline-flex items-center gap-2 align-middle">
+              <Icon name="image" size={20} />
+              Choose from library
+            </span>
           </button>
           {uploading && (
             <p className="py-1 text-center text-sm text-stone-500">Uploading…</p>
@@ -4356,7 +4378,7 @@ function GalleryDrawer({
                   aria-label="Delete"
                   className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-stone-900/60 text-sm text-white"
                 >
-                  🗑
+                  <Icon name="trash" size={18} />
                 </button>
               )}
             </div>
@@ -4445,9 +4467,9 @@ function AthleteStatusList({
                   type="button"
                   onClick={openNote}
                   aria-label={`Add a note: ${name}`}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center text-lg opacity-60 grayscale"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center text-stone-500"
                 >
-                  📝
+                  <Icon name="note" size={22} />
                 </button>
               )}
               {mark("completed", "✓", "Done")}
@@ -4980,7 +5002,10 @@ function ItemsSection({
                         aria-label={itemType.label}
                         title={itemType.label}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-                        style={{ backgroundColor: itemType.bg_color }}
+                        style={{
+                          backgroundColor: itemType.bg_color,
+                          color: inkOn(itemType.bg_color),
+                        }}
                       >
                         <TypeIcon icon={itemType.icon} iconUrl={itemType.icon_url} size={16} />
                       </span>
@@ -5054,7 +5079,7 @@ function ItemsSection({
                         .filter((t) => t.club_id === clubId)
                         .map((t) => (
                           <option key={t.key} value={t.key}>
-                            {t.icon} {t.label}
+                            {typeOptionLabel(t.icon, t.label)}
                           </option>
                         ))}
                     </select>
@@ -5219,7 +5244,7 @@ function ItemsSection({
                 .filter((t) => t.club_id === clubId)
                 .map((t) => (
                   <option key={t.key} value={t.key}>
-                    {t.icon} {t.label}
+                    {typeOptionLabel(t.icon, t.label)}
                   </option>
                 ))}
             </select>
