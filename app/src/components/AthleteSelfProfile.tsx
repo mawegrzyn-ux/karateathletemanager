@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApi } from "../hooks/useApi";
+import { recordDateLabel } from "../utils/dates";
 import { LoadFailed } from "./ListStatus";
 import { Spinner, Avatar, BeltSwatch, DeleteButton } from "./ui";
 import { CompetitionResultsSection } from "./CompetitionResults";
@@ -62,7 +63,7 @@ export function ReadOnlyField({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-sm font-medium text-stone-700">{label}</span>
+      <span className="text-sm font-medium text-stone-900">{label}</span>
       <span className="flex min-h-[44px] items-center rounded-xl border border-stone-200 bg-stone-50 px-3">
         {value}
       </span>
@@ -118,7 +119,7 @@ function LinkedGuardians({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
-      <span className="text-sm font-medium text-stone-700">
+      <span className="text-sm font-medium text-stone-900">
         Linked guardians
       </span>
       {guardians.map((g) => {
@@ -197,7 +198,7 @@ export function AthleteSelfProfile({ athleteId }: { athleteId: number }) {
         </h1>
       </div>
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-stone-700">Grade</span>
+        <span className="text-sm font-medium text-stone-900">Grade</span>
         <span className="flex min-h-[44px] items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3">
           {(() => {
             const grade = grades.find((g) => g.id === athlete.grade_id);
@@ -218,7 +219,9 @@ export function AthleteSelfProfile({ athleteId }: { athleteId: number }) {
       />
       <ReadOnlyField
         label="Date of birth"
-        value={athlete.date_of_birth ?? "—"}
+        value={
+          athlete.date_of_birth ? recordDateLabel(athlete.date_of_birth) : "—"
+        }
       />
       <ReadOnlyField label="Email" value={athlete.email ?? "—"} />
       <ReadOnlyField label="Phone" value={athlete.phone ?? "—"} />
@@ -230,7 +233,7 @@ export function AthleteSelfProfile({ athleteId }: { athleteId: number }) {
         label="Emergency phone"
         value={athlete.emergency_phone ?? "—"}
       />
-      <ReadOnlyField label="Join date" value={athlete.join_date.slice(0, 10)} />
+      <ReadOnlyField label="Join date" value={recordDateLabel(athlete.join_date)} />
       <ReadOnlyField
         label="Medical notes"
         value={athlete.medical_notes ?? "—"}
@@ -238,7 +241,7 @@ export function AthleteSelfProfile({ athleteId }: { athleteId: number }) {
 
       {gradings.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-stone-700">
+          <span className="text-sm font-medium text-stone-900">
             Grading history
           </span>
           <div className="flex flex-col gap-1">
@@ -256,8 +259,8 @@ export function AthleteSelfProfile({ athleteId }: { athleteId: number }) {
                       {!g.passed && " (not passed)"}
                     </span>
                   </span>
-                  <span className="text-sm text-stone-500">
-                    {g.graded_at.slice(0, 10)}
+                  <span className="ml-3 shrink-0 text-sm text-stone-600">
+                    {recordDateLabel(g.graded_at)}
                   </span>
                 </div>
               );

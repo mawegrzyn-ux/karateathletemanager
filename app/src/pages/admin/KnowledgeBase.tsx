@@ -95,7 +95,7 @@ function CreateDocumentForm({
           type="button"
           onClick={() => setMode("file")}
           className={`flex-1 rounded-full px-3 py-1 ${
-            mode === "file" ? "bg-white shadow-card" : "text-stone-500"
+            mode === "file" ? "bg-white shadow-card" : "text-stone-600"
           }`}
         >
           Upload file
@@ -104,7 +104,7 @@ function CreateDocumentForm({
           type="button"
           onClick={() => setMode("link")}
           className={`flex-1 rounded-full px-3 py-1 ${
-            mode === "link" ? "bg-white shadow-card" : "text-stone-500"
+            mode === "link" ? "bg-white shadow-card" : "text-stone-600"
           }`}
         >
           Paste link
@@ -250,7 +250,7 @@ export default function KnowledgeBase() {
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
-        <span className="text-sm font-semibold text-stone-500">Test search</span>
+        <span className="text-sm font-semibold text-stone-600">Test search</span>
         <div className="flex gap-2">
           <input
             value={searchQuery}
@@ -271,7 +271,7 @@ export default function KnowledgeBase() {
         {searchResults && (
           <div className="flex flex-col gap-2">
             {searchResults.length === 0 && (
-              <p className="text-sm text-stone-500">No results.</p>
+              <p className="text-sm text-stone-600">No results.</p>
             )}
             {searchResults.map((r, i) => (
               <div key={i} className="flex flex-col gap-1 rounded-xl bg-stone-50 p-3">
@@ -320,12 +320,12 @@ export default function KnowledgeBase() {
                 href={editing.source_url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-sm font-medium text-red-600 underline"
+                className="text-sm font-medium text-red-700 underline"
               >
                 Open source
               </a>
             )}
-            <p className="text-xs text-stone-500">
+            <p className="text-sm text-stone-600">
               {editing.chunk_count} chunk{editing.chunk_count === 1 ? "" : "s"}
             </p>
             {editing.raw_text && (

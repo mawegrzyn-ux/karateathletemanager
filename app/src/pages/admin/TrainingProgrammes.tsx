@@ -115,7 +115,7 @@ function WeekdaySessionEditor({
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold text-stone-700">
+        <span className="text-sm font-semibold text-stone-900">
           {WEEKDAY_LABELS[weekday]}
         </span>
         <button
@@ -152,7 +152,7 @@ function WeekdaySessionEditor({
       )}
 
       {sessions.length === 0 && !expanded && (
-        <p className="text-xs text-stone-500">No sessions</p>
+        <p className="text-sm text-stone-600">No sessions</p>
       )}
 
       {expanded && (
@@ -175,11 +175,11 @@ function WeekdaySessionEditor({
                   {m.icon && <TypeIcon icon={m.icon} size={20} />}
                   {m.title}
                 </span>
-                <span className="text-sm text-stone-500">+ Add</span>
+                <span className="text-sm text-stone-600">+ Add</span>
               </button>
             ))}
             {results.length === 0 && (
-              <p className="px-1 py-2 text-sm text-stone-500">No matches.</p>
+              <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
             )}
           </div>
         </div>
@@ -274,7 +274,7 @@ function ProgramForm({
       </Field>
 
       <div className="flex flex-col gap-2">
-        <span className="text-xs font-medium text-stone-600">Weekly pattern</span>
+        <span className="text-sm font-medium text-stone-600">Weekly pattern</span>
         {WEEKDAY_LABELS.map((_, weekday) => (
           <WeekdaySessionEditor
             key={weekday}
@@ -358,7 +358,7 @@ function EnrollAction({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
-      <span className="text-sm font-medium text-stone-700">
+      <span className="text-sm font-medium text-stone-900">
         {forOthers ? "Enroll athletes" : "Add to my calendar"}
       </span>
 
@@ -396,7 +396,7 @@ function EnrollAction({
               );
             })}
             {results.length === 0 && (
-              <p className="px-1 py-2 text-sm text-stone-500">No matches.</p>
+              <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
             )}
           </div>
         </>
@@ -480,7 +480,7 @@ function EnrollmentDrawer({
       </p>
 
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-stone-600">Sessions</span>
+        <span className="text-sm font-medium text-stone-600">Sessions</span>
         {enrollment.events.map((e) => (
           <button
             key={e.id}
@@ -500,7 +500,7 @@ function EnrollmentDrawer({
 
       {anchorId && (
         <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
-          <span className="text-sm font-medium text-stone-700">
+          <span className="text-sm font-medium text-stone-900">
             Shift this session (and every session after it) to:
           </span>
           <input
@@ -700,7 +700,7 @@ export default function TrainingProgrammesTab() {
     <div className="flex flex-col gap-3">
       {canEnroll && enrollments.length > 0 && (
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-medium uppercase tracking-wide text-stone-500">
+          <span className="text-sm font-medium uppercase tracking-wide text-stone-600">
             My programmes
           </span>
           {enrollments.map((e) => (
@@ -711,7 +711,7 @@ export default function TrainingProgrammesTab() {
               className="flex min-h-[44px] flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left shadow-card"
             >
               <span className="font-medium">{e.program_title ?? "Training programme"}</span>
-              <span className="text-xs text-stone-500">
+              <span className="text-sm text-stone-600">
                 Started {shortDateLabel(e.start_date)}
               </span>
             </button>
@@ -720,7 +720,7 @@ export default function TrainingProgrammesTab() {
       )}
 
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium uppercase tracking-wide text-stone-500">
+        <span className="text-sm font-medium uppercase tracking-wide text-stone-600">
           Programmes
         </span>
         {canEdit && <AddButton onClick={openCreate} />}
@@ -845,7 +845,7 @@ export default function TrainingProgrammesTab() {
                 if (daySessions.length === 0) return null;
                 return (
                   <div key={weekday} className="flex flex-col gap-1">
-                    <span className="text-xs font-medium text-stone-500">{label}</span>
+                    <span className="text-sm font-medium text-stone-600">{label}</span>
                     {daySessions.map((s) => (
                       <p key={s.id} className="text-sm">
                         {s.module_icon ? `${s.module_icon} ` : ""}

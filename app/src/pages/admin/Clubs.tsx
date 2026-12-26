@@ -481,7 +481,7 @@ export default function Clubs() {
             {canSeePending && <PendingMembers clubId={editing.id} />}
 
             <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-              <span className="text-xs font-medium text-stone-600">
+              <span className="text-sm font-medium text-stone-600">
                 Menu for this club's athletes
               </span>
               {editing.forced_nav_tabs ? (
@@ -498,7 +498,7 @@ export default function Clubs() {
                     onClick={() =>
                       updateClub(editing.id, { forced_nav_tabs: null })
                     }
-                    className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
+                    className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
                   >
                     Clear override (let athletes choose their own)
                   </button>
@@ -514,7 +514,7 @@ export default function Clubs() {
                       ),
                     })
                   }
-                  className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
+                  className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
                 >
                   Set a fixed menu for all athletes
                 </button>
@@ -577,8 +577,8 @@ function JoinLink({ clubId }: { clubId: number }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">Join link</span>
-      <p className="text-xs text-stone-500">
+      <span className="text-sm font-medium text-stone-600">Join link</span>
+      <p className="text-sm text-stone-600">
         Share this link to let people register directly as an athlete
         assigned to this club.
       </p>
@@ -657,7 +657,7 @@ function PendingMembers({ clubId }: { clubId: number }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Pending members{pending ? ` (${pending.length})` : ""}
       </span>
       {pending === null ? (
@@ -675,7 +675,7 @@ function PendingMembers({ clubId }: { clubId: number }) {
                     ? `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()
                     : p.email}
                 </span>
-                <span className="text-xs text-stone-500">
+                <span className="text-sm text-stone-600">
                   {[p.wants_athlete && "athlete", p.wants_coach && "coach"]
                     .filter(Boolean)
                     .join(", ")}
@@ -691,7 +691,7 @@ function PendingMembers({ clubId }: { clubId: number }) {
             </div>
           ))}
           {pending.length === 0 && (
-            <p className="px-1 py-2 text-sm text-stone-500">
+            <p className="px-1 py-2 text-sm text-stone-600">
               No pending requests.
             </p>
           )}
@@ -716,7 +716,7 @@ function AssociationPicker({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">Association</span>
+      <span className="text-sm font-medium text-stone-600">Association</span>
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -745,7 +745,7 @@ function AssociationPicker({
           );
         })}
         {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No matches.</p>
+          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
         )}
       </div>
     </div>
@@ -777,7 +777,7 @@ function MemberEditor({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         {label} ({ids.length})
       </span>
       <input
@@ -815,7 +815,7 @@ function MemberEditor({
                   onClick={() => onToggleAdmin(o.id, !isRowAdmin)}
                   title={isRowAdmin ? "Remove admin" : "Make admin"}
                   className={`flex min-h-[44px] min-w-[44px] items-center justify-center text-lg ${
-                    isRowAdmin ? "text-amber-500" : "text-stone-300"
+                    isRowAdmin ? "text-amber-800" : "text-stone-600"
                   }`}
                 >
                   {isRowAdmin ? "★" : "☆"}
@@ -825,7 +825,7 @@ function MemberEditor({
           );
         })}
         {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No matches.</p>
+          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
         )}
       </div>
     </div>
@@ -907,7 +907,7 @@ function ClubCollectionSection({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         {label} ({items?.length ?? 0})
       </span>
       {items === null ? (
@@ -927,7 +927,7 @@ function ClubCollectionSection({
                   className="flex min-h-[44px] w-full items-center justify-between px-3 text-left font-medium"
                 >
                   <span>{item.name}</span>
-                  <span className="text-sm text-stone-500">
+                  <span className="text-sm text-stone-600">
                     {item.athlete_ids.length} {expanded ? "▲" : "▼"}
                   </span>
                 </button>
@@ -971,7 +971,7 @@ function ClubCollectionSection({
             );
           })}
           {items.length === 0 && !adding && (
-            <p className="px-1 py-2 text-sm text-stone-500">
+            <p className="px-1 py-2 text-sm text-stone-600">
               No {label.toLowerCase()} yet.
             </p>
           )}
@@ -1082,10 +1082,10 @@ function ClubGradesSection({ clubId }: { clubId: number }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Grades ({grades?.length ?? 0})
       </span>
-      <p className="px-1 text-xs text-stone-500">
+      <p className="px-1 text-sm text-stone-600">
         Overrides the standard grade list for this club's athletes. Leave
         empty to use the standard list.
       </p>
@@ -1111,7 +1111,7 @@ function ClubGradesSection({ clubId }: { clubId: number }) {
                       <BeltSwatch color={g.belt_color} />
                       {g.name}
                     </span>
-                    <span className="text-sm text-stone-500">
+                    <span className="text-sm text-stone-600">
                       {expanded ? "▲" : "▼"}
                     </span>
                   </button>
@@ -1178,7 +1178,7 @@ function ClubGradesSection({ clubId }: { clubId: number }) {
               );
             })}
           {grades.length === 0 && !adding && (
-            <p className="px-1 py-2 text-sm text-stone-500">
+            <p className="px-1 py-2 text-sm text-stone-600">
               No club-specific grades - using the standard list.
             </p>
           )}
@@ -1314,7 +1314,7 @@ function ClubVenuesSection({ clubId }: { clubId: number }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Venues ({venues?.length ?? 0})
       </span>
       {venues === null ? (
@@ -1334,7 +1334,7 @@ function ClubVenuesSection({ clubId }: { clubId: number }) {
                   className="flex min-h-[44px] w-full items-center justify-between px-3 text-left font-medium"
                 >
                   <span>{v.name}</span>
-                  <span className="text-sm text-stone-500">
+                  <span className="text-sm text-stone-600">
                     {expanded ? "▲" : "▼"}
                   </span>
                 </button>
@@ -1412,7 +1412,7 @@ function ClubVenuesSection({ clubId }: { clubId: number }) {
             );
           })}
           {venues.length === 0 && !adding && (
-            <p className="px-1 py-2 text-sm text-stone-500">No venues yet.</p>
+            <p className="px-1 py-2 text-sm text-stone-600">No venues yet.</p>
           )}
           {adding ? (
             <div className="flex gap-2 p-1">
@@ -1463,7 +1463,7 @@ function StylePicker({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Styles ({ids.length})
       </span>
       <input
@@ -1492,7 +1492,7 @@ function StylePicker({
           );
         })}
         {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No matches.</p>
+          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
         )}
       </div>
     </div>

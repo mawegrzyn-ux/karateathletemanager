@@ -50,7 +50,7 @@ import { resolveNavTabs } from "./utils/navTabs";
 
 const tabClassName = ({ isActive }: { isActive: boolean }) =>
   `my-2 flex min-h-[44px] w-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-xs font-medium transition-colors ${
-    isActive ? "bg-red-50 text-red-600" : "text-stone-500"
+    isActive ? "bg-red-50 text-red-700" : "text-stone-600"
   }`;
 
 const PROFILE_LABELS: Record<string, string> = {
@@ -160,7 +160,7 @@ function Shell() {
           // hidden for it anyway, so the tile is just a static label
           // rather than a tappable link that goes nowhere useful.
           <div
-            className="relative flex min-h-[44px] w-24 shrink-0 flex-col items-center justify-center gap-0.5 pb-[env(safe-area-inset-bottom)] pl-2 pr-5 text-xs font-medium text-stone-700"
+            className="relative flex min-h-[44px] w-24 shrink-0 flex-col items-center justify-center gap-0.5 pb-[env(safe-area-inset-bottom)] pl-2 pr-5 text-xs font-medium text-stone-900"
           >
             <span className="absolute inset-y-0 left-0 right-0 -z-20 bg-white/95 backdrop-blur" />
             <span
@@ -184,8 +184,8 @@ function Shell() {
               profilePhoto
                 ? "text-white"
                 : isActive
-                ? "text-red-600"
-                : "text-stone-700"
+                ? "text-red-700"
+                : "text-stone-900"
             }`
           }
         >

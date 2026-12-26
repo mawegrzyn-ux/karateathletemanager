@@ -27,7 +27,7 @@ export function Message({
           className={`min-h-[44px] rounded-full px-6 font-medium ${
             urgent
               ? "bg-red-600 text-white"
-              : "border border-stone-300 bg-white text-stone-700"
+              : "border border-stone-300 bg-white text-stone-900"
           }`}
         >
           {action}

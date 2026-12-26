@@ -83,7 +83,7 @@ export default function GoogleCalendarConnect() {
         </div>
       ) : status.connected && !status.needs_reauth ? (
         <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
-          <span className="text-sm font-medium text-green-700">✓ Connected</span>
+          <span className="text-sm font-medium text-green-800">✓ Connected</span>
           {status.google_email && (
             <span className="text-sm text-stone-600">{status.google_email}</span>
           )}
@@ -100,7 +100,7 @@ export default function GoogleCalendarConnect() {
       ) : (
         <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
           {status.connected && status.needs_reauth && (
-            <span className="text-sm font-medium text-amber-700">
+            <span className="text-sm font-medium text-amber-800">
               Your connection needs to be renewed
             </span>
           )}

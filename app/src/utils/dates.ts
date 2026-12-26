@@ -3,7 +3,11 @@
 // Training tab's log) - kept in one place so the two don't drift apart.
 
 export function todayStr() {
-  const d = new Date();
+  return dayOf(new Date());
+}
+
+// The day on this phone's calendar, for a moment ("created_at").
+export function dayOf(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
     d.getDate()
   ).padStart(2, "0")}`;
@@ -50,6 +54,17 @@ export function shortDateLabel(dateStr: string) {
     day: "numeric",
     month: "short",
     year: dateStr.startsWith(todayStr().slice(0, 4)) ? undefined : "numeric",
+    timeZone: "UTC",
+  });
+}
+
+// "1 Mar 2025" for something on record: a birthday, a grading, a result.
+// Nobody needs the weekday of those, but the year always counts.
+export function recordDateLabel(dateStr: string) {
+  return new Date(`${dateStr}T00:00:00Z`).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
     timeZone: "UTC",
   });
 }

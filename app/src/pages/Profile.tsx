@@ -69,7 +69,7 @@ export default function Profile() {
 
         {canSwitch && (
           <div className="flex flex-col gap-2 rounded-2xl bg-white p-3 shadow-card">
-            <span className="text-sm font-medium text-stone-700">Acting as</span>
+            <span className="text-sm font-medium text-stone-900">Acting as</span>
             <div className="flex flex-col gap-2">
               {switchTargets.map((target) => (
                 <button
@@ -85,7 +85,7 @@ export default function Profile() {
                   <span className="flex flex-col">
                     <span>{target.label}</span>
                     {target.name && (
-                      <span className="text-xs font-normal text-stone-500">
+                      <span className="text-sm font-normal text-stone-600">
                         {target.name}
                       </span>
                     )}
@@ -154,7 +154,7 @@ export default function Profile() {
               />
             </Field>
             {error && <p className="text-sm text-red-700">{error}</p>}
-            {saved && <p className="text-sm text-green-700">Saved.</p>}
+            {saved && <p className="text-sm text-green-800">Saved.</p>}
             <button
               type="submit"
               disabled={submitting}
@@ -240,7 +240,7 @@ function LinkGuardian({ canSwitch }: { canSwitch: boolean }) {
       </form>
       {error && <p className="text-sm text-red-700">{error}</p>}
       {confirmed && (
-        <p className="text-sm text-green-700">
+        <p className="text-sm text-green-800">
           Linked to {confirmed.first_name} {confirmed.last_name}.
           {canSwitch && ' Switch to it from "Acting as" above.'}
         </p>

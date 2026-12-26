@@ -175,7 +175,7 @@ export function MediaField({
     const isVideo = !!value && isVideoUrl(value);
     return (
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-stone-700">{label}</span>
+        <span className="text-sm font-medium text-stone-900">{label}</span>
         <div className="relative">
           {value ? (
             isVideo ? (
@@ -196,7 +196,7 @@ export function MediaField({
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
-              className="flex h-40 w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-stone-300 text-stone-500"
+              className="flex h-40 w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-stone-300 text-stone-600"
             >
               <Icon name="camera" size={26} />
               <span className="text-sm font-medium">
@@ -265,7 +265,7 @@ export function MediaField({
                 setPickerOpen(false);
                 cameraInputRef.current?.click();
               }}
-              className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
+              className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
             >
               <span className="inline-flex items-center gap-2 align-middle">
                 <Icon name="camera" size={20} />
@@ -279,7 +279,7 @@ export function MediaField({
                   setPickerOpen(false);
                   videoCaptureInputRef.current?.click();
                 }}
-                className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
+                className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
               >
                 <span className="inline-flex items-center gap-2 align-middle">
                   <Icon name="video" size={20} />
@@ -293,7 +293,7 @@ export function MediaField({
                 setPickerOpen(false);
                 fileInputRef.current?.click();
               }}
-              className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
+              className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
             >
               <span className="inline-flex items-center gap-2 align-middle">
                 <Icon name="image" size={20} />
@@ -323,7 +323,7 @@ export function MediaField({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="min-h-[44px] rounded-xl border border-stone-300 px-3 text-sm font-medium text-stone-700 disabled:opacity-50"
+            className="min-h-[44px] rounded-xl border border-stone-300 px-3 text-sm font-medium text-stone-900 disabled:opacity-50"
           >
             {uploading ? "Uploading…" : "Upload"}
           </button>
@@ -570,7 +570,7 @@ export function BeltEnd({ color }: { color: string }) {
 
 export function Badge({ children }: PropsWithChildren) {
   return (
-    <span className="inline-flex items-center rounded-full bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700">
+    <span className="inline-flex items-center rounded-full bg-stone-100 px-2 py-1 text-xs font-medium text-stone-900">
       {children}
     </span>
   );
@@ -582,7 +582,7 @@ export function Field({
 }: PropsWithChildren<{ label: string }>) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-sm font-medium text-stone-700">{label}</span>
+      <span className="text-sm font-medium text-stone-900">{label}</span>
       {children}
     </label>
   );
@@ -701,14 +701,14 @@ export function RichTextField({
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-sm font-medium text-stone-700">{label}</span>
+      <span className="text-sm font-medium text-stone-900">{label}</span>
       <div className="flex gap-1 rounded-t-xl border border-b-0 border-stone-300 bg-stone-50 p-1">
         <button
           type="button"
           aria-label="Bold"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => exec("bold")}
-          className="flex h-8 w-8 items-center justify-center rounded-lg font-bold text-stone-700 hover:bg-stone-200"
+          className="flex h-8 w-8 items-center justify-center rounded-lg font-bold text-stone-900 hover:bg-stone-200"
         >
           B
         </button>
@@ -717,7 +717,7 @@ export function RichTextField({
           aria-label="Italic"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => exec("italic")}
-          className="flex h-8 w-8 items-center justify-center rounded-lg italic text-stone-700 hover:bg-stone-200"
+          className="flex h-8 w-8 items-center justify-center rounded-lg italic text-stone-900 hover:bg-stone-200"
         >
           I
         </button>
@@ -726,7 +726,7 @@ export function RichTextField({
           aria-label="Bullet list"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => exec("insertUnorderedList")}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-700 hover:bg-stone-200"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-stone-900 hover:bg-stone-200"
         >
           •≡
         </button>
@@ -735,7 +735,7 @@ export function RichTextField({
           aria-label="Numbered list"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => exec("insertOrderedList")}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-sm text-stone-700 hover:bg-stone-200"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-sm text-stone-900 hover:bg-stone-200"
         >
           1.
         </button>
@@ -762,7 +762,7 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center">
       <div className="w-full max-w-md rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-4">
         <button
-          className="mb-2 min-h-[44px] min-w-[44px] text-stone-500"
+          className="mb-2 min-h-[44px] min-w-[44px] text-stone-600"
           onClick={onClose}
           aria-label="Close"
         >
@@ -811,20 +811,20 @@ export function DateTimeField({
     // <label> as the trigger button, or clicking them also re-fires the
     // label's implicit click-forwarding onto the trigger (reopening it).
     <div className="flex flex-col gap-1">
-      <span className="text-sm font-medium text-stone-700">{label}</span>
+      <span className="text-sm font-medium text-stone-900">{label}</span>
       <button
         type="button"
         onClick={() => setOpen(true)}
         className="flex min-h-[44px] items-center justify-between rounded-xl border border-stone-300 px-3 text-left"
       >
-        <span className={date && time ? "" : "text-stone-400"}>{display}</span>
-        <Icon name="calendar" size={20} className="text-stone-500" />
+        <span className={date && time ? "" : "text-stone-600"}>{display}</span>
+        <Icon name="calendar" size={20} className="text-stone-600" />
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)}>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-stone-700">Date</span>
+            <span className="text-sm font-medium text-stone-900">Date</span>
             <input
               type="date"
               autoFocus
@@ -837,7 +837,7 @@ export function DateTimeField({
             />
           </div>
           <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-stone-700">Time</span>
+            <span className="text-sm font-medium text-stone-900">Time</span>
             <input
               type="time"
               step={900}
@@ -907,29 +907,29 @@ export function DateTimeRangeField({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-stone-700">{startLabel}</span>
+        <span className="text-sm font-medium text-stone-900">{startLabel}</span>
         <button
           type="button"
           onClick={() => setOpen(true)}
           className="flex min-h-[44px] items-center justify-between rounded-xl border border-stone-300 px-3 text-left"
         >
-          <span className={startDate && startTime ? "" : "text-stone-400"}>
+          <span className={startDate && startTime ? "" : "text-stone-600"}>
             {display(startDate, startTime)}
           </span>
-          <Icon name="calendar" size={20} className="text-stone-500" />
+          <Icon name="calendar" size={20} className="text-stone-600" />
         </button>
       </div>
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium text-stone-700">{endLabel}</span>
+        <span className="text-sm font-medium text-stone-900">{endLabel}</span>
         <button
           type="button"
           onClick={() => setOpen(true)}
           className="flex min-h-[44px] items-center justify-between rounded-xl border border-stone-300 px-3 text-left"
         >
-          <span className={endDate && endTime ? "" : "text-stone-400"}>
+          <span className={endDate && endTime ? "" : "text-stone-600"}>
             {display(endDate, endTime)}
           </span>
-          <Icon name="calendar" size={20} className="text-stone-500" />
+          <Icon name="calendar" size={20} className="text-stone-600" />
         </button>
       </div>
 
@@ -939,7 +939,7 @@ export function DateTimeRangeField({
             <div className="flex flex-col gap-2">
               <span className="text-sm font-semibold text-stone-900">{startLabel}</span>
               <div className="flex flex-col gap-1">
-                <span className="text-sm font-medium text-stone-700">Date</span>
+                <span className="text-sm font-medium text-stone-900">Date</span>
                 <input
                   type="date"
                   autoFocus
@@ -952,7 +952,7 @@ export function DateTimeRangeField({
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-sm font-medium text-stone-700">Time</span>
+                <span className="text-sm font-medium text-stone-900">Time</span>
                 <input
                   type="time"
                   step={900}
@@ -967,7 +967,7 @@ export function DateTimeRangeField({
             <div className="flex flex-col gap-2 border-l border-stone-200 pl-4">
               <span className="text-sm font-semibold text-stone-900">{endLabel}</span>
               <div className="flex flex-col gap-1">
-                <span className="text-sm font-medium text-stone-700">Date</span>
+                <span className="text-sm font-medium text-stone-900">Date</span>
                 <input
                   type="date"
                   required={required}
@@ -979,7 +979,7 @@ export function DateTimeRangeField({
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <span className="text-sm font-medium text-stone-700">Time</span>
+                <span className="text-sm font-medium text-stone-900">Time</span>
                 <input
                   type="time"
                   step={900}
@@ -1120,7 +1120,7 @@ export function Drawer({
         <button
           onClick={onClose}
           aria-label="Close"
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center text-stone-500"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center text-stone-600"
         >
           ✕
         </button>
@@ -1162,7 +1162,7 @@ export function DeleteButton({
         aria-label={label}
         className={
           iconOnly
-            ? "flex h-8 w-8 items-center justify-center rounded-full text-red-600"
+            ? "flex h-8 w-8 items-center justify-center rounded-full text-red-700"
             : "flex min-h-[44px] items-center gap-2 rounded-xl border border-red-200 px-4 text-red-700"
         }
       >
@@ -1171,7 +1171,7 @@ export function DeleteButton({
       </button>
       <Modal open={confirming} onClose={() => setConfirming(false)}>
         <div className="flex flex-col gap-4 p-2">
-          <p className="text-stone-700">
+          <p className="text-stone-900">
             Delete {itemLabel ?? "this"}? This can't be undone.
           </p>
           <div className="flex gap-2">
@@ -1650,7 +1650,7 @@ export function SwipeableRow({
             ? "bg-orange-100 text-orange-800"
             : shallowOptions.length > 1
             ? "bg-amber-100 text-amber-800"
-            : "bg-green-100 text-green-700"
+            : "bg-green-100 text-green-800"
         }`}
         style={{ opacity: dragX < 0 ? hintOpacity : 0, width: leftHintWidth }}
       >

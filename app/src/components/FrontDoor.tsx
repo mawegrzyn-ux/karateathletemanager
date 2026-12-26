@@ -24,7 +24,7 @@ export function FrontDoor({
         <h1 className="text-[1.75rem] font-bold leading-tight text-stone-900">
           {title}
         </h1>
-        {note && <p className="text-stone-700">{note}</p>}
+        {note && <p className="text-stone-900">{note}</p>}
       </div>
       {children}
     </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApi } from "../hooks/useApi";
+import { shortDateLabel } from "../utils/dates";
 import { useAuth } from "../context/AuthContext";
 import { Spinner, Drawer, AddButton, Badge, Toast, RichText } from "../components/ui";
 import { ListStatus } from "../components/ListStatus";
@@ -31,7 +32,7 @@ function kataRowLabel(k: Kata) {
   return (
     <span>
       {k.name}
-      {k.style && <span className="ml-2 text-xs font-normal text-stone-500">{k.style}</span>}
+      {k.style && <span className="ml-2 text-sm font-normal text-stone-600">{k.style}</span>}
     </span>
   );
 }
@@ -108,7 +109,7 @@ function TrackKatasDrawer({
               );
             })}
             {results.length === 0 && (
-              <p className="px-1 py-2 text-sm text-stone-500">No katas found.</p>
+              <p className="px-1 py-2 text-sm text-stone-600">No katas found.</p>
             )}
           </div>
         )}
@@ -244,7 +245,7 @@ export default function KataTracker() {
     return (
       <div className="flex flex-col gap-2 p-4">
         <h1 className="text-2xl font-bold tracking-tight">Kata tracker</h1>
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-stone-600">
           Kata performances are logged against your own athlete profile.
           Switch to your athlete profile from the Profile tab to start
           tracking.
@@ -289,7 +290,7 @@ export default function KataTracker() {
             </button>
           ))}
           {trackedKatas.length === 0 && (
-            <p className="px-1 py-2 text-sm text-stone-500">
+            <p className="px-1 py-2 text-sm text-stone-600">
               You're not tracking any katas yet. Tap + to add one.
             </p>
           )}
@@ -314,7 +315,7 @@ export default function KataTracker() {
         <button
           type="button"
           onClick={() => setSelected(null)}
-          className="min-h-[44px] text-sm font-medium text-stone-500"
+          className="min-h-[44px] text-sm font-medium text-stone-600"
         >
           ‹ Katas
         </button>
@@ -333,13 +334,13 @@ export default function KataTracker() {
 
       {log && (log.events.length > 0 || log.items.length > 0) && (
         <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold text-stone-500">From your calendar</h2>
+          <h2 className="text-sm font-semibold text-stone-600">From your calendar</h2>
           <div className="flex flex-col gap-2">
             {log.events.map((e) => (
               <div key={`e-${e.id}`} className="rounded-xl bg-white px-4 py-3 shadow-card">
                 <div className="flex items-center justify-between">
                   <span className="font-medium">{e.title}</span>
-                  <span className="text-xs text-stone-500">{e.start_date.slice(0, 10)}</span>
+                  <span className="ml-3 shrink-0 text-sm text-stone-600">{shortDateLabel(e.start_date)}</span>
                 </div>
                 {e.notes && (
                   <p className="mt-1 whitespace-pre-wrap text-sm text-stone-600">{e.notes}</p>
@@ -350,7 +351,7 @@ export default function KataTracker() {
               <div key={`i-${i.id}`} className="rounded-xl bg-white px-4 py-3 shadow-card">
                 <div className="flex items-center justify-between">
                   <span className="font-medium">{i.title}</span>
-                  <span className="text-xs text-stone-500">{i.item_date.slice(0, 10)}</span>
+                  <span className="ml-3 shrink-0 text-sm text-stone-600">{shortDateLabel(i.item_date)}</span>
                 </div>
                 <RichText html={i.notes} className="mt-1 text-sm text-stone-600" />
               </div>
@@ -360,11 +361,11 @@ export default function KataTracker() {
       )}
 
       <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-stone-500">Performance posts</h2>
+        <h2 className="text-sm font-semibold text-stone-600">Performance posts</h2>
         {posts === null ? (
           <Spinner />
         ) : posts.length === 0 ? (
-          <p className="px-1 py-2 text-sm text-stone-500">
+          <p className="px-1 py-2 text-sm text-stone-600">
             No posts yet for this kata. Tap + to log one.
           </p>
         ) : (

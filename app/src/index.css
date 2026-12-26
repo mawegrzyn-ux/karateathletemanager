@@ -6,7 +6,7 @@
   --color-bg: #f2f1ee;
   --color-surface: #ffffff;
   --color-text: #1c1917;
-  --color-text-muted: #78716c;
+  --color-text-muted: #57534e;
   --color-primary: #dc2626;
   --color-primary-contrast: #ffffff;
   --color-border: #e7e5e4;
@@ -25,6 +25,13 @@ body,
 body {
   background-color: var(--color-bg);
   color: var(--color-text);
+}
+
+/* A hint in an empty field: paler than what gets typed over it, but still
+   readable (Tailwind's own is 2.5:1 on white). */
+input::placeholder,
+textarea::placeholder {
+  color: #78716c;
 }
 
 h1,

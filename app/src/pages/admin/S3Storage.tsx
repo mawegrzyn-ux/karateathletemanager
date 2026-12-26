@@ -150,7 +150,7 @@ export default function S3Storage() {
       <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
         <span
           className={`text-sm font-medium ${
-            configured ? "text-green-700" : "text-stone-500"
+            configured ? "text-green-800" : "text-stone-600"
           }`}
         >
           {configured ? "✓ Configured" : "Not configured"}
@@ -221,7 +221,7 @@ export default function S3Storage() {
               type="button"
               onClick={testConnection}
               disabled={testing}
-              className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700 disabled:opacity-50"
+              className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900 disabled:opacity-50"
             >
               {testing ? "Testing..." : "Test connection"}
             </button>

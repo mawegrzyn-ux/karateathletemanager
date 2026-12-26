@@ -23,6 +23,7 @@ Domain: nadakarate.com
 ## Design Principles
 
 - **Mobile-first** — primary use is on phones at the dojo. All layouts must work on 375px+ screens. Touch-friendly tap targets (min 44px). Bottom navigation, not sidebar.
+- **Readable at arm's length** — 14px is the smallest text (12px only on tab labels and badges), in two inks: stone-900 to read, stone-600 beside it. `app/tests/local/readable-text.spec.ts` measures size and contrast on the main screens; CLAUDE.md ("UI convention: text") has the rules.
 - **Offline-aware** — athletes check schedules with patchy gym WiFi. The app is an installable PWA with a service worker caching schedules (see "PWA" below).
 - **Fast** — quick glance at today's schedule, tap to mark attendance. Minimal clicks for common actions.
 
