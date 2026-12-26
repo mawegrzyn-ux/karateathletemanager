@@ -1327,12 +1327,12 @@ const OPTION_CYCLE_DISTANCE = 36;
 //
 // Each side has an independent shallow/deep pair: swiping past
 // SWIPE_THRESHOLD fires `leftOptions`/`rightAction` (defaulting to a
-// single "✓ Completed"/"✗ Failed" built from `onSwipeComplete`/
+// single "✓ Done"/"✗ Missed" built from `onSwipeComplete`/
 // `onSwipeFailed` when omitted - Schedule's ItemsSection rows use only this
 // shallow tier); swiping
 // further past DEEP_SWIPE_THRESHOLD switches to `deepLeftOptions`/
 // `deepRightAction` instead, when the caller provides them (Schedule's List
-// view's ✓ Completed / ✗ Failed picker deepens into 🏆 Record result /
+// view's ✓ Done / ✗ Missed picker deepens into 🏆 Record result /
 // 📝 Add post on the left, and its 📷 capture action deepens into a 🖼
 // Gallery view on the right) - a snap to a fixed, wider width
 // (DEEP_HINT_WIDTH) rather than a gradual stretch, so the hint reads
@@ -1374,7 +1374,7 @@ const OPTION_CYCLE_DISTANCE = 36;
 // the live `dragX`.
 //
 // Every option label is "EMOJI text" (e.g. "🏆 Record result",
-// "✓ Completed") - splitLabel pulls the emoji out; the hint box itself
+// "✓ Done") - splitLabel pulls the emoji out; the hint box itself
 // only ever renders the text half, in `font-display` (the same
 // Oswald/uppercase treatment as Schedule's own date-grouping headings) -
 // no icon glyph alongside it, so a mid-drag glance reads as a plain label
@@ -1431,16 +1431,16 @@ export function SwipeableRow({
   const cycleIndexRef = useRef(0);
 
   const shallowOptions =
-    leftOptions ?? (onSwipeComplete ? [{ label: "✓ Completed", onTrigger: onSwipeComplete }] : []);
+    leftOptions ?? (onSwipeComplete ? [{ label: "✓ Done", onTrigger: onSwipeComplete }] : []);
   const shallowRight =
-    rightAction ?? (onSwipeFailed ? { label: "✗ Failed", onTrigger: onSwipeFailed } : null);
+    rightAction ?? (onSwipeFailed ? { label: "✗ Missed", onTrigger: onSwipeFailed } : null);
   const hasDeepLeft = !!deepLeftOptions && deepLeftOptions.length > 0;
   const hasDeepRight = !!deepRightAction;
   const customRight = !!rightAction;
   // A deep-right action with no shallow counterpart (e.g. Training's
   // archive-only swipe) still gets previewed - by the deep action's own
   // label/color - throughout the shallow zone, rather than falling back to
-  // the generic "✗ Failed" styling that's meaningless without a real
+  // the generic "✗ Missed" styling that's meaningless without a real
   // shallow action behind it. It never fires early, though: onPointerUp
   // below only ever triggers it once dragX actually clears
   // DEEP_SWIPE_THRESHOLD.

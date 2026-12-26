@@ -138,12 +138,13 @@ test("a changed exercise shows on the athlete's event, picture and all", async (
   const athlete = await (await browser.newContext()).newPage();
   await app.logIn(athlete, "mia@example.com");
   await athlete.getByRole("button", { name: "Kihon class" }).click();
-  for (const row of ["Oi-zuki — 3 × 12", "Low stance — 3 × 30 s", "Rest 1 min 30 s"]) {
-    await expect(athlete.getByText(row)).toBeVisible();
+  for (const row of ["Oi-zuki 3 × 12", "Low stance 3 × 30 s", "Rest 1 min 30 s"]) {
+    await expect(athlete.getByRole("button", { name: row, exact: true })).toBeVisible();
   }
-  await athlete.getByRole("button", { name: "Playback" }).click();
+  await athlete.getByRole("button", { name: /Start session|Continue|Review session/ }).click();
   await expect(athlete.getByRole("heading", { name: "Oi-zuki" })).toBeVisible();
-  await expect(athlete.getByText("3 × 12", { exact: true })).toBeVisible();
+  const player = athlete.locator(".fixed").last();
+  await expect(player.getByText("3 × 12", { exact: true })).toBeVisible();
   const picture = athlete.locator(`img[src="${PICTURE}"]`).last();
   await expect(picture).toBeVisible();
   expect(await picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
@@ -152,7 +153,7 @@ test("a changed exercise shows on the athlete's event, picture and all", async (
   await athlete.goto(app.url);
   await athlete.getByRole("button", { name: "Last class" }).click();
   await expect(athlete.getByText("Oi-zuki — 3 × 10")).toBeVisible();
-  await athlete.getByRole("button", { name: "Playback" }).click();
+  await athlete.getByRole("button", { name: /Start session|Continue|Review session/ }).click();
   await expect(
     athlete.getByRole("heading", { name: "Oi-zuki — 3 × 10" })
   ).toBeVisible();

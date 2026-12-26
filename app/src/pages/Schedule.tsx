@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useMemo,
   useRef,
@@ -47,7 +48,13 @@ import {
 import { PlaybackPlayer, type PlaybackStep } from "../components/PlaybackPlayer";
 import { EventCompetitionResults } from "../components/CompetitionResults";
 import type { Post } from "../components/AthleteSocialProfile";
-import { todayStr, addDaysStr, dateLabel, groupByDate } from "../utils/dates";
+import {
+  todayStr,
+  addDaysStr,
+  dateLabel,
+  groupByDate,
+  shortDateLabel as dayMonthLabel,
+} from "../utils/dates";
 import { feedbackTick, feedbackConfirm } from "../utils/feedback";
 import { personKey } from "../utils/localData";
 import {
@@ -358,24 +365,19 @@ function toTimeInput(value: string | null) {
 // naturally than the compact "date1 – date2 time1–time2" the List view's
 // tile squeezes into a badge row, since this one has a full line to itself
 // and is meant to be the most prominent thing under the title.
-function eventWhenLabel(event: Pick<Event, "start_date" | "end_date" | "start_time" | "end_time">) {
-  const sameDay = event.end_date === event.start_date;
-  const datePart = sameDay
-    ? toDateInput(event.start_date)
-    : `${toDateInput(event.start_date)} – ${toDateInput(event.end_date)}`;
-  const start = event.start_time ? toTimeInput(event.start_time) : null;
-  // A same-instant start/end (e.g. a kata performance logged as one
-  // point in time rather than a span) isn't a real range - "from 09:00
-  // to 09:00" - so it's dropped here and falls through to "from start"
-  // below, same as if no end_time were set at all.
-  const end =
-    event.end_time && event.end_time !== event.start_time
-      ? toTimeInput(event.end_time)
-      : null;
-  if (start && end) return `${datePart}, from ${start} to ${end}`;
-  if (start) return `${datePart}, from ${start}`;
-  if (end) return `${datePart}, until ${end}`;
-  return datePart;
+// The day and the time apart, because the event page shows the time larger:
+// "Today (23 Dec)" and "16:30–17:30", or "Mon 28 Dec – Tue 29 Dec".
+function eventWhen(event: Pick<Event, "start_date" | "end_date" | "start_time" | "end_time">) {
+  const from = toDateInput(event.start_date);
+  const to = toDateInput(event.end_date);
+  const start = toTimeInput(event.start_time);
+  // A same-instant start/end (e.g. a kata performance logged as one point
+  // in time rather than a span) isn't a real range, so only the start shows.
+  const end = event.end_time === event.start_time ? "" : toTimeInput(event.end_time);
+  return {
+    day: from === to ? dateLabel(from) : `${dayMonthLabel(from)} – ${dayMonthLabel(to)}`,
+    time: start ? [start, end].filter(Boolean).join("–") : end && `until ${end}`,
+  };
 }
 
 // Splits a JS Date into the same local date/time string shapes the
@@ -2642,13 +2644,9 @@ function EventDetail({
       </div>
     );
 
-  const venueContact = [
-    event.venue?.contact_name,
-    event.venue?.contact_phone,
-    event.venue?.contact_email,
-  ]
+  const venueContact = [event.venue?.contact_name, event.venue?.contact_phone]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   const linkedModule =
     event.event_type === "training" && event.training_module_id
@@ -2659,24 +2657,32 @@ function EventDetail({
       ? katas.find((k) => k.id === event.kata_id)
       : undefined;
   const athleteNames = allAthletes.filter((a) => athleteIds.includes(a.id));
+  const info = eventTypeInfo(eventTypes, event, modules);
+  const when = eventWhen(event);
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Floating rather than a top-of-flow pill so the type/date row below
-          (not this) is the first thing read under the drawer's own title -
-          bottom-left, round and red like the List view's AddButton, with
-          `sm:absolute` so it floats relative to the drawer panel itself
-          (its nearest positioned ancestor) rather than the whole viewport
-          once the drawer becomes a docked side panel instead of a
-          full-screen overlay. */}
-      <button
-        type="button"
-        onClick={handleEditToggle}
-        aria-label={isEditing ? "Done editing" : "Edit"}
-        className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-xl text-white shadow-lg sm:absolute"
-      >
-        {isEditing ? "✓" : "✏️"}
-      </button>
+      <div className="flex min-h-[44px] items-center justify-between gap-3">
+        {isEditing ? (
+          <span className="text-sm text-stone-600">Changes save as you go</span>
+        ) : (
+          <Badge>
+            <span className="flex items-center gap-1.5">
+              <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={14} />
+              {info.label}
+            </span>
+          </Badge>
+        )}
+        {/* In the flow and in words, not a floating pencil: that covered the
+            first row of whatever was at the bottom of the screen. */}
+        <button
+          type="button"
+          onClick={handleEditToggle}
+          className="-mr-3 min-h-[44px] px-3 font-medium text-red-700"
+        >
+          {isEditing ? "Stop editing" : "Edit"}
+        </button>
+      </div>
 
       <Modal open={scopePromptOpen} onClose={() => setScopePromptOpen(false)}>
         <div className="flex flex-col gap-3 p-2">
@@ -2868,27 +2874,32 @@ function EventDetail({
         </>
       ) : (
         <>
-          <Badge>
-            <TypeIcon
-              icon={eventTypeInfo(eventTypes, event, modules).icon}
-              iconUrl={eventTypeInfo(eventTypes, event, modules).icon_url}
-              size={14}
-            />{" "}
-            {eventTypeInfo(eventTypes, event, modules).label}
-          </Badge>
-          <p className="text-base font-semibold text-stone-800">{eventWhenLabel(event)}</p>
+          <div className="-mt-2 flex flex-col">
+            <span className="font-medium text-stone-900">{when.day}</span>
+            {when.time && (
+              <span className="font-display text-3xl font-medium leading-tight text-stone-900">
+                {when.time}
+              </span>
+            )}
+          </div>
           {event.venue && (
-            <p className="text-sm text-stone-600">
-              📍 {event.venue.name}
-              {event.venue.address ? ` – ${event.venue.address}` : ""}
-            </p>
-          )}
-          {venueContact && (
-            <p className="text-xs text-stone-500">{venueContact}</p>
+            <div className="flex flex-col gap-0.5 text-sm text-stone-600">
+              <p className="text-base font-medium text-stone-900">
+                {event.venue.name}
+              </p>
+              {event.venue.address && <p>{event.venue.address}</p>}
+              {venueContact && <p>{venueContact}</p>}
+              {event.venue.contact_email && <p>{event.venue.contact_email}</p>}
+            </div>
           )}
           {event.location && (
-            <p className="text-sm text-stone-600">
-              {event.venue ? "" : "📍 "}
+            <p
+              className={
+                event.venue
+                  ? "text-sm text-stone-600"
+                  : "font-medium text-stone-900"
+              }
+            >
               {event.location}
             </p>
           )}
@@ -2909,7 +2920,7 @@ function EventDetail({
             <p className="text-sm text-stone-600">{kataLabel(linkedKata)}</p>
           )}
 
-          {athleteNames.length > 0 && (
+          {athleteNames.length > 0 && event.athlete_status.length === 0 && (
             <div className="flex flex-col gap-1">
               <span className="text-xs font-medium text-stone-600">
                 Athletes ({athleteNames.length})
@@ -2974,7 +2985,10 @@ function EventDetail({
       <ItemsSection
         eventId={eventId}
         items={items}
-        setItems={setItems}
+        updateItems={(update) => setItems((prev) => prev && update(prev))}
+        marked={event.athlete_status.some(
+          (s) => s.athlete_id === user?.athlete_id && s.status !== "pending"
+        )}
         onEventMarked={(athleteId, status) => showMark(athleteId, { status })}
         modules={modules}
         katas={katas}
@@ -2983,6 +2997,7 @@ function EventDetail({
         eventStartDate={toDateInput(event.start_date)}
         eventEndDate={toDateInput(event.end_date)}
         eventTypes={eventTypes}
+        eventType={event.event_type}
         clubId={event.club_id}
       />
     </div>
@@ -4361,79 +4376,109 @@ function AthleteStatusList({
   athletes: Person[];
   onUpdate: (athleteId: number, patch: Record<string, unknown>) => void;
 }) {
+  const { user } = useAuth();
+  const [openNotes, setOpenNotes] = useState<number[]>([]);
   if (statuses.length === 0) return null;
 
+  // Somebody looking at their own mark (or a guardian at the child's) needs
+  // no name and no heading, only the two answers.
+  const own =
+    user?.role === "athlete" &&
+    statuses.length === 1 &&
+    statuses[0].athlete_id === user.athlete_id;
+
   return (
-    <div className="flex flex-col gap-2 border-t border-stone-200 p-3">
-      <span className="text-xs font-medium text-stone-600">Completion</span>
+    <div className="flex flex-col">
+      {!own && (
+        <h3 className="pb-1 text-sm font-medium text-stone-600">
+          Athletes ({statuses.length})
+        </h3>
+      )}
       {statuses.map((s) => {
         const athlete = athletes.find((a) => a.id === s.athlete_id);
+        const name = athlete ? `${athlete.first_name} ${athlete.last_name}` : "Athlete";
+        const showNote = !!s.notes || openNotes.includes(s.athlete_id);
+        const openNote = () => setOpenNotes((prev) => [...prev, s.athlete_id]);
+        const mark = (status: "completed" | "failed", sign: string, word: string) => (
+          <button
+            type="button"
+            disabled={!s.can_edit}
+            onClick={() =>
+              onUpdate(s.athlete_id, {
+                status: s.status === status ? "pending" : status,
+              })
+            }
+            aria-label={own ? word : `${word}: ${name}`}
+            aria-pressed={s.status === status}
+            className={`flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border font-medium disabled:opacity-50 ${
+              own ? "flex-1" : ""
+            } ${
+              s.status !== status
+                ? "border-stone-300 text-stone-700"
+                : status === "completed"
+                ? "border-green-700 bg-green-700 text-white"
+                : "border-red-700 bg-red-700 text-white"
+            }`}
+          >
+            <span aria-hidden>{sign}</span>
+            {own && word}
+          </button>
+        );
         return (
           <div
             key={s.athlete_id}
-            className="flex flex-col gap-2 rounded-lg bg-stone-50 p-2"
+            className={own ? "" : "border-t border-stone-200 py-2 last:border-b"}
           >
-            <div className="flex items-center justify-between gap-2">
-              <Link
-                to={`/athletes/${s.athlete_id}/profile`}
-                className={
-                  s.status === "completed"
-                    ? "text-green-300"
-                    : s.status === "failed"
-                    ? "text-red-700"
-                    : "underline decoration-dotted underline-offset-2"
-                }
-              >
-                {athlete ? `${athlete.first_name} ${athlete.last_name}` : "Athlete"}
-              </Link>
-              <div className="flex gap-1">
+            <div className="flex items-center gap-2">
+              {!own && (
+                <Link
+                  to={`/athletes/${s.athlete_id}/profile`}
+                  className="flex min-h-[44px] flex-1 items-center text-stone-900"
+                >
+                  {name}
+                </Link>
+              )}
+              {/* In the row from the start: if it came with the mark, it would
+                  push the next name away from under the coach's thumb. */}
+              {!own && s.can_edit && !showNote && (
                 <button
                   type="button"
-                  disabled={!s.can_edit}
-                  onClick={() =>
-                    onUpdate(s.athlete_id, {
-                      status: s.status === "completed" ? "pending" : "completed",
-                    })
-                  }
-                  aria-label="Mark complete"
-                  className={`min-h-[36px] min-w-[36px] rounded-full text-sm font-medium disabled:opacity-50 ${
-                    s.status === "completed"
-                      ? "bg-green-600 text-white"
-                      : "border border-stone-300 text-stone-600"
-                  }`}
+                  onClick={openNote}
+                  aria-label={`Add a note: ${name}`}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center text-lg opacity-60 grayscale"
                 >
-                  ✓
+                  📝
                 </button>
-                <button
-                  type="button"
-                  disabled={!s.can_edit}
-                  onClick={() =>
-                    onUpdate(s.athlete_id, {
-                      status: s.status === "failed" ? "pending" : "failed",
-                    })
-                  }
-                  aria-label="Mark failed"
-                  className={`min-h-[36px] min-w-[36px] rounded-full text-sm font-medium disabled:opacity-50 ${
-                    s.status === "failed"
-                      ? "bg-red-600 text-white"
-                      : "border border-stone-300 text-stone-600"
-                  }`}
-                >
-                  ✗
-                </button>
-              </div>
+              )}
+              {mark("completed", "✓", "Done")}
+              {mark("failed", "✗", "Missed")}
             </div>
-            <textarea
-              defaultValue={s.notes ?? ""}
-              placeholder="Notes..."
-              disabled={!s.can_edit}
-              onBlur={(e) => {
-                if (e.target.value !== (s.notes ?? "")) {
-                  onUpdate(s.athlete_id, { notes: e.target.value });
-                }
-              }}
-              className="rounded-lg border border-stone-300 px-2 py-1 text-sm disabled:bg-stone-100 disabled:text-stone-400"
-            />
+            {showNote ? (
+              <textarea
+                defaultValue={s.notes ?? ""}
+                rows={2}
+                aria-label={own ? "Note" : `Note: ${name}`}
+                autoFocus={!s.notes}
+                disabled={!s.can_edit}
+                onBlur={(e) => {
+                  if (e.target.value !== (s.notes ?? "")) {
+                    onUpdate(s.athlete_id, { notes: e.target.value });
+                  }
+                }}
+                className="mt-2 w-full rounded-xl border border-stone-300 px-3 py-2 disabled:bg-stone-100"
+              />
+            ) : (
+              own &&
+              s.can_edit && (
+                <button
+                  type="button"
+                  onClick={openNote}
+                  className="flex min-h-[44px] items-center text-sm text-stone-600 underline decoration-stone-300 underline-offset-4"
+                >
+                  Add a note
+                </button>
+              )
+            )}
           </div>
         );
       })}
@@ -4561,7 +4606,8 @@ function NotesEditor({ value, onChange }: NotesFieldProps) {
 function ItemsSection({
   eventId,
   items,
-  setItems,
+  updateItems,
+  marked,
   onEventMarked,
   modules,
   katas,
@@ -4570,11 +4616,16 @@ function ItemsSection({
   eventStartDate,
   eventEndDate,
   eventTypes,
+  eventType,
   clubId,
 }: {
   eventId: number;
   items: EventItem[];
-  setItems: (items: EventItem[]) => void;
+  // A function of the items as they are by then: two quick ticks are answered
+  // one after the other, and the second must not undo the first.
+  updateItems: (update: (items: EventItem[]) => EventItem[]) => void;
+  // The viewer's own mark on the whole event, whoever set it.
+  marked: boolean;
   // Marking the last item marks the event too, unless it was marked already.
   onEventMarked: (athleteId: number, status: CompletionStatus) => void;
   modules: TrainingModule[];
@@ -4584,6 +4635,7 @@ function ItemsSection({
   eventStartDate: string;
   eventEndDate: string;
   eventTypes: EventTypeRow[];
+  eventType: string;
   clubId: number | null;
 }) {
   const api = useApi();
@@ -4602,6 +4654,28 @@ function ItemsSection({
       `${b.item_date}${b.start_time ?? ""}`
     )
   );
+
+  // Something to follow along with, as opposed to the plan of a day out.
+  const hasExercises = items.some(
+    (i) => i.training_module_item_id || i.training_module_id
+  );
+  const isDone = (itemId: number) =>
+    items
+      .find((i) => i.id === itemId)
+      ?.athlete_status.some(
+        (s) => s.athlete_id === myAthleteId && s.status === "completed"
+      ) ?? false;
+  const doneSteps = playbackSteps.filter((s) => isDone(s.itemId)).length;
+  const firstOpenStep = playbackSteps.findIndex((s) => !isDone(s.itemId));
+  const playLabel =
+    !hasExercises || !myAthleteId
+      ? "Show step by step"
+      : doneSteps === 0
+      ? "Start session"
+      : firstOpenStep === -1
+      ? "Review session"
+      : `Continue (${doneSteps} of ${playbackSteps.length})`;
+  const severalDays = eventStartDate !== eventEndDate;
 
   // Every exercise across every module, flattened - lets an itinerary
   // item link to one specific exercise (training_module_item_id) instead
@@ -4677,7 +4751,10 @@ function ItemsSection({
       `/events/${eventId}/items`,
       payload
     );
-    setItems([...items, ...(res.items ?? (res.item ? [res.item] : []))]);
+    updateItems((prev) => [
+      ...prev,
+      ...(res.items ?? (res.item ? [res.item] : [])),
+    ]);
     setAddForm(EMPTY_ITEM_FORM);
     setAdding(false);
   }
@@ -4687,7 +4764,7 @@ function ItemsSection({
       `/events/${eventId}/items/${id}`,
       patch
     );
-    setItems(items.map((i) => (i.id === id ? item : i)));
+    updateItems((prev) => prev.map((i) => (i.id === id ? item : i)));
   }
 
   async function updateAthleteStatus(
@@ -4700,8 +4777,8 @@ function ItemsSection({
       event_status?: CompletionStatus;
     }>(`/events/${eventId}/items/${itemId}/athletes/${athleteId}`, patch);
     if (event_status) onEventMarked(athleteId, event_status);
-    setItems(
-      items.map((i) =>
+    updateItems((prev) =>
+      prev.map((i) =>
         i.id === itemId
           ? {
               ...i,
@@ -4716,7 +4793,7 @@ function ItemsSection({
 
   async function deleteItem(id: number) {
     await api.del(`/events/${eventId}/items/${id}`);
-    setItems(items.filter((i) => i.id !== id));
+    updateItems((prev) => prev.filter((i) => i.id !== id));
     setExpandedId(null);
   }
 
@@ -4725,7 +4802,7 @@ function ItemsSection({
       `/events/${eventId}/items/${item.id}/series`
     );
     const deletedSet = new Set(deleted_ids);
-    setItems(items.filter((i) => !deletedSet.has(i.id)));
+    updateItems((prev) => prev.filter((i) => !deletedSet.has(i.id)));
     setExpandedId(null);
   }
 
@@ -4754,22 +4831,32 @@ function ItemsSection({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
+    <div className="flex flex-col gap-3">
       {playbackSteps.length > 0 && (
         <button
           type="button"
           onClick={() => setPlaybackOpen(true)}
-          className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-red-600 font-medium text-white"
+          className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl font-medium ${
+            hasExercises && myAthleteId && !marked && firstOpenStep !== -1
+              ? "bg-red-600 text-white"
+              : "border border-stone-300 text-stone-700"
+          }`}
         >
-          ▶ Playback
+          {playLabel}
         </button>
       )}
-      <span className="text-xs font-medium text-stone-600">
-        Itinerary ({items.length})
-      </span>
+      {items.length > 0 && (
+        <h3 className="text-sm font-medium text-stone-600">
+          {hasExercises ? "Exercises" : "Plan"} ({items.length})
+        </h3>
+      )}
 
-      <div className="flex flex-col gap-1">
-        {sorted.map((item) => {
+      <div className="flex flex-col">
+        {sorted.map((item, index) => {
+          const itemDate = toDateInput(item.item_date);
+          const startsDay =
+            severalDays &&
+            (index === 0 || toDateInput(sorted[index - 1].item_date) !== itemDate);
           const expanded = expandedId === item.id;
           const exercise = exerciseById(item.training_module_item_id);
           const myStatus =
@@ -4783,17 +4870,21 @@ function ItemsSection({
             (s) => s.status === "failed"
           ).length;
           const totalCount = item.athlete_status.length;
-          const myEffectiveStatus: CompletionStatus =
-            myStatus?.status ??
-            (failedCount > 0
-              ? "failed"
-              : totalCount > 0 && completedCount === totalCount
-              ? "completed"
-              : "pending");
+          // Title and amount apart, so the amounts line up on the right.
+          const line = exercise
+            ? exerciseOnEvent(exercise, item)
+            : { name: item.title, dose: null };
+          const itemType = typeInfo(eventTypes, clubId, item.item_type);
 
           return (
+            <Fragment key={item.id}>
+            {startsDay && (
+              <h3 className="border-b border-stone-200 pb-1 pt-4 font-medium text-stone-900 first:pt-0">
+                {dayMonthLabel(itemDate)}
+              </h3>
+            )}
             <SwipeableRow
-              key={item.id}
+              className="!rounded-none border-b border-stone-200"
               disabled={!myStatus}
               onSwipeComplete={() =>
                 myStatus &&
@@ -4808,82 +4899,90 @@ function ItemsSection({
                 })
               }
             >
-              <div
-                className={`rounded-xl border ${
-                  myEffectiveStatus === "completed"
-                    ? "border-green-200 bg-green-50"
-                    : myEffectiveStatus === "failed"
-                    ? "border-red-200 bg-red-50"
-                    : "border-stone-200 bg-white"
-                }`}
-              >
-                <div className="flex w-full items-start gap-2 px-3 py-2">
+              <div className="bg-white">
+                <div className="flex w-full items-center gap-1 py-1">
                   {myStatus ? (
                     <button
                       type="button"
-                      aria-label={`Mark "${item.title}" complete or failed`}
+                      aria-label={`${
+                        myStatus.status === "failed" ? "Missed" : "Done"
+                      }: ${item.title}`}
+                      aria-pressed={myStatus.status !== "pending"}
                       onClick={(e) => {
                         e.stopPropagation();
                         updateAthleteStatus(item.id, myStatus.athlete_id, {
                           status: myStatus.status === "completed" ? "pending" : "completed",
                         });
                       }}
-                      className={`mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm ${
-                        myStatus.status === "completed"
-                          ? "bg-green-600 text-white"
-                          : myStatus.status === "failed"
-                          ? "bg-red-600 text-white"
-                          : "border border-stone-300"
-                      }`}
+                      className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center"
                     >
-                      {myStatus.status === "completed"
-                        ? "✓"
-                        : myStatus.status === "failed"
-                        ? "✗"
-                        : ""}
+                      <span
+                        className={`flex h-7 w-7 items-center justify-center rounded-full text-base ${
+                          myStatus.status === "completed"
+                            ? "bg-green-700 text-white"
+                            : myStatus.status === "failed"
+                            ? "bg-red-700 text-white"
+                            : "border-2 border-stone-400"
+                        }`}
+                      >
+                        {myStatus.status === "completed"
+                          ? "✓"
+                          : myStatus.status === "failed"
+                          ? "✗"
+                          : ""}
+                      </span>
                     </button>
                   ) : totalCount > 0 ? (
                     <span
-                      className={`mt-1.5 shrink-0 text-xs font-medium ${
-                        failedCount > 0 ? "text-red-600" : "text-stone-500"
+                      className={`w-9 shrink-0 text-sm font-medium ${
+                        failedCount > 0
+                          ? "text-red-700"
+                          : completedCount === totalCount
+                          ? "text-green-700"
+                          : "text-stone-600"
                       }`}
                     >
                       {completedCount}/{totalCount}
                     </span>
-                  ) : (
-                    <span className="mt-1.5 w-5 shrink-0" />
-                  )}
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => setExpandedId(expanded ? null : item.id)}
-                    className="flex min-h-[44px] flex-1 flex-col items-start gap-1 text-left"
+                    aria-expanded={expanded}
+                    className="flex min-h-[44px] flex-1 items-center gap-3 text-left"
                   >
-                    <div className="flex w-full items-center justify-between">
-                      <span
-                        className={
-                          myEffectiveStatus === "completed"
-                            ? "text-green-300"
-                            : myEffectiveStatus === "failed"
-                            ? "text-red-700"
-                            : ""
-                        }
-                      >
-                        {item.title}
+                    {!item.time_is_placeholder && item.start_time && (
+                      <span className="w-12 shrink-0 font-display text-base font-medium text-stone-900">
+                        {toTimeInput(item.start_time)}
                       </span>
-                      <div className="flex items-center gap-2">
-                        <Badge>{typeInfo(eventTypes, clubId, item.item_type).label}</Badge>
-                        <span className="text-xs text-stone-500">
-                          {toDateInput(item.item_date)}
+                    )}
+                    <span className="flex flex-1 flex-col">
+                      <span className="text-stone-900">{line.name}</span>
+                      {(item.training_module_id || item.kata_id) && (
+                        <span className="text-sm text-stone-600">
+                          {item.training_module_id &&
+                            modules.find((m) => m.id === item.training_module_id)
+                              ?.title}
+                          {item.kata_id &&
+                            katas.find((k) => k.id === item.kata_id)?.name}
                         </span>
-                      </div>
-                    </div>
-                    {(item.training_module_id || item.kata_id) && (
-                      <span className="text-xs text-stone-500">
-                        {item.training_module_id &&
-                          modules.find((m) => m.id === item.training_module_id)
-                            ?.title}
-                        {item.kata_id &&
-                          katas.find((k) => k.id === item.kata_id)?.name}
+                      )}
+                    </span>
+                    {line.dose && (
+                      <span className="shrink-0 font-display text-base font-medium text-stone-900">
+                        {line.dose}
+                      </span>
+                    )}
+                    {/* Only when it says something the event's own type doesn't. */}
+                    {item.item_type !== eventType && !exercise && (
+                      <span
+                        role="img"
+                        aria-label={itemType.label}
+                        title={itemType.label}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                        style={{ backgroundColor: itemType.bg_color }}
+                      >
+                        <TypeIcon icon={itemType.icon} iconUrl={itemType.icon_url} size={16} />
                       </span>
                     )}
                   </button>
@@ -5084,11 +5183,12 @@ function ItemsSection({
               )}
               </div>
             </SwipeableRow>
+            </Fragment>
           );
         })}
-        {sorted.length === 0 && !adding && (
+        {sorted.length === 0 && !adding && editable && (
           <p className="px-1 py-2 text-sm text-stone-500">
-            No itinerary items yet.
+            Nothing in the plan yet.
           </p>
         )}
       </div>
@@ -5385,12 +5485,13 @@ function ItemsSection({
           }}
           className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
         >
-          + Add itinerary item
+          + Add to the plan
         </button>
       ))}
       {playbackOpen && (
         <PlaybackPlayer
           steps={playbackSteps}
+          initialIndex={Math.max(0, firstOpenStep)}
           canComplete={!!myAthleteId}
           onClose={() => setPlaybackOpen(false)}
           onComplete={(itemId) => {
