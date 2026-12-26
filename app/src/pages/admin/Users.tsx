@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useApi } from "../../hooks/useApi";
 import type { Role, Status } from "../../context/AuthContext";
-import { Badge, Spinner, Drawer, Field, DeleteButton } from "../../components/ui";
+import { ListStatus } from "../../components/ListStatus";
+import { Badge, Drawer, Field, DeleteButton } from "../../components/ui";
 
 interface ManagedUser {
   id: number;
@@ -37,11 +38,17 @@ export default function AdminUsers() {
   const [athletes, setAthletes] = useState<Person[]>([]);
   const [coaches, setCoaches] = useState<Person[]>([]);
   const [referees, setReferees] = useState<Person[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function load() {
+    setFailed(false);
     Promise.all([
       api.get<{ users: ManagedUser[] }>("/admin/users"),
       api.get<{ athletes: Person[] }>("/athletes"),
@@ -54,9 +61,8 @@ export default function AdminUsers() {
         setCoaches(coachesRes.coaches);
         setReferees(refereesRes.referees);
       })
-      .catch(() => setError("Failed to load users"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      .catch(() => setFailed(true));
+  }
 
   async function updateUser(id: number, patch: Partial<ManagedUser>) {
     const { user } = await api.patch<{ user: ManagedUser }>(
@@ -139,17 +145,9 @@ export default function AdminUsers() {
     );
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!users)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
-  const editing = users.find((u) => u.id === selectedId) ?? null;
+  const editing = users?.find((u) => u.id === selectedId) ?? null;
   const q = query.trim().toLowerCase();
-  const filteredUsers = users.filter((u) =>
+  const filteredUsers = (users ?? []).filter((u) =>
     `${u.first_name ?? ""} ${u.last_name ?? ""} ${u.email}`
       .toLowerCase()
       .includes(q)
@@ -167,6 +165,15 @@ export default function AdminUsers() {
       />
 
       <div className="flex flex-col gap-2">
+        <ListStatus
+          what="users"
+          loading={!users}
+          failed={failed}
+          onRetry={load}
+          shown={filteredUsers.length}
+          query={query}
+          onClear={() => setQuery("")}
+        />
         {filteredUsers.map((u) => (
           <button
             key={u.id}

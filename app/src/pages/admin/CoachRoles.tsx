@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
-import { Spinner, Drawer, AddButton, DeleteButton, Field } from "../../components/ui";
+import { ListStatus } from "../../components/ListStatus";
+import { Drawer, AddButton, DeleteButton, Field } from "../../components/ui";
 
 interface CoachRole {
   id: number;
@@ -12,7 +13,7 @@ const EMPTY_FORM = { name: "" };
 export default function CoachRoles() {
   const api = useApi();
   const [roles, setRoles] = useState<CoachRole[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState<"closed" | "create" | CoachRole>(
     "closed"
@@ -24,10 +25,11 @@ export default function CoachRoles() {
   }, []);
 
   function load() {
+    setFailed(false);
     api
       .get<{ roles: CoachRole[] }>("/coach-roles")
       .then((res) => setRoles(res.roles))
-      .catch(() => setError("Failed to load coach roles"));
+      .catch(() => setFailed(true));
   }
 
   function openCreate() {
@@ -65,16 +67,8 @@ export default function CoachRoles() {
     setDrawer("closed");
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!roles)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
-  const filtered = roles.filter((r) =>
+  const filtered = (roles ?? []).filter((r) =>
     r.name.toLowerCase().includes(query.trim().toLowerCase())
   );
 
@@ -93,6 +87,16 @@ export default function CoachRoles() {
       />
 
       <div className="flex flex-col gap-2">
+        <ListStatus
+          what="coach roles"
+          loading={!roles}
+          failed={failed}
+          onRetry={load}
+          shown={filtered.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd
+        />
         {filtered.map((r) => (
           <button
             key={r.id}
@@ -102,11 +106,6 @@ export default function CoachRoles() {
             {r.name}
           </button>
         ))}
-        {filtered.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">
-            No coach roles yet.
-          </p>
-        )}
       </div>
 
       <Drawer

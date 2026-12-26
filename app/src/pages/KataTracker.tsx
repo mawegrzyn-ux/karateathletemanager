@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApi } from "../hooks/useApi";
 import { useAuth } from "../context/AuthContext";
 import { Spinner, Drawer, AddButton, Badge, Toast, RichText } from "../components/ui";
+import { ListStatus } from "../components/ListStatus";
 import { Composer, PostCard, type Post, type SocialProfile } from "../components/AthleteSocialProfile";
 
 interface Kata {
@@ -148,6 +149,7 @@ export default function KataTracker() {
   const [log, setLog] = useState<{ events: KataLogEvent[]; items: KataLogItem[] } | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingPost, setEditingPost] = useState<Post | null>(null);
+  const [failed, setFailed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   function showToast(message: string) {
@@ -156,17 +158,22 @@ export default function KataTracker() {
   }
 
   useEffect(() => {
-    if (!athleteId) return;
-    api
-      .get<{ katas: Kata[] }>(`/athletes/${athleteId}/tracked-katas`)
-      .then((res) => setTrackedKatas(res.katas))
-      .catch(() => setTrackedKatas([]));
-    api
-      .get<{ athlete: SocialProfile }>(`/athletes/${athleteId}/social-profile`)
-      .then((res) => setProfile(res.athlete))
-      .catch(() => showToast("Failed to load your profile"));
+    if (athleteId) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [athleteId]);
+
+  function load() {
+    setFailed(false);
+    Promise.all([
+      api.get<{ katas: Kata[] }>(`/athletes/${athleteId}/tracked-katas`),
+      api.get<{ athlete: SocialProfile }>(`/athletes/${athleteId}/social-profile`),
+    ])
+      .then(([katasRes, profileRes]) => {
+        setTrackedKatas(katasRes.katas);
+        setProfile(profileRes.athlete);
+      })
+      .catch(() => setFailed(true));
+  }
 
   useEffect(() => {
     if (!athleteId || !selected) return;
@@ -248,8 +255,15 @@ export default function KataTracker() {
 
   if (!trackedKatas || !profile) {
     return (
-      <div className="flex justify-center p-8">
-        <Spinner />
+      <div className="flex flex-col gap-3 p-4">
+        <h1 className="text-2xl font-bold tracking-tight">Kata tracker</h1>
+        <ListStatus
+          what="katas"
+          loading
+          failed={failed}
+          onRetry={load}
+          shown={0}
+        />
       </div>
     );
   }

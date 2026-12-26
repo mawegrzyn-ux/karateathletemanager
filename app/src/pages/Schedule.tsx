@@ -36,6 +36,7 @@ import {
   SWIPE_THRESHOLD,
   DEEP_SWIPE_THRESHOLD,
 } from "../components/ui";
+import { ListStatus, LoadFailed, Message, NoMatch } from "../components/ListStatus";
 import {
   TrainingModuleView,
   TrainingModuleItemDetail,
@@ -703,7 +704,7 @@ function ScheduleManager({
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
   const [eventTypes, setEventTypes] = useState<EventTypeRow[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [typeFilters, setTypeFilters] = useState<Set<string>>(new Set());
   const [hideCompleted, setHideCompleted] = useState(false);
@@ -788,6 +789,14 @@ function ScheduleManager({
       else next.add(key);
       return next;
     });
+  }
+
+  // Back to where the list starts out: everything, scrolled to today.
+  function clearSearch() {
+    initialScrollRef.current = false;
+    setQuery("");
+    setTypeFilters(new Set());
+    setHideCompleted(false);
   }
 
   const scrollAnimationIdRef = useRef(0);
@@ -879,7 +888,7 @@ function ScheduleManager({
       });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, viewMode]);
+  }, [events, filteredEvents, viewMode]);
 
   // List view lazy-loads further past/future weeks only in response to an
   // actual scroll gesture on the page's scroll container (App.tsx's
@@ -998,22 +1007,23 @@ function ScheduleManager({
     // still hangs. What becomes of that one no longer matters then.
     const attempt = ++loadAttemptRef.current;
     const isLatest = () => loadAttemptRef.current === attempt;
+    setFailed(false);
     // A connection that hangs instead of failing (full bars at the dojo,
     // nothing coming through) can take minutes to give up. The saved copy
     // stands in until the answer does arrive.
     const slow = setTimeout(() => isLatest() && showCached(), SLOW_LOAD_MS);
     fetchBetween(loadedFromRef.current, loadedToRef.current)
       .then(() => {
-        setError(null);
+        setFailed(false);
         setOffline(false);
       })
       .catch(() => {
         if (!isLatest()) return;
         // No network (or the request otherwise failed) - fall back to the
         // saved copy rather than blanking the whole page. Only a genuine
-        // first-ever load with nothing saved yet shows the error page.
+        // first-ever load with nothing saved yet says that it failed.
         showCached();
-        setError("Failed to load schedule");
+        setFailed(true);
       })
       .finally(() => clearTimeout(slow));
 
@@ -1197,27 +1207,25 @@ function ScheduleManager({
     updateEventInList(updated);
   }
 
-  if (error && !events)
-    return <div className="p-4 text-red-700">{error}</div>;
-  if (!events)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
+  // A search looks through these days only, and an empty list speaks for them.
+  const [firstDay, lastDay] = [loadedFromRef.current, loadedToRef.current].map(
+    (date) => dayMonthLabel(date).replace(/ /g, "\u00a0") // in one piece
+  );
+  const loadedDays = `from ${firstDay} to ${lastDay}`;
+  const canLoadLater =
+    loadedToRef.current < addDaysStr(todayStr(), MAX_WINDOW_DAYS);
 
   return (
     <div className="flex flex-col gap-3 p-4">
-      {offline && (
+      {offline && events && (
         <div className="-mx-4 -mt-4 bg-amber-100 px-4 py-1.5 text-center text-xs font-medium text-amber-800">
           Offline — showing saved schedule
         </div>
       )}
       <div
         className={`sticky top-0 z-10 -mx-4 flex flex-col bg-white/95 shadow-[0_1px_2px_rgba(28,25,23,0.04),0_8px_20px_-6px_rgba(28,25,23,0.10)] backdrop-blur ${
-          offline ? "" : "-mt-4"
+          offline && events ? "" : "-mt-4"
         }`}
       >
         {/* Same bg-white/95 + backdrop-blur treatment as the bottom tab nav
@@ -1405,7 +1413,17 @@ function ScheduleManager({
         </button>
       </Drawer>
 
-      {viewMode === "list" && (
+      {!events && (
+        <ListStatus
+          what="schedule"
+          loading
+          failed={failed}
+          onRetry={load}
+          shown={0}
+        />
+      )}
+
+      {events && viewMode === "list" && (
         <div className="flex flex-col gap-4">
           {loadingPast && (
             <div className="flex justify-center py-2">
@@ -1661,11 +1679,22 @@ function ScheduleManager({
               );
             }
           )}
-          {filteredEvents.length === 0 && (
-            <p className="px-1 py-2 text-sm text-stone-500">
-              Nothing scheduled yet.
-            </p>
-          )}
+          {filteredEvents.length === 0 &&
+            (query.trim() || activeFilterCount > 0 ? (
+              <NoMatch
+                query={query}
+                filtered={activeFilterCount > 0}
+                onClear={clearSearch}
+                where={` ${loadedDays}`}
+              />
+            ) : (
+              <Message
+                action={canLoadLater ? "Show later dates" : undefined}
+                onAction={loadMoreFuture}
+              >
+                Nothing scheduled {loadedDays}.
+              </Message>
+            ))}
           {loadingFuture && (
             <div className="flex justify-center py-2">
               <Spinner />
@@ -1674,7 +1703,7 @@ function ScheduleManager({
         </div>
       )}
 
-      {viewMode === "month" && (
+      {events && viewMode === "month" && (
         <MonthView
           focusedDate={focusedDate}
           setFocusedDate={setFocusedDate}
@@ -1688,7 +1717,7 @@ function ScheduleManager({
         />
       )}
 
-      {viewMode === "week" && (
+      {events && viewMode === "week" && (
         <WeekView
           focusedDate={focusedDate}
           setFocusedDate={setFocusedDate}
@@ -1699,7 +1728,7 @@ function ScheduleManager({
         />
       )}
 
-      {viewMode === "day" && (
+      {events && viewMode === "day" && (
         <DayView
           focusedDate={focusedDate}
           setFocusedDate={setFocusedDate}
@@ -1713,7 +1742,7 @@ function ScheduleManager({
         />
       )}
 
-      {viewMode === "list" && (
+      {events && viewMode === "list" && (
         <button
           onClick={() => {
             feedbackConfirm(500);
@@ -1774,8 +1803,9 @@ function ScheduleManager({
             eventTypes={eventTypes}
             hasSeries={
               editing.recurrence_id != null &&
-              events.filter((e) => e.recurrence_id === editing.recurrence_id)
-                .length > 1
+              (events ?? []).filter(
+                (e) => e.recurrence_id === editing.recurrence_id
+              ).length > 1
             }
             onUpdated={updateEventInList}
             onDeleted={() => deleteEvent(editing.id)}
@@ -2518,7 +2548,8 @@ function EventDetail({
   const [event, setEvent] = useState<Event | null>(null);
   const [athleteIds, setAthleteIds] = useState<number[]>([]);
   const [items, setItems] = useState<EventItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [gone, setGone] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editScope, setEditScope] = useState<"one" | "series">("one");
   const [scopePromptOpen, setScopePromptOpen] = useState(false);
@@ -2548,6 +2579,12 @@ function EventDetail({
   }
 
   useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventId]);
+
+  function load() {
+    setFailed(false);
     api
       .get<{ event: Event; athletes: Person[]; items: EventItem[] }>(
         `/events/${eventId}`
@@ -2557,9 +2594,11 @@ function EventDetail({
         setAthleteIds(res.athletes.map((a) => a.id));
         setItems(res.items);
       })
-      .catch(() => setError("Failed to load event"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventId]);
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 404) setGone(true);
+        else setFailed(true);
+      });
+  }
 
   // Surfaces a link to the athlete's own post about this event, if they
   // made one (posting is self-only, so this only ever applies when the
@@ -2642,7 +2681,8 @@ function EventDetail({
     showMark(athleteId, status);
   }
 
-  if (error) return <div className="text-red-700">{error}</div>;
+  if (gone) return <Message>This event isn't there any more.</Message>;
+  if (failed) return <LoadFailed what="event" onRetry={load} />;
   if (!event || !items)
     return (
       <div className="flex justify-center p-8">

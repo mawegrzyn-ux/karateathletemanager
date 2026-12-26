@@ -3123,7 +3123,9 @@ not a pull from Google's side.
   as "skip, don't retry" until the user reconnects, and
   `GoogleCalendarConnect.tsx` (route `/google-calendar`, tile in
   `More.tsx`'s top personal-settings section) surfaces it as "connection
-  needs to be renewed" rather than quietly doing nothing forever.
+  needs to be renewed" rather than quietly doing nothing forever. The
+  callback sends people back to that same page (until December 2026 to
+  `/more/google-calendar`, which never existed).
 - **Admin configuration** reuses `settings.js`'s existing
   `registerSecretRoutes` helper for the app's own OAuth Client ID/Secret
   (`GET`/`PATCH`/`DELETE /admin/settings/google-client-id` and
@@ -3302,6 +3304,14 @@ const migrations = [
   Types keep their emoji in the database: `TypeIcon` draws the ones in
   `EMOJI_ICONS` and shows any other as it is. `inkOn`/`inkOf` pick a colour
   that stands out on, or from, a type's own.
+- **Nothing to show** looks the same everywhere (`components/
+  ListStatus.tsx`): the page's title, search and tabs stay, one sentence
+  says what happened and one button gets on with it. Before December 2026 a
+  failed request replaced the page with a red line. Any address without a
+  route of its own shows `pages/NotFound.tsx`, inside `Shell`, so the tab
+  bar is there. Schedule loads and searches a window of dates only, so its
+  message names them, and an empty one offers "Show later dates"
+  (`loadMoreFuture()`), since a list that doesn't scroll can't ask for more.
 - Mobile-first layout — bottom tab navigation. Profile is an `Avatar`
   showing the logged-in user's own name initials (the account, not the
   linked athlete/coach record, so no photo lookup needed) and links to

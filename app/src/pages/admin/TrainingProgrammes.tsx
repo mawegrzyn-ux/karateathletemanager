@@ -3,7 +3,6 @@ import { ApiError, useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
 import { Icon, typeOptionLabel } from "../../components/Icon";
 import {
-  Spinner,
   Drawer,
   AddButton,
   DeleteButton,
@@ -12,6 +11,7 @@ import {
   Toast,
   TypeIcon,
 } from "../../components/ui";
+import { ListStatus } from "../../components/ListStatus";
 import { shortDateLabel } from "../../utils/dates";
 
 // Matches Schedule.tsx's own WEEKDAY_LABELS ordering (Sun-first) and the
@@ -537,6 +537,7 @@ export default function TrainingProgrammesTab() {
   const canEnroll = user?.role === "athlete" && !!user?.athlete_id;
 
   const [programs, setPrograms] = useState<TrainingProgram[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [types, setTypes] = useState<TrainingModuleType[]>([]);
   const [moduleOptions, setModuleOptions] = useState<TrainingModuleOption[]>([]);
   const [athletes, setAthletes] = useState<AthleteOption[]>([]);
@@ -554,10 +555,11 @@ export default function TrainingProgrammesTab() {
   }
 
   function loadPrograms() {
+    setFailed(false);
     api
       .get<{ programs: TrainingProgram[] }>("/training-programs")
       .then((res) => setPrograms(res.programs))
-      .catch(() => showToast("Failed to load training programmes"));
+      .catch(() => setFailed(true));
   }
 
   function loadEnrollments() {
@@ -689,16 +691,8 @@ export default function TrainingProgrammesTab() {
     }
   }
 
-  if (!programs) {
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-  }
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
-  const filtered = programs.filter((p) =>
+  const filtered = (programs ?? []).filter((p) =>
     p.title.toLowerCase().includes(query.trim().toLowerCase())
   );
 
@@ -740,6 +734,16 @@ export default function TrainingProgrammesTab() {
       />
 
       <div className="flex flex-col gap-3">
+        <ListStatus
+          what="training programmes"
+          loading={!programs}
+          failed={failed}
+          onRetry={loadPrograms}
+          shown={filtered.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd={canEdit}
+        />
         {filtered.map((p) => (
           <button
             key={p.id}
@@ -757,9 +761,6 @@ export default function TrainingProgrammesTab() {
             </div>
           </button>
         ))}
-        {filtered.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No training programmes yet.</p>
-        )}
       </div>
 
       {canEdit && (

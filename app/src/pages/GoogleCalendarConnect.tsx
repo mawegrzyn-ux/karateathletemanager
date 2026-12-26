@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ApiError, useApi } from "../hooks/useApi";
-import { DeleteButton, Spinner, Toast } from "../components/ui";
+import { DeleteButton, Toast } from "../components/ui";
+import { ListStatus } from "../components/ListStatus";
 
 type Status = {
   admin_configured: boolean;
@@ -13,6 +14,7 @@ type Status = {
 export default function GoogleCalendarConnect() {
   const api = useApi();
   const [status, setStatus] = useState<Status | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -22,10 +24,14 @@ export default function GoogleCalendarConnect() {
   }
 
   function refresh() {
+    setFailed(false);
     api
       .get<Status>("/google-calendar/status")
       .then(setStatus)
-      .catch(() => setStatus(undefined));
+      .catch(() => {
+        setStatus(undefined);
+        setFailed(true);
+      });
   }
 
   useEffect(() => {
@@ -61,9 +67,13 @@ export default function GoogleCalendarConnect() {
       <h1 className="text-2xl font-bold tracking-tight">Google Calendar</h1>
 
       {status === undefined ? (
-        <div className="flex justify-center p-8">
-          <Spinner />
-        </div>
+        <ListStatus
+          what="Google Calendar settings"
+          loading
+          failed={failed}
+          onRetry={refresh}
+          shown={0}
+        />
       ) : !status.admin_configured ? (
         <div className="rounded-2xl bg-white p-4 shadow-card">
           <p className="text-sm text-stone-600">

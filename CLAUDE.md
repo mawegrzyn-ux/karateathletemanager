@@ -185,6 +185,25 @@ client-side, since athlete rosters can be large; new list pages should
 default to the simple client-side filter unless there's a similar reason
 not to.
 
+## UI convention: nothing to show
+
+A page never swaps itself for an error line or a bare spinner: its title,
+search and tabs stay, and the message stands where the rows would. One
+sentence says what happened, and at most one button gets on with it. All of
+it is in `app/src/components/ListStatus.tsx`:
+
+- `ListStatus` goes just before a list's rows and speaks up only when there
+  are none: loading, didn't load ("Try again", which calls the page's own
+  `load()`), nothing matches the search or filter ("Clear search"), nothing
+  there yet. Give it `what` in the words of the page's title.
+- `LoadFailed` for a single record, in a drawer or on a profile. It says so
+  when the phone is offline, and tries again once it's back online.
+- `Message` for anything else, with the button red (`urgent`) only when it's
+  the way out.
+
+Never let a failed request pass for an empty list (`.catch(() =>
+setRows([]))`) or for a refusal ("private"): check the `ApiError`'s status.
+
 ## UI convention: type filter + grouping drawer
 
 Beyond the plain search box above, a list with a natural "type" to slice

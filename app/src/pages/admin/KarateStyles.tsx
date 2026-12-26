@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
-import { Spinner, Drawer, AddButton, DeleteButton, Field } from "../../components/ui";
+import { ListStatus } from "../../components/ListStatus";
+import { Drawer, AddButton, DeleteButton, Field } from "../../components/ui";
 
 interface KarateStyle {
   id: number;
@@ -12,7 +13,7 @@ const EMPTY_FORM = { name: "" };
 export default function KarateStyles() {
   const api = useApi();
   const [styles, setStyles] = useState<KarateStyle[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState<"closed" | "create" | KarateStyle>(
     "closed"
@@ -24,10 +25,11 @@ export default function KarateStyles() {
   }, []);
 
   function load() {
+    setFailed(false);
     api
       .get<{ styles: KarateStyle[] }>("/karate-styles")
       .then((res) => setStyles(res.styles))
-      .catch(() => setError("Failed to load karate styles"));
+      .catch(() => setFailed(true));
   }
 
   function openCreate() {
@@ -65,16 +67,8 @@ export default function KarateStyles() {
     setDrawer("closed");
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!styles)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
-  const filtered = styles.filter((s) =>
+  const filtered = (styles ?? []).filter((s) =>
     s.name.toLowerCase().includes(query.trim().toLowerCase())
   );
 
@@ -93,6 +87,16 @@ export default function KarateStyles() {
       />
 
       <div className="flex flex-col gap-2">
+        <ListStatus
+          what="karate styles"
+          loading={!styles}
+          failed={failed}
+          onRetry={load}
+          shown={filtered.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd
+        />
         {filtered.map((s) => (
           <button
             key={s.id}
@@ -102,9 +106,6 @@ export default function KarateStyles() {
             {s.name}
           </button>
         ))}
-        {filtered.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No styles yet.</p>
-        )}
       </div>
 
       <Drawer

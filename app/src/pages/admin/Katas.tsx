@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
-import { Spinner, Drawer, AddButton, DeleteButton, Field, Badge } from "../../components/ui";
+import { ListStatus } from "../../components/ListStatus";
+import { Drawer, AddButton, DeleteButton, Field, Badge } from "../../components/ui";
 
 interface Kata {
   id: number;
@@ -14,7 +15,7 @@ const EMPTY_FORM = { name: "", style: "", wkf_number: "" };
 export default function Katas() {
   const api = useApi();
   const [katas, setKatas] = useState<Kata[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState<"closed" | "create" | Kata>("closed");
   const [form, setForm] = useState(EMPTY_FORM);
@@ -24,10 +25,11 @@ export default function Katas() {
   }, []);
 
   function load() {
+    setFailed(false);
     api
       .get<{ katas: Kata[] }>("/katas")
       .then((res) => setKatas(res.katas))
-      .catch(() => setError("Failed to load katas"));
+      .catch(() => setFailed(true));
   }
 
   function openCreate() {
@@ -61,16 +63,8 @@ export default function Katas() {
     setDrawer("closed");
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!katas)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
-  const filtered = katas.filter((k) =>
+  const filtered = (katas ?? []).filter((k) =>
     k.name.toLowerCase().includes(query.trim().toLowerCase())
   );
 
@@ -94,6 +88,16 @@ export default function Katas() {
       </p>
 
       <div className="flex flex-col gap-2">
+        <ListStatus
+          what="katas"
+          loading={!katas}
+          failed={failed}
+          onRetry={load}
+          shown={filtered.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd
+        />
         {filtered.map((k) => (
           <button
             key={k.id}
@@ -111,9 +115,6 @@ export default function Katas() {
             {k.wkf_number != null && <Badge>WKF #{k.wkf_number}</Badge>}
           </button>
         ))}
-        {filtered.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No katas yet.</p>
-        )}
       </div>
 
       <Drawer

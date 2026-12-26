@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
+import { ListStatus } from "../../components/ListStatus";
 import {
   Spinner,
   Drawer,
@@ -80,7 +81,7 @@ export default function Clubs() {
   const [memberships, setMemberships] = useState<Record<number, Membership>>(
     {}
   );
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [drawer, setDrawer] = useState<"closed" | "create" | Club>("closed");
   const [form, setForm] = useState(EMPTY_FORM);
   const [query, setQuery] = useState("");
@@ -91,6 +92,7 @@ export default function Clubs() {
   }, []);
 
   async function load() {
+    setFailed(false);
     try {
       const [clubsRes, associationsRes, athletesRes, coachesRes, stylesRes] =
         await Promise.all([
@@ -138,7 +140,9 @@ export default function Clubs() {
       );
       setClubStyleIds(Object.fromEntries(styleEntries));
     } catch {
-      setError("Failed to load clubs");
+      // Not with half of it: people who didn't arrive would look like nobody.
+      setClubs(null);
+      setFailed(true);
     }
   }
 
@@ -261,14 +265,6 @@ export default function Clubs() {
     });
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!clubs)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
   const editingMembership = editing
     ? memberships[editing.id] ?? { athleteIds: [], coachIds: [], coachAdminIds: [] }
@@ -279,7 +275,7 @@ export default function Clubs() {
       (user?.coach_id != null &&
         editingMembership.coachAdminIds.includes(user.coach_id)));
 
-  const filteredClubs = clubs.filter((c) =>
+  const filteredClubs = (clubs ?? []).filter((c) =>
     c.name.toLowerCase().includes(query.trim().toLowerCase())
   );
 
@@ -298,6 +294,16 @@ export default function Clubs() {
       />
 
       <div className="flex flex-col gap-2">
+        <ListStatus
+          what="clubs"
+          loading={!clubs}
+          failed={failed}
+          onRetry={load}
+          shown={filteredClubs.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd={isAdmin}
+        />
         {filteredClubs.map((c) => (
           <button
             key={c.id}

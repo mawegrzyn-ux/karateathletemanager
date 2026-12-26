@@ -43,6 +43,7 @@ import AdminS3Storage from "./pages/admin/S3Storage";
 import AdminGoogleCalendarConfig from "./pages/admin/GoogleCalendarConfig";
 import GoogleCalendarConnect from "./pages/GoogleCalendarConnect";
 import Osu from "./pages/Osu";
+import NotFound from "./pages/NotFound";
 import RequireAuth from "./components/RequireAuth";
 import RequireLogin from "./components/RequireLogin";
 import { resolveNavTabs } from "./utils/navTabs";
@@ -459,6 +460,7 @@ export default function App() {
             </RequireAuth>
           }
         />
+        <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
   );

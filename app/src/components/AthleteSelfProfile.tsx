@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApi } from "../hooks/useApi";
+import { LoadFailed } from "./ListStatus";
 import { Spinner, Avatar, BeltSwatch, DeleteButton } from "./ui";
 import { CompetitionResultsSection } from "./CompetitionResults";
 import { GuardianInviteLink } from "./GuardianInviteLink";
@@ -147,9 +148,15 @@ export function AthleteSelfProfile({ athleteId }: { athleteId: number }) {
   const [styleNames, setStyleNames] = useState<string[]>([]);
   const [grades, setGrades] = useState<Grade[]>([]);
   const [gradings, setGradings] = useState<Grading[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [athleteId]);
+
+  function load() {
+    setFailed(false);
     Promise.all([
       api.get<{ athlete: Athlete }>(`/athletes/${athleteId}`),
       api.get<{ styleIds: number[] }>(`/athletes/${athleteId}/styles`),
@@ -166,11 +173,10 @@ export function AthleteSelfProfile({ athleteId }: { athleteId: number }) {
         setGrades(gradesRes.grades);
         setGradings(gradingsRes.gradings);
       })
-      .catch(() => setError("Failed to load your athlete profile"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [athleteId]);
+      .catch(() => setFailed(true));
+  }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
+  if (failed) return <LoadFailed what="athlete profile" onRetry={load} />;
   if (!athlete)
     return (
       <div className="flex justify-center p-8">

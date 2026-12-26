@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
+import { ListStatus } from "../../components/ListStatus";
 import {
-  Spinner,
   Drawer,
   AddButton,
   DeleteButton,
@@ -57,7 +57,7 @@ export default function Coaches() {
   const [roles, setRoles] = useState<CoachRole[]>([]);
   const [styles, setStyles] = useState<KarateStyle[]>([]);
   const [editingStyleIds, setEditingStyleIds] = useState<number[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [drawer, setDrawer] = useState<"closed" | "create" | Coach>("closed");
   const [form, setForm] = useState(EMPTY_FORM);
   const [createPhotoUrl, setCreatePhotoUrl] = useState("");
@@ -70,6 +70,12 @@ export default function Coaches() {
   }
 
   useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function load() {
+    setFailed(false);
     Promise.all([
       api.get<{ coaches: Coach[] }>("/admin/coaches"),
       api.get<{ athletes: Athlete[] }>("/athletes"),
@@ -82,9 +88,8 @@ export default function Coaches() {
         setRoles(rolesRes.roles);
         setStyles(stylesRes.styles);
       })
-      .catch(() => setError("Failed to load coaches"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      .catch(() => setFailed(true));
+  }
 
   const editingId = drawer !== "closed" && drawer !== "create" ? drawer.id : null;
 
@@ -145,16 +150,8 @@ export default function Coaches() {
     setEditingStyleIds(next);
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!coaches)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
-  const filteredCoaches = coaches.filter((c) =>
+  const filteredCoaches = (coaches ?? []).filter((c) =>
     `${c.first_name} ${c.last_name}`
       .toLowerCase()
       .includes(query.trim().toLowerCase())
@@ -175,6 +172,16 @@ export default function Coaches() {
       />
 
       <div className="flex flex-col gap-2">
+        <ListStatus
+          what="coaches"
+          loading={!coaches}
+          failed={failed}
+          onRetry={load}
+          shown={filteredCoaches.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd
+        />
         {filteredCoaches.map((c) => (
           <button
             key={c.id}

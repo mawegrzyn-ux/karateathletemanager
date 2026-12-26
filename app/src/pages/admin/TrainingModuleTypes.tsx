@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
 import { inkOn } from "../../components/Icon";
+import { ListStatus } from "../../components/ListStatus";
 import {
-  Spinner,
   Drawer,
   AddButton,
   DeleteButton,
@@ -25,7 +25,7 @@ const EMPTY_FORM = { name: "", icon: "", icon_url: "", bg_color: "#78716c" };
 export default function TrainingModuleTypes() {
   const api = useApi();
   const [types, setTypes] = useState<TrainingModuleType[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState<"closed" | "create" | TrainingModuleType>(
     "closed"
@@ -43,10 +43,11 @@ export default function TrainingModuleTypes() {
   }, []);
 
   function load() {
+    setFailed(false);
     api
       .get<{ types: TrainingModuleType[] }>("/training-module-types")
       .then((res) => setTypes(res.types))
-      .catch(() => setError("Failed to load training types"));
+      .catch(() => setFailed(true));
   }
 
   function openCreate() {
@@ -84,16 +85,8 @@ export default function TrainingModuleTypes() {
     setDrawer("closed");
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!types)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
-  const filtered = types.filter((t) =>
+  const filtered = (types ?? []).filter((t) =>
     t.name.toLowerCase().includes(query.trim().toLowerCase())
   );
 
@@ -112,6 +105,16 @@ export default function TrainingModuleTypes() {
       />
 
       <div className="flex flex-col gap-2">
+        <ListStatus
+          what="training types"
+          loading={!types}
+          failed={failed}
+          onRetry={load}
+          shown={filtered.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd
+        />
         {filtered.map((t) => (
           <button
             key={t.id}
@@ -127,9 +130,6 @@ export default function TrainingModuleTypes() {
             <span className="font-medium">{t.name}</span>
           </button>
         ))}
-        {filtered.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No training types yet.</p>
-        )}
       </div>
 
       <Drawer

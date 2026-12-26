@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../hooks/useApi";
 import { useAuth } from "../context/AuthContext";
 import {
-  Spinner,
   Drawer,
   AddButton,
   DeleteButton,
@@ -10,6 +9,7 @@ import {
   BeltSwatch,
   BELT_COLOR_OPTIONS,
 } from "../components/ui";
+import { ListStatus } from "../components/ListStatus";
 
 interface Grade {
   id: number;
@@ -33,7 +33,7 @@ export default function Grades() {
   const { user } = useAuth();
   const isAdmin = !!user?.is_admin;
   const [grades, setGrades] = useState<Grade[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [drawer, setDrawer] = useState<"closed" | "create" | Grade>("closed");
   const [form, setForm] = useState(EMPTY_FORM);
 
@@ -43,10 +43,11 @@ export default function Grades() {
   }, []);
 
   function load() {
+    setFailed(false);
     api
       .get<{ grades: Grade[] }>("/grades")
       .then((res) => setGrades(res.grades))
-      .catch(() => setError("Failed to load grades"));
+      .catch(() => setFailed(true));
   }
 
   function openCreate() {
@@ -79,22 +80,14 @@ export default function Grades() {
     setDrawer("closed");
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!grades)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
-  const standard = grades
+  const standard = (grades ?? [])
     .filter((g) => g.club_id == null)
     .sort((a, b) => a.rank_order - b.rank_order);
   const kyu = standard.filter((g) => g.kind === "kyu");
   const dan = standard.filter((g) => g.kind === "dan");
 
-  const clubOverrides = grades.filter((g) => g.club_id != null);
+  const clubOverrides = (grades ?? []).filter((g) => g.club_id != null);
   const clubGroups = new Map<string, Grade[]>();
   for (const g of clubOverrides) {
     const key = g.club_name ?? "Club";
@@ -109,23 +102,36 @@ export default function Grades() {
         {isAdmin && <AddButton onClick={openCreate} />}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-stone-500">Kyu grades</h2>
-        <div className="flex flex-col gap-2">
-          {kyu.map((g) => (
-            <GradeRow key={g.id} grade={g} isAdmin={isAdmin} onOpen={() => setDrawer(g)} />
-          ))}
-        </div>
-      </div>
+      <ListStatus
+        what="grades"
+        loading={!grades}
+        failed={failed}
+        onRetry={load}
+        shown={grades?.length ?? 0}
+        canAdd={isAdmin}
+      />
 
-      <div className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold text-stone-500">Dan grades</h2>
+      {kyu.length > 0 && (
         <div className="flex flex-col gap-2">
-          {dan.map((g) => (
-            <GradeRow key={g.id} grade={g} isAdmin={isAdmin} onOpen={() => setDrawer(g)} />
-          ))}
+          <h2 className="text-sm font-semibold text-stone-500">Kyu grades</h2>
+          <div className="flex flex-col gap-2">
+            {kyu.map((g) => (
+              <GradeRow key={g.id} grade={g} isAdmin={isAdmin} onOpen={() => setDrawer(g)} />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
+
+      {dan.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h2 className="text-sm font-semibold text-stone-500">Dan grades</h2>
+          <div className="flex flex-col gap-2">
+            {dan.map((g) => (
+              <GradeRow key={g.id} grade={g} isAdmin={isAdmin} onOpen={() => setDrawer(g)} />
+            ))}
+          </div>
+        </div>
+      )}
 
       {clubGroups.size > 0 && (
         <div className="flex flex-col gap-3">
