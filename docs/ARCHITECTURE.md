@@ -2787,6 +2787,9 @@ that rests on it too.
   installed, not in the browser. `App.tsx`'s `Shell` component (the
   `<main>` wrapping every route that has the bottom tab nav) now adds
   `pt-[env(safe-area-inset-top)]` alongside its existing bottom padding;
+  `Drawer`, `Modal` and `Toast` (`ui.tsx`) and the player lie over
+  `Shell`, so each keeps clear of both edges itself
+  (`app/tests/local/panel-edges.spec.ts`).
   `Profile.tsx` and `FrontDoor.tsx`, which `Login.tsx` and `Register.tsx`
   open with (whose app it is, what the page is for, then the form), are
   rendered outside `Shell`, so they don't inherit that fix, and get the
