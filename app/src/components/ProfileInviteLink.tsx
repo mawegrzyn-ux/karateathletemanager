@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, useApi } from "../hooks/useApi";
-import { Spinner, Toast } from "./ui";
+import { AddToggle, FormSection } from "./FormSection";
+import { Picker } from "./Picker";
+import { ShareLink } from "./ShareLink";
+import { Field } from "./ui";
 
 interface Club {
   id: number;
@@ -35,42 +38,39 @@ export function ProfileInviteLink({
   const api = useApi();
   const [invite, setInvite] = useState<Invite | null | undefined>(undefined);
   const [forbidden, setForbidden] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const [clubs, setClubs] = useState<Club[]>([]);
   const [email, setEmail] = useState("");
   const [clubId, setClubId] = useState<number | null>(null);
-  const [clubQuery, setClubQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     setInvite(undefined);
     setForbidden(false);
+    setFailed(false);
     api
       .get<{ invite: Invite | null }>(endpoint)
       .then((res) => setInvite(res.invite))
       .catch((err) => {
         if (err instanceof ApiError && err.status === 403) setForbidden(true);
-        setInvite(null);
+        else setFailed(true);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endpoint]);
+  }, [endpoint, tries]);
 
   useEffect(() => {
-    if (!showClubPicker) return;
+    if (!showClubPicker || !inviting) return;
     api
       .get<{ clubs: Club[] }>("/public/clubs")
       .then((res) => setClubs(res.clubs))
       .catch(() => setClubs([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showClubPicker]);
+  }, [showClubPicker, inviting]);
 
   if (forbidden) return null;
-
-  function showToast(message: string) {
-    setToast(message);
-    setTimeout(() => setToast(null), 2500);
-  }
 
   async function generate(e: FormEvent) {
     e.preventDefault();
@@ -82,6 +82,7 @@ export function ProfileInviteLink({
         club_id: showClubPicker ? clubId : undefined,
       });
       setInvite(res.invite);
+      setInviting(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to generate link");
     } finally {
@@ -96,34 +97,23 @@ export function ProfileInviteLink({
     setClubId(null);
   }
 
-  function copyLink(url: string) {
-    navigator.clipboard
-      .writeText(url)
-      .then(() => showToast("Link copied"))
-      .catch(() => showToast("Couldn't copy link"));
-  }
-
-  const inviteUrl = invite
-    ? `${window.location.origin}/register?invite=${invite.token}`
-    : null;
-  const clubResults = clubs.filter((c) =>
-    c.name.toLowerCase().includes(clubQuery.trim().toLowerCase())
-  );
-
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
-      <span className="text-sm font-medium text-stone-600">
-        Invite to create account
-      </span>
-      <p className="text-sm text-stone-600">
-        Generate a link for this person to create their own login, already
-        linked to this profile{showClubPicker ? " and, optionally, a club" : ""}
-        . They're approved automatically.
-      </p>
-
-      {invite === undefined ? (
-        <Spinner />
-      ) : invite ? (
+    <FormSection
+      title="Own login"
+      loading={invite === undefined}
+      failed={failed}
+      onRetry={() => setTries((n) => n + 1)}
+      action={
+        !invite && (
+          <AddToggle
+            name="Invite to create account"
+            open={inviting}
+            onChange={setInviting}
+          />
+        )
+      }
+    >
+      {invite && (
         <>
           <p className="text-sm text-stone-600">
             Invited <strong>{invite.email}</strong>
@@ -134,86 +124,47 @@ export function ProfileInviteLink({
               </>
             )}
           </p>
-          <div className="flex gap-2">
-            <input
-              readOnly
-              value={inviteUrl ?? ""}
-              onFocus={(e) => e.target.select()}
-              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 text-sm"
-            />
-            <button
-              type="button"
-              onClick={() => copyLink(inviteUrl!)}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3 text-sm font-medium"
-            >
-              Copy
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={revoke}
-            className="min-h-[44px] rounded-xl border border-red-200 text-sm font-medium text-red-700"
-          >
-            Revoke
-          </button>
-        </>
-      ) : (
-        <form onSubmit={generate} className="flex flex-col gap-2">
-          <input
-            type="email"
-            required
-            placeholder="Email address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="min-h-[44px] rounded-xl border border-stone-300 bg-white px-3 text-sm"
+          <ShareLink
+            url={`${window.location.origin}/register?invite=${invite.token}`}
+            onRevoke={revoke}
           />
+        </>
+      )}
+      {!invite && inviting && (
+        <form onSubmit={generate} className="flex flex-col gap-4 pb-2">
+          <p className="text-sm text-stone-600">
+            Send them a link to create a login for this profile. They're
+            approved automatically.
+          </p>
+          <Field label="Email address">
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+            />
+          </Field>
           {showClubPicker && (
-            <div className="flex flex-col gap-1 rounded-xl bg-white p-2">
-              <span className="text-sm font-medium text-stone-600">
-                Club (optional)
-              </span>
-              <input
-                value={clubQuery}
-                onChange={(e) => setClubQuery(e.target.value)}
-                placeholder="Search clubs..."
-                className="min-h-[44px] rounded-xl border border-stone-300 px-3 text-sm"
-              />
-              <div className="flex max-h-36 flex-col gap-1 overflow-y-auto">
-                {clubResults.map((c) => {
-                  const selected = clubId === c.id;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => setClubId(selected ? null : c.id)}
-                      className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3 text-left text-sm ${
-                        selected
-                          ? "border-green-200 bg-green-50 text-green-800"
-                          : "border-stone-200"
-                      }`}
-                    >
-                      <span>{c.name}</span>
-                      <span>{selected ? "✓ Selected" : "Select"}</span>
-                    </button>
-                  );
-                })}
-                {clubResults.length === 0 && (
-                  <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
-                )}
-              </div>
-            </div>
+            <Picker
+              single
+              label="Club (optional)"
+              what="clubs"
+              options={clubs}
+              picked={clubId ? [clubId] : []}
+              onPick={(id, wasPicked) => setClubId(wasPicked ? null : id)}
+            />
           )}
           {error && <p className="text-sm text-red-700">{error}</p>}
           <button
             type="submit"
             disabled={submitting}
-            className="min-h-[44px] rounded-xl border border-stone-300 text-sm font-medium disabled:opacity-50"
+            className="min-h-[44px] rounded-full bg-red-600 font-medium text-white disabled:opacity-50"
           >
             {submitting ? "Generating..." : "Generate link"}
           </button>
         </form>
       )}
-      {toast && <Toast message={toast} />}
-    </div>
+    </FormSection>
   );
 }

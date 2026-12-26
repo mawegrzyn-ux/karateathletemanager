@@ -87,8 +87,27 @@ Don't invent a new layout per page; extend this one.
 Reusable pieces, all in `app/src/components/ui.tsx`: `Drawer`,
 `AddButton`, `DeleteButton`, `Field`, `Badge`, `Spinner`, `Modal`, `Toast`,
 `Avatar`, `MediaField`. Look at `app/src/pages/admin/Clubs.tsx` for the
-fullest example (it also has the sub-pattern for many-to-many membership
-pickers — see `MemberEditor` in that file).
+fullest example.
+
+## UI convention: long forms
+
+A form gets longer with every box in it, so only what can be typed in,
+picked or pressed has an edge. All of it is in
+`app/src/components/FormSection.tsx`:
+
+- The plain fields come first. Anything that holds records of its own
+  (squads, gradings, a link) is a `FormSection`: a thin line, a heading and
+  at most one button beside it (`AddToggle`, `SectionButton`), never a grey
+  panel. With nothing in it, it's one line.
+- Its records are `Rows` (a line between them, the first three if there are
+  more than four, then "Show all 10") of `ExpandingRow`, which opens in place.
+- `useRows` loads them, and `FormSection` says so when that fails.
+- What waits for an answer stands at the top (a club's pending members), and
+  isn't there when nothing waits.
+- `BesidePhoto` puts a person's photo beside their name, not above it.
+
+`app/tests/local/short-forms.spec.ts` keeps the club and athlete forms at
+about two screens.
 
 ## UI convention: photo/video upload
 
@@ -154,21 +173,26 @@ reversible one gets a row-level shortcut.
 ## UI convention: search-based membership pickers
 
 Any many-to-many assignment UI (e.g. the athlete/coach picker on a club's
-detail drawer — see `MemberEditor` in `app/src/pages/admin/Clubs.tsx`) is
-a single search box over the full option list, not a `<select>` dropdown
-and not a separate "current members" list:
+detail drawer) is the shared `Picker` (`app/src/components/Picker.tsx`), not
+a `<select>` dropdown and not a separate "current members" list:
 
+- Closed, it's a field that says who is picked ("Marcus Lee, Hana Sato").
+  It stays closed until it's tapped, and then the full option list opens
+  right under it.
 - A text input filters the option list by name as you type (substring,
-  case-insensitive); an empty query shows everyone.
+  case-insensitive); an empty query shows everyone. A list that fits on the
+  screen has none.
+- Those already picked stand first, in an order that doesn't change while
+  the list is open.
 - Every matching person appears in one scrollable result list. Already-
   assigned people are flagged in place ("✓ Added", tap to remove) rather
   than hidden or edited through a different control; not-yet-assigned
   people show "+ Add" (tap to add).
 - Same pattern for a **single-select** relationship (e.g. a club's one
-  optional association — see `AssociationPicker` in the same file):
-  identical search box + result list, but the currently-selected row
-  shows "✓ Selected" instead of "Added", and selecting a different row
-  replaces the selection rather than adding to it. Never use a `<select>`
+  optional association): `<Picker single>`, where the currently-selected
+  row shows "✓ Selected" instead of "Added", selecting a different row
+  replaces the selection rather than adding to it, and the list closes
+  again. Never use a `<select>`
   dropdown for this kind of assignment, single- or multi-select.
 
 ## UI convention: list filter search
@@ -231,7 +255,7 @@ active-filter count) that opens a `Drawer` ("Filter <list>"):
   type with an explicit "No type" bucket for records that don't have
   one. Each section header is an `<h2>` with the same classes as
   Schedule's own date-group headers (`text-sm font-semibold
-  text-stone-500`) so the global `h2` rule (Oswald, uppercase, tracked)
+  text-stone-600`) so the global `h2` rule (Oswald, uppercase, tracked)
   gives both an identical look. If rows elsewhere show a per-row type
   icon (see Training modules below), hide it while grouped — the section
   header's own icon already carries that context, so repeating it on

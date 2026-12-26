@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
 import { ListStatus } from "../../components/ListStatus";
+import { Picker } from "../../components/Picker";
 import {
   Drawer,
   AddButton,
@@ -115,8 +116,7 @@ export default function Associations() {
     setDrawer("closed");
   }
 
-  async function addAdmin(associationId: number, idValue: string) {
-    const id = Number(idValue);
+  async function addAdmin(associationId: number, id: number) {
     const current = admins[associationId] ?? [];
     if (current.includes(id)) return;
     const nextIds = [...current, id];
@@ -286,11 +286,17 @@ export default function Associations() {
             </Field>
 
             {isAdmin && (
-              <CoachAdminEditor
-                ids={admins[editing.id] ?? []}
-                options={allCoaches}
-                onAdd={(value) => addAdmin(editing.id, value)}
-                onRemove={(id) => removeAdmin(editing.id, id)}
+              <Picker
+                label="Coach admins"
+                what="coaches"
+                options={allCoaches.map((c) => ({
+                  id: c.id,
+                  name: `${c.first_name} ${c.last_name}`,
+                }))}
+                picked={admins[editing.id] ?? []}
+                onPick={(id, wasPicked) =>
+                  wasPicked ? removeAdmin(editing.id, id) : addAdmin(editing.id, id)
+                }
               />
             )}
 
@@ -303,63 +309,6 @@ export default function Associations() {
           </div>
         )}
       </Drawer>
-    </div>
-  );
-}
-
-function CoachAdminEditor({
-  ids,
-  options,
-  onAdd,
-  onRemove,
-}: {
-  ids: number[];
-  options: Person[];
-  onAdd: (value: string) => void;
-  onRemove: (id: number) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const results = options.filter((o) =>
-    `${o.first_name} ${o.last_name}`.toLowerCase().includes(q)
-  );
-
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">
-        Coach admins ({ids.length})
-      </span>
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search coaches..."
-        className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-      />
-      <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-        {results.map((o) => {
-          const added = ids.includes(o.id);
-          return (
-            <button
-              key={o.id}
-              type="button"
-              onClick={() => (added ? onRemove(o.id) : onAdd(String(o.id)))}
-              className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3 text-left ${
-                added
-                  ? "border-green-200 bg-green-50 text-green-800"
-                  : "border-stone-200"
-              }`}
-            >
-              <span>
-                {o.first_name} {o.last_name}
-              </span>
-              <span className="text-sm">{added ? "✓ Admin" : "+ Add"}</span>
-            </button>
-          );
-        })}
-        {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
-        )}
-      </div>
     </div>
   );
 }

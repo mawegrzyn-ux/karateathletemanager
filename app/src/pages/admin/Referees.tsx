@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
+import { BesidePhoto } from "../../components/FormSection";
 import { ListStatus } from "../../components/ListStatus";
 import {
   Drawer,
@@ -147,29 +148,34 @@ export default function Referees() {
         title="New referee"
       >
         <form onSubmit={createReferee} className="flex flex-col gap-4">
-          <MediaField
-            label="Photo"
-            kind="image"
-            value={createPhotoUrl}
-            onChange={setCreatePhotoUrl}
-            onError={showToast}
-          />
-          <Field label="First name">
-            <input
-              required
-              value={form.first_name}
-              onChange={(e) => setForm({ ...form, first_name: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <Field label="Last name">
-            <input
-              required
-              value={form.last_name}
-              onChange={(e) => setForm({ ...form, last_name: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
+          <BesidePhoto
+            photo={
+              <MediaField
+                label="Photo"
+                kind="image"
+                value={createPhotoUrl}
+                onChange={setCreatePhotoUrl}
+                onError={showToast}
+              />
+            }
+          >
+            <Field label="First name">
+              <input
+                required
+                value={form.first_name}
+                onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+              />
+            </Field>
+            <Field label="Last name">
+              <input
+                required
+                value={form.last_name}
+                onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+              />
+            </Field>
+          </BesidePhoto>
           <Field label="Email">
             <input
               type="email"
@@ -210,37 +216,42 @@ export default function Referees() {
       >
         {editing && (
           <div className="flex flex-col gap-4">
-            <MediaField
-              label="Photo"
-              kind="image"
-              value={editing.photo_url ?? ""}
-              onChange={(url) =>
-                updateReferee(editing.id, { photo_url: url || null })
+            <BesidePhoto
+              photo={
+                <MediaField
+                  label="Photo"
+                  kind="image"
+                  value={editing.photo_url ?? ""}
+                  onChange={(url) =>
+                    updateReferee(editing.id, { photo_url: url || null })
+                  }
+                  onError={showToast}
+                />
               }
-              onError={showToast}
-            />
-            <Field label="First name">
-              <input
-                defaultValue={editing.first_name}
-                onBlur={(e) => {
-                  if (e.target.value !== editing.first_name) {
-                    updateReferee(editing.id, { first_name: e.target.value });
-                  }
-                }}
-                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-              />
-            </Field>
-            <Field label="Last name">
-              <input
-                defaultValue={editing.last_name}
-                onBlur={(e) => {
-                  if (e.target.value !== editing.last_name) {
-                    updateReferee(editing.id, { last_name: e.target.value });
-                  }
-                }}
-                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-              />
-            </Field>
+            >
+              <Field label="First name">
+                <input
+                  defaultValue={editing.first_name}
+                  onBlur={(e) => {
+                    if (e.target.value !== editing.first_name) {
+                      updateReferee(editing.id, { first_name: e.target.value });
+                    }
+                  }}
+                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+                />
+              </Field>
+              <Field label="Last name">
+                <input
+                  defaultValue={editing.last_name}
+                  onBlur={(e) => {
+                    if (e.target.value !== editing.last_name) {
+                      updateReferee(editing.id, { last_name: e.target.value });
+                    }
+                  }}
+                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+                />
+              </Field>
+            </BesidePhoto>
             <Field label="Email">
               <input
                 defaultValue={editing.email ?? ""}
@@ -280,7 +291,7 @@ export default function Referees() {
               endpoint={`/admin/referees/${editing.id}/invite-link`}
               showClubPicker={false}
             />
-            <label className="flex items-center gap-2 text-sm text-stone-600">
+            <label className="flex min-h-[44px] items-center gap-3 border-t border-stone-200 pt-2">
               <input
                 type="checkbox"
                 checked={editing.is_active}
