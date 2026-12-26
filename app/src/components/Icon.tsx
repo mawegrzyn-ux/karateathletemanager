@@ -49,6 +49,7 @@ const PATHS = {
   stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
   box: <path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" />,
   wrench: <path d="M20.5 7.5a5 5 0 0 1-6.7 5.6L7 20l-3-3 6.9-6.8a5 5 0 0 1 5.6-6.7l-2.8 2.8 1.2 2.8 2.8 1.2z" />,
+  chevron: <path d="m6 9.5 6 6 6-6" />,
   trash: <path d="M4 6.5h16M9 6.5V4h6v2.5M6 6.5 7 21h10l1-14.5M10 11v6M14 11v6" />,
 } satisfies Record<string, ReactNode>;
 

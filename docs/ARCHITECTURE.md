@@ -999,7 +999,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   on, `filtered` modules are bucketed by `type_id` (an explicit "No type"
   bucket for `null`) into labeled sections instead of one flat list, each
   headed by an `<h2>` using the same classes as Schedule's own date-group
-  headers (`text-sm font-semibold text-stone-500`) so the global `h2`
+  headers (`text-sm font-semibold text-stone-600`) so the global `h2`
   rule (Oswald, uppercase, tracked) gives both an identical look. The
   list row itself also borrows Schedule's visual language when *not*
   grouped: `moduleIcon(m)` (or a generic 🏋️ fallback) sits in a segment
@@ -1039,8 +1039,8 @@ coach-run attendance) — this is personal athlete itinerary planning.
   the squads/groups routes in `clubs.js`). All three are edited inline in
   the club detail drawer in `admin/Clubs.tsx` (`ClubCollectionSection` for
   squads/groups — accordion rows, tap to expand into a name field +
-  `MemberEditor` + `DeleteButton`, "+ Add" reveals an inline create form
-  below the list, matching `CLAUDE.md`'s nested-line-items convention;
+  `MemberEditor` + `DeleteButton`, "+ Add" beside the heading reveals an
+  inline create form above the list, matching `CLAUDE.md`'s nested-line-items convention;
   `ClubVenuesSection` is the same accordion shape with name/address/notes
   fields instead of a membership picker) — there's also a standalone
   `admin/Venues.tsx` (list+drawer, admin-only route) for managing global
@@ -1138,9 +1138,8 @@ coach-run attendance) — this is personal athlete itinerary planning.
   a `ClubGradesSection` (same accordion shape as squads/groups/venues)
   for managing that club's override list. Athletes no longer pick a
   belt from a plain `<select>` — `Athletes.tsx`'s create/edit forms and
-  list rows use a `GradePicker` (search-box + single-select, matching
-  `CLAUDE.md`'s picker convention, with a `BeltSwatch` per result) bound
-  to `grade_id`. `belt_color` isn't a plain flat color for every grade —
+  list rows use the shared `Picker` (single-select, matching `CLAUDE.md`'s
+  picker convention, with a `BeltSwatch` per result) bound to `grade_id`. `belt_color` isn't a plain flat color for every grade —
   a few (early beginner grades some federations insert between two main
   colors, or brown-belt sub-ranks marked by stripe count) are a base
   color plus a contrasting stripe. `ui.tsx`'s `BELT_STRIPES` map flags
@@ -1173,8 +1172,8 @@ coach-run attendance) — this is personal athlete itinerary planning.
   single history entry (coach/admin) without reverting the athlete's
   current grade. `Athletes.tsx`'s edit drawer gained a
   `GradingHistorySection` — accordion rows (tap to expand into grading
-  body/examiner/next-due-date + `DeleteButton`), a `GradePicker` inside
-  an inline "+ Record grading" form (date, examiner, grading body,
+  body/examiner/next-due-date + `DeleteButton`), a grade `Picker` inside
+  an inline "Record grading" form (date, examiner, grading body,
   passed checkbox, next grade due). `AthleteSelfProfile.tsx` shows the
   same history read-only (no recording action) alongside the athlete's
   current grade.
@@ -2376,7 +2375,9 @@ can approve signups requesting *that* club without full admin access:
 by `isClubAdmin`) list/activate `status='pending'` users whose
 `requested_club_id` matches the club; approval verifies the request was
 actually for that club before running `activateUser`. Surfaced as a
-"Pending members" section in the club's detail drawer in `Clubs.tsx`.
+"Pending members" section at the top of the club's detail drawer in
+`Clubs.tsx`, only while someone is waiting. Someone approved there joins the
+drawer's own list of members too: the next change saves that whole list.
 
 ### Guardians
 
@@ -2427,8 +2428,8 @@ since many people register from the same link over time:
   exists) resolves a token to `{id, name}` only, 404 on an invalid/
   revoked/regenerated-away token.
 - Surfaced as a "Join link" section in the club's detail drawer
-  (`JoinLink` in `Clubs.tsx`, gated by the same `canSeePending` check
-  used for `PendingMembers`, right above it), showing the full URL
+  (`JoinLink` in `Clubs.tsx`, gated by the same `isClubAdmin` check
+  used for `PendingMembers`), showing the full URL
   (`${origin}/register?join=${token}`) with Copy/Regenerate/Revoke.
 - `Register.tsx` reads a `?join=` query param and, if present, resolves
   it via the public endpoint on mount. While resolving: a loading line;
@@ -2523,12 +2524,12 @@ copy and share themselves, not an actual sent email.
   unauthenticated, same reasoning as `publicJoin.js`) resolves a token to
   the invited profile's name, type, and club name (if any) — never
   exposing anything else about the profile.
-- Surfaced as an "Invite to create account" section (`ProfileInviteLink`,
+- Surfaced as an "Own login" section with "+ Invite" (`ProfileInviteLink`,
   a component shared across `Athletes.tsx`, `admin/Coaches.tsx`, and
   `admin/Referees.tsx` rather than three near-duplicates) near the bottom
-  of each profile's edit drawer — email input + (for athlete/coach only;
-  `showClubPicker={false}` for referees) a club search picker when no
-  invite is pending, or the link + Copy/Revoke once one exists. A 403
+  of each profile's edit drawer — "+ Invite" opens an email input + (for
+  athlete/coach only; `showClubPicker={false}` for referees) a club
+  `Picker` when no invite is pending, or the link + Copy/Revoke once one exists. A 403
   from its initial `GET` (not a club admin of any relevant club) makes
   the whole section render nothing, rather than showing a control that
   would just fail — there's no separate client-side permission
@@ -2647,7 +2648,7 @@ that rests on it too.
   coach/parent) it renders the same pills as before; tapping "Athlete"
   or "Coach" goes straight through if the user only has one profile of
   that kind, or opens a single-select search picker (same pattern as
-  `AssociationPicker`) if there's more than one. With only **one** role
+  `Picker`) if there's more than one. With only **one** role
   type but multiple profiles of it (e.g. two athlete profiles, no coach/
   parent role at all), the pills would never render — instead a single
   "Switch {role} profile" button opens that same picker directly, so a

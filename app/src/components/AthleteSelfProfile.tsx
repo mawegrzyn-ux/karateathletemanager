@@ -4,7 +4,8 @@ import { recordDateLabel } from "../utils/dates";
 import { LoadFailed } from "./ListStatus";
 import { Spinner, Avatar, BeltSwatch, DeleteButton } from "./ui";
 import { CompetitionResultsSection } from "./CompetitionResults";
-import { GuardianInviteLink } from "./GuardianInviteLink";
+import { FormSection, Rows, SectionButton, useRows } from "./FormSection";
+import { ShareLink, useSharedToken } from "./ShareLink";
 
 interface Guardian {
   id: number;
@@ -71,75 +72,108 @@ export function ReadOnlyField({
   );
 }
 
-// Who looks after an athlete, and the link that lets them in. Removing
-// someone ends that link too, so it's looked up again.
+// Who looks after an athlete, and the link that lets them in: registering a
+// new account with it, or pasting it into the profile they have. It works for
+// more than one guardian, until it's revoked or one of them is removed.
 export function Guardians({ athleteId }: { athleteId: number }) {
-  const [removals, setRemovals] = useState(0);
+  const api = useApi();
+  const { rows, setRows, failed, retry } = useRows<Guardian>(
+    `/athletes/${athleteId}/guardians`,
+    "guardians"
+  );
+  const link = useSharedToken(
+    `/athletes/${athleteId}/guardian-invite-link`,
+    "guardian_invite_token"
+  );
+
+  async function unlink(guardian: Guardian) {
+    await api.del(`/athletes/${athleteId}/guardians/${guardian.id}`);
+    setRows((prev) => (prev ? prev.filter((g) => g.id !== guardian.id) : prev));
+    link.reload();
+  }
+
+  // Not for someone who may not hand out the link, unless there's a guardian.
+  if (link.refused && !rows?.length) return null;
+  const broken = failed || (link.failed && !link.refused);
+
   return (
-    <>
-      <LinkedGuardians
-        athleteId={athleteId}
-        onRemoved={() => setRemovals((n) => n + 1)}
-      />
-      <GuardianInviteLink
-        key={removals}
-        endpoint={`/athletes/${athleteId}/guardian-invite-link`}
-      />
-    </>
+    <FormSection
+      title="Guardians"
+      count={rows?.length}
+      loading={rows === null || link.loading}
+      failed={broken}
+      onRetry={() => {
+        retry();
+        link.reload();
+      }}
+      action={
+        !link.refused &&
+        !link.token && (
+          <SectionButton onClick={link.generate}>Generate link</SectionButton>
+        )
+      }
+    >
+      <Rows>
+        {rows?.map((g) => {
+          const name =
+            g.first_name || g.last_name
+              ? `${g.first_name ?? ""} ${g.last_name ?? ""}`.trim()
+              : g.email;
+          return (
+            <div
+              key={g.id}
+              className="flex min-h-[44px] items-center justify-between gap-2"
+            >
+              <span className="min-w-0 break-words">{name}</span>
+              <DeleteButton
+                onClick={() => unlink(g)}
+                itemLabel={name}
+                label="Unlink"
+                iconOnly
+              />
+            </div>
+          );
+        })}
+      </Rows>
+      {!link.refused && (
+        <p className="text-sm text-stone-600">
+          {link.token
+            ? "Anyone with this link gets full access to this profile. It works for more than one guardian."
+            : "A guardian, such as a parent, gets full access to this profile."}
+        </p>
+      )}
+      {link.token && (
+        <ShareLink
+          url={`${window.location.origin}/register?guardian=${link.token}`}
+          onRegenerate={link.generate}
+          onRevoke={link.revoke}
+        />
+      )}
+    </FormSection>
   );
 }
 
-function LinkedGuardians({
-  athleteId,
-  onRemoved,
+// One grading on a row: the belt, the grade and when.
+export function GradingSummary({
+  grading,
+  grade,
 }: {
-  athleteId: number;
-  onRemoved: () => void;
+  grading: { passed: boolean; graded_at: string };
+  grade?: { name: string; belt_color: string };
 }) {
-  const api = useApi();
-  const [guardians, setGuardians] = useState<Guardian[] | null>(null);
-
-  useEffect(() => {
-    api
-      .get<{ guardians: Guardian[] }>(`/athletes/${athleteId}/guardians`)
-      .then((res) => setGuardians(res.guardians))
-      .catch(() => setGuardians([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [athleteId]);
-
-  async function handleUnlink(guardian: Guardian) {
-    await api.del(`/athletes/${athleteId}/guardians/${guardian.id}`);
-    setGuardians((prev) =>
-      prev ? prev.filter((g) => g.id !== guardian.id) : prev
-    );
-    onRemoved();
-  }
-
-  if (!guardians || guardians.length === 0) return null;
-
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
-      <span className="text-sm font-medium text-stone-900">
-        Linked guardians
+    <>
+      <span className="flex items-center gap-2">
+        {grade && <BeltSwatch color={grade.belt_color} />}
+        <span className={grading.passed ? "" : "text-red-700"}>
+          {grade?.name ?? "Unknown grade"}
+          {!grading.passed && " (not passed)"}
+        </span>
       </span>
-      {guardians.map((g) => {
-        const name =
-          g.first_name || g.last_name
-            ? `${g.first_name ?? ""} ${g.last_name ?? ""}`.trim()
-            : g.email;
-        return (
-          <div key={g.id} className="flex items-center justify-between gap-2">
-            <span className="text-sm text-stone-600">{name}</span>
-            <DeleteButton
-              onClick={() => handleUnlink(g)}
-              itemLabel={name}
-              label="Unlink"
-              iconOnly
-            />
-          </div>
-        );
-      })}
-    </div>
+      <span className="ml-3 shrink-0 text-sm text-stone-600">
+        {recordDateLabel(grading.graded_at)}
+      </span>
+    </>
   );
 }
 
@@ -240,33 +274,21 @@ export function AthleteSelfProfile({ athleteId }: { athleteId: number }) {
       />
 
       {gradings.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-stone-900">
-            Grading history
-          </span>
-          <div className="flex flex-col gap-1">
-            {gradings.map((g) => {
-              const grade = grades.find((gr) => gr.id === g.grade_id);
-              return (
-                <div
-                  key={g.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2"
-                >
-                  <span className="flex items-center gap-2">
-                    {grade && <BeltSwatch color={grade.belt_color} />}
-                    <span className={g.passed ? "" : "text-red-700"}>
-                      {grade?.name ?? "Unknown grade"}
-                      {!g.passed && " (not passed)"}
-                    </span>
-                  </span>
-                  <span className="ml-3 shrink-0 text-sm text-stone-600">
-                    {recordDateLabel(g.graded_at)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <FormSection title="Grading history" count={gradings.length}>
+          <Rows>
+            {gradings.map((g) => (
+              <div
+                key={g.id}
+                className="flex min-h-[44px] items-center justify-between"
+              >
+                <GradingSummary
+                  grading={g}
+                  grade={grades.find((gr) => gr.id === g.grade_id)}
+                />
+              </div>
+            ))}
+          </Rows>
+        </FormSection>
       )}
 
       <CompetitionResultsSection athleteId={athlete.id} />

@@ -22,6 +22,7 @@ test("a club admin taken off and put back is an ordinary coach", async ({
   await page.goto(`${app.url}/admin/clubs`);
   await page.getByRole("button", { name: "Test club" }).click();
 
+  await page.getByRole("button", { name: /^Coaches/ }).click();
   const hana = page.getByRole("button", { name: /^Hana Test/ });
   const star = page.getByRole("button", { name: /^[★☆]$/ });
   await hana.click();

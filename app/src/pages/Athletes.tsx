@@ -4,7 +4,6 @@ import { useApi } from "../hooks/useApi";
 import { recordDateLabel } from "../utils/dates";
 import { useAuth } from "../context/AuthContext";
 import {
-  Spinner,
   Drawer,
   AddButton,
   DeleteButton,
@@ -14,8 +13,21 @@ import {
   BeltSwatch,
   BeltEnd,
 } from "../components/ui";
+import {
+  AddToggle,
+  BesidePhoto,
+  ExpandingRow,
+  FormSection,
+  Rows,
+  useRows,
+} from "../components/FormSection";
 import { ListStatus } from "../components/ListStatus";
-import { AthleteSelfProfile, Guardians } from "../components/AthleteSelfProfile";
+import { Picker } from "../components/Picker";
+import {
+  AthleteSelfProfile,
+  GradingSummary,
+  Guardians,
+} from "../components/AthleteSelfProfile";
 import { CompetitionResultsSection } from "../components/CompetitionResults";
 import { ProfileInviteLink } from "../components/ProfileInviteLink";
 
@@ -283,33 +295,43 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
         title="New athlete"
       >
         <form onSubmit={createAthlete} className="flex flex-col gap-4">
-          <MediaField
-            label="Photo"
-            kind="image"
-            value={createPhotoUrl}
-            onChange={setCreatePhotoUrl}
-            onError={showToast}
-          />
-          <Field label="First name">
-            <input
-              required
-              value={form.first_name}
-              onChange={(e) => setForm({ ...form, first_name: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <Field label="Last name">
-            <input
-              required
-              value={form.last_name}
-              onChange={(e) => setForm({ ...form, last_name: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <GradePicker
-            selectedId={form.grade_id}
-            options={grades}
-            onSelect={(id) => setForm({ ...form, grade_id: id })}
+          <BesidePhoto
+            photo={
+              <MediaField
+                label="Photo"
+                kind="image"
+                value={createPhotoUrl}
+                onChange={setCreatePhotoUrl}
+                onError={showToast}
+              />
+            }
+          >
+            <Field label="First name">
+              <input
+                required
+                value={form.first_name}
+                onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+              />
+            </Field>
+            <Field label="Last name">
+              <input
+                required
+                value={form.last_name}
+                onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+              />
+            </Field>
+          </BesidePhoto>
+          <Picker
+            single
+            label="Grade"
+            what="grades"
+            options={gradeOptions(grades)}
+            picked={form.grade_id ? [form.grade_id] : []}
+            onPick={(id, wasPicked) =>
+              setForm({ ...form, grade_id: wasPicked ? null : id })
+            }
           />
           <Field label="Date of birth">
             <input
@@ -379,41 +401,51 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
       >
         {editing && (
           <div className="flex flex-col gap-4">
-            <MediaField
-              label="Photo"
-              kind="image"
-              value={editing.photo_url ?? ""}
-              onChange={(url) =>
-                updateAthlete(editing.id, { photo_url: url || null })
+            <BesidePhoto
+              photo={
+                <MediaField
+                  label="Photo"
+                  kind="image"
+                  value={editing.photo_url ?? ""}
+                  onChange={(url) =>
+                    updateAthlete(editing.id, { photo_url: url || null })
+                  }
+                  onError={showToast}
+                />
               }
-              onError={showToast}
-            />
-            <Field label="First name">
-              <input
-                defaultValue={editing.first_name}
-                onBlur={(e) => {
-                  if (e.target.value !== editing.first_name) {
-                    updateAthlete(editing.id, { first_name: e.target.value });
-                  }
-                }}
-                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-              />
-            </Field>
-            <Field label="Last name">
-              <input
-                defaultValue={editing.last_name}
-                onBlur={(e) => {
-                  if (e.target.value !== editing.last_name) {
-                    updateAthlete(editing.id, { last_name: e.target.value });
-                  }
-                }}
-                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-              />
-            </Field>
-            <GradePicker
-              selectedId={editing.grade_id}
-              options={grades}
-              onSelect={(id) => updateAthlete(editing.id, { grade_id: id })}
+            >
+              <Field label="First name">
+                <input
+                  defaultValue={editing.first_name}
+                  onBlur={(e) => {
+                    if (e.target.value !== editing.first_name) {
+                      updateAthlete(editing.id, { first_name: e.target.value });
+                    }
+                  }}
+                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+                />
+              </Field>
+              <Field label="Last name">
+                <input
+                  defaultValue={editing.last_name}
+                  onBlur={(e) => {
+                    if (e.target.value !== editing.last_name) {
+                      updateAthlete(editing.id, { last_name: e.target.value });
+                    }
+                  }}
+                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+                />
+              </Field>
+            </BesidePhoto>
+            <Picker
+              single
+              label="Grade"
+              what="grades"
+              options={gradeOptions(grades)}
+              picked={editing.grade_id ? [editing.grade_id] : []}
+              onPick={(id, wasPicked) =>
+                updateAthlete(editing.id, { grade_id: wasPicked ? null : id })
+              }
             />
             <Field label="Date of birth">
               <input
@@ -488,11 +520,15 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
                 className="rounded-xl border border-stone-300 px-3 py-2"
               />
             </Field>
-            <StylePicker
-              ids={editingStyleIds}
+            <Picker
+              label="Styles"
               options={styles}
-              onAdd={(id) => addStyle(editing.id, id)}
-              onRemove={(id) => removeStyle(editing.id, id)}
+              picked={editingStyleIds}
+              onPick={(id, wasPicked) =>
+                wasPicked
+                  ? removeStyle(editing.id, id)
+                  : addStyle(editing.id, id)
+              }
             />
             <GradingHistorySection athleteId={editing.id} grades={grades} />
             <CompetitionResultsSection athleteId={editing.id} />
@@ -507,7 +543,7 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
               showClubPicker
             />
             <Guardians athleteId={editing.id} />
-            <label className="flex items-center gap-2 text-sm text-stone-600">
+            <label className="flex min-h-[44px] items-center gap-3 border-t border-stone-200 pt-2">
               <input
                 type="checkbox"
                 checked={editing.is_active}
@@ -562,112 +598,12 @@ function AthleteThumb({ name, url }: { name: string; url?: string | null }) {
   );
 }
 
-function StylePicker({
-  ids,
-  options,
-  onAdd,
-  onRemove,
-}: {
-  ids: number[];
-  options: KarateStyle[];
-  onAdd: (id: number) => void;
-  onRemove: (id: number) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const results = options.filter((o) => o.name.toLowerCase().includes(q));
-
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">
-        Styles ({ids.length})
-      </span>
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search styles..."
-        className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-      />
-      <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-        {results.map((o) => {
-          const added = ids.includes(o.id);
-          return (
-            <button
-              key={o.id}
-              type="button"
-              onClick={() => (added ? onRemove(o.id) : onAdd(o.id))}
-              className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3 text-left ${
-                added
-                  ? "border-green-200 bg-green-50 text-green-800"
-                  : "border-stone-200"
-              }`}
-            >
-              <span>{o.name}</span>
-              <span className="text-sm">{added ? "✓ Added" : "+ Add"}</span>
-            </button>
-          );
-        })}
-        {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function GradePicker({
-  selectedId,
-  options,
-  onSelect,
-}: {
-  selectedId: number | null;
-  options: Grade[];
-  onSelect: (id: number | null) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const results = options.filter((o) => o.name.toLowerCase().includes(q));
-
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">Grade</span>
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search grades..."
-        className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-      />
-      <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-        {results.map((o) => {
-          const selected = selectedId === o.id;
-          return (
-            <button
-              key={o.id}
-              type="button"
-              onClick={() => onSelect(selected ? null : o.id)}
-              className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3 text-left ${
-                selected
-                  ? "border-green-200 bg-green-50 text-green-800"
-                  : "border-stone-200"
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <BeltSwatch color={o.belt_color} />
-                {o.name}
-                {o.club_name ? ` (${o.club_name})` : ""}
-              </span>
-              <span className="text-sm">
-                {selected ? "✓ Selected" : "Select"}
-              </span>
-            </button>
-          );
-        })}
-        {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
-        )}
-      </div>
-    </div>
-  );
+function gradeOptions(grades: Grade[]) {
+  return grades.map((g) => ({
+    id: g.id,
+    name: g.club_name ? `${g.name} (${g.club_name})` : g.name,
+    lead: <BeltSwatch color={g.belt_color} />,
+  }));
 }
 
 const EMPTY_GRADING_FORM = {
@@ -687,22 +623,16 @@ function GradingHistorySection({
   grades: Grade[];
 }) {
   const api = useApi();
-  const [gradings, setGradings] = useState<Grading[] | null>(null);
+  const {
+    rows: gradings,
+    setRows: setGradings,
+    failed,
+    refused,
+    retry,
+  } = useRows<Grading>(`/athletes/${athleteId}/gradings`, "gradings");
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState(EMPTY_GRADING_FORM);
-
-  useEffect(() => {
-    setGradings(null);
-    setExpandedId(null);
-    setAdding(false);
-    setForm(EMPTY_GRADING_FORM);
-    api
-      .get<{ gradings: Grading[] }>(`/athletes/${athleteId}/gradings`)
-      .then((res) => setGradings(res.gradings))
-      .catch(() => setGradings([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [athleteId]);
 
   async function record() {
     if (!form.grade_id) return;
@@ -728,143 +658,115 @@ function GradingHistorySection({
     setExpandedId((prev) => (prev === id ? null : prev));
   }
 
+  if (refused) return null;
+
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">
-        Grading history ({gradings?.length ?? 0})
-      </span>
-      {gradings === null ? (
-        <Spinner />
-      ) : (
-        <div className="flex flex-col gap-1">
-          {gradings.map((g) => {
-            const grade = grades.find((gr) => gr.id === g.grade_id);
-            const expanded = expandedId === g.id;
-            return (
-              <div
-                key={g.id}
-                className="rounded-xl border border-stone-200 bg-white"
-              >
-                <button
-                  type="button"
-                  onClick={() => setExpandedId(expanded ? null : g.id)}
-                  className="flex min-h-[44px] w-full items-center justify-between px-3 text-left"
-                >
-                  <span className="flex items-center gap-2">
-                    {grade && <BeltSwatch color={grade.belt_color} />}
-                    <span className={g.passed ? "" : "text-red-700"}>
-                      {grade?.name ?? "Unknown grade"}
-                      {!g.passed && " (not passed)"}
-                    </span>
-                  </span>
-                  <span className="ml-3 shrink-0 text-sm text-stone-600">
-                    {recordDateLabel(g.graded_at)}
-                  </span>
-                </button>
-                {expanded && (
-                  <div className="flex flex-col gap-2 border-t border-stone-100 p-3 text-sm text-stone-600">
-                    {g.grading_body && <p>Grading body: {g.grading_body}</p>}
-                    {g.examiner && <p>Examiner: {g.examiner}</p>}
-                    {g.next_grade_due && (
-                      <p>Next grade due: {recordDateLabel(g.next_grade_due)}</p>
-                    )}
-                    <DeleteButton
-                      onClick={() => remove(g.id)}
-                      itemLabel={`this grading (${grade?.name ?? "grade"})`}
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          {gradings.length === 0 && !adding && (
-            <p className="px-1 py-2 text-sm text-stone-600">
-              No gradings recorded yet.
-            </p>
-          )}
-          {adding ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-3">
-              <GradePicker
-                selectedId={form.grade_id}
-                options={grades}
-                onSelect={(id) => setForm({ ...form, grade_id: id })}
-              />
-              <Field label="Date">
-                <input
-                  type="date"
-                  value={form.graded_at}
-                  onChange={(e) =>
-                    setForm({ ...form, graded_at: e.target.value })
-                  }
-                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-                />
-              </Field>
-              <Field label="Grading body">
-                <input
-                  value={form.grading_body}
-                  onChange={(e) =>
-                    setForm({ ...form, grading_body: e.target.value })
-                  }
-                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-                />
-              </Field>
-              <Field label="Examiner">
-                <input
-                  value={form.examiner}
-                  onChange={(e) =>
-                    setForm({ ...form, examiner: e.target.value })
-                  }
-                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-                />
-              </Field>
-              <label className="flex items-center gap-2 text-sm text-stone-600">
-                <input
-                  type="checkbox"
-                  checked={form.passed}
-                  onChange={(e) =>
-                    setForm({ ...form, passed: e.target.checked })
-                  }
-                />
-                Passed
-              </label>
-              <Field label="Next grade due">
-                <input
-                  type="date"
-                  value={form.next_grade_due}
-                  onChange={(e) =>
-                    setForm({ ...form, next_grade_due: e.target.value })
-                  }
-                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-                />
-              </Field>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAdding(false)}
-                  className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={record}
-                  className="min-h-[44px] flex-1 rounded-full bg-red-600 font-medium text-white"
-                >
-                  Record
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className="min-h-[44px] rounded-xl border border-dashed border-stone-300 text-sm font-medium text-stone-600"
-            >
-              + Record grading
-            </button>
-          )}
+    <FormSection
+      title="Grading history"
+      count={gradings?.length}
+      loading={gradings === null}
+      failed={failed}
+      onRetry={retry}
+      action={
+        <AddToggle name="Record grading" open={adding} onChange={setAdding} />
+      }
+    >
+      {adding && (
+        <div className="flex flex-col gap-4 pb-2">
+          <Picker
+            single
+            label="Grade"
+            what="grades"
+            options={gradeOptions(grades)}
+            picked={form.grade_id ? [form.grade_id] : []}
+            onPick={(id, wasPicked) =>
+              setForm({ ...form, grade_id: wasPicked ? null : id })
+            }
+          />
+          <Field label="Date">
+            <input
+              type="date"
+              value={form.graded_at}
+              onChange={(e) =>
+                setForm({ ...form, graded_at: e.target.value })
+              }
+              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+            />
+          </Field>
+          <Field label="Grading body">
+            <input
+              value={form.grading_body}
+              onChange={(e) =>
+                setForm({ ...form, grading_body: e.target.value })
+              }
+              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+            />
+          </Field>
+          <Field label="Examiner">
+            <input
+              value={form.examiner}
+              onChange={(e) =>
+                setForm({ ...form, examiner: e.target.value })
+              }
+              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+            />
+          </Field>
+          <label className="flex items-center gap-2 text-sm text-stone-600">
+            <input
+              type="checkbox"
+              checked={form.passed}
+              onChange={(e) =>
+                setForm({ ...form, passed: e.target.checked })
+              }
+            />
+            Passed
+          </label>
+          <Field label="Next grade due">
+            <input
+              type="date"
+              value={form.next_grade_due}
+              onChange={(e) =>
+                setForm({ ...form, next_grade_due: e.target.value })
+              }
+              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+            />
+          </Field>
+          <button
+            type="button"
+            onClick={record}
+            className="min-h-[44px] rounded-full bg-red-600 font-medium text-white"
+          >
+            Record
+          </button>
         </div>
       )}
-    </div>
+      <Rows>
+        {gradings?.map((g) => {
+          const grade = grades.find((gr) => gr.id === g.grade_id);
+          return (
+            <ExpandingRow
+              key={g.id}
+              open={expandedId === g.id}
+              onToggle={() => setExpandedId(expandedId === g.id ? null : g.id)}
+              face={<GradingSummary grading={g} grade={grade} />}
+            >
+              {(g.grading_body || g.examiner || g.next_grade_due) && (
+                <div className="flex flex-col gap-2 text-sm text-stone-600">
+                  {g.grading_body && <p>Grading body: {g.grading_body}</p>}
+                  {g.examiner && <p>Examiner: {g.examiner}</p>}
+                  {g.next_grade_due && (
+                    <p>Next grade due: {recordDateLabel(g.next_grade_due)}</p>
+                  )}
+                </div>
+              )}
+              <DeleteButton
+                onClick={() => remove(g.id)}
+                itemLabel={`this grading (${grade?.name ?? "grade"})`}
+              />
+            </ExpandingRow>
+          );
+        })}
+      </Rows>
+    </FormSection>
   );
 }

@@ -1,0 +1,149 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Icon } from "./Icon";
+
+export interface PickerOption {
+  id: number;
+  name: string;
+  // Goes before the name, like a belt.
+  lead?: ReactNode;
+  // Goes after the name while the picker is closed, like a club admin's star.
+  mark?: string;
+}
+
+// Fewer than this fit on a screen, and need no search box.
+const SEARCH_FROM = 9;
+
+// Picks one or many out of a list. Closed it's a field that says what is
+// picked; a tap opens the list under it. One is picked and it closes again,
+// many are ticked on and off until the next tap on the field.
+export function Picker({
+  label,
+  what = label.toLowerCase(),
+  options,
+  picked,
+  onPick,
+  single = false,
+  beside,
+}: {
+  label: string;
+  // The options in the plural, for the search box.
+  what?: string;
+  options: PickerOption[];
+  picked: number[];
+  // Tapped: put on, or taken off if it was on.
+  onPick: (id: number, wasPicked: boolean) => void;
+  single?: boolean;
+  // A second control on the row of someone picked.
+  beside?: (id: number) => ReactNode;
+}) {
+  const id = useId();
+  const field = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  // While it's open: who was picked when it opened. They stand first, and
+  // stay there, so that no row moves under a finger.
+  const [firstUp, setFirstUp] = useState<number[] | null>(null);
+  const [query, setQuery] = useState("");
+  const open = firstUp !== null;
+
+  useEffect(() => {
+    if (open) list.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [open]);
+
+  function toggle() {
+    setQuery("");
+    setFirstUp(open ? null : picked);
+  }
+
+  function pick(option: PickerOption) {
+    onPick(option.id, picked.includes(option.id));
+    if (!single) return;
+    toggle();
+    field.current?.focus();
+  }
+
+  const chosen = options.filter((o) => picked.includes(o.id));
+  const q = query.trim().toLowerCase();
+  const rank = (o: PickerOption) => (firstUp?.includes(o.id) ? 0 : 1);
+  const results = options
+    .filter((o) => o.name.toLowerCase().includes(q))
+    .sort((a, b) => rank(a) - rank(b));
+
+  return (
+    <div className="flex flex-col gap-1">
+      <span id={`${id}-label`} className="text-sm font-medium text-stone-900">
+        {label}
+        {!single && ` (${chosen.length})`}
+      </span>
+      <div className="overflow-hidden rounded-xl border border-stone-300 bg-white">
+        <button
+          ref={field}
+          type="button"
+          id={`${id}-field`}
+          aria-labelledby={`${id}-label ${id}-field`}
+          aria-expanded={open}
+          onClick={toggle}
+          className="flex min-h-[44px] w-full items-center gap-2 px-3 text-left -outline-offset-2"
+        >
+          {single && chosen[0]?.lead}
+          <span className={`flex-1 truncate ${chosen.length ? "" : "text-stone-600"}`}>
+            {chosen.map((o) => o.name + (o.mark ?? "")).join(", ") || "None"}
+          </span>
+          <Icon
+            name="chevron"
+            size={20}
+            className={`text-stone-600 ${open ? "rotate-180" : ""}`}
+          />
+        </button>
+        {open && (
+          <div ref={list} className="border-t border-stone-200">
+            {options.length >= SEARCH_FROM && (
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={`Search ${what}...`}
+                className="min-h-[44px] w-full border-b border-stone-200 px-3 -outline-offset-2"
+              />
+            )}
+            <div className="flex max-h-64 flex-col divide-y divide-stone-200 overflow-y-auto">
+              {results.map((o) => {
+                const on = picked.includes(o.id);
+                return (
+                  <div
+                    key={o.id}
+                    className={`flex items-center gap-1 px-3 ${
+                      on ? "bg-green-50 text-green-800" : ""
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => pick(o)}
+                      className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-3 text-left"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        {o.lead}
+                        <span className="min-w-0 break-words">{o.name}</span>
+                      </span>
+                      <span className="shrink-0 text-sm">
+                        {single
+                          ? on
+                            ? "✓ Selected"
+                            : "Select"
+                          : on
+                            ? "✓ Added"
+                            : "+ Add"}
+                      </span>
+                    </button>
+                    {on && beside?.(o.id)}
+                  </div>
+                );
+              })}
+              {results.length === 0 && (
+                <p className="px-3 py-3 text-sm text-stone-600">No matches.</p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

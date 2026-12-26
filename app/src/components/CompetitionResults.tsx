@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { useApi } from "../hooks/useApi";
 import { useAuth } from "../context/AuthContext";
+import {
+  AddToggle,
+  ExpandingRow,
+  FormSection,
+  Rows,
+  useRows,
+} from "./FormSection";
 import { Spinner, Field, DeleteButton } from "./ui";
 import { recordDateLabel } from "../utils/dates";
 
@@ -129,22 +136,19 @@ export function ResultSummary({ result }: { result: CompetitionResult }) {
 // permission-appropriate and the component doesn't gate anything itself.
 export function CompetitionResultsSection({ athleteId }: { athleteId: number }) {
   const api = useApi();
-  const [results, setResults] = useState<CompetitionResult[] | null>(null);
+  const {
+    rows: results,
+    setRows: setResults,
+    failed,
+    refused,
+    retry,
+  } = useRows<CompetitionResult>(
+    `/athletes/${athleteId}/competition-results`,
+    "results"
+  );
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState(EMPTY_RESULT_FORM);
-
-  useEffect(() => {
-    setResults(null);
-    setExpandedId(null);
-    setAdding(false);
-    setForm(EMPTY_RESULT_FORM);
-    api
-      .get<{ results: CompetitionResult[] }>(`/athletes/${athleteId}/competition-results`)
-      .then((res) => setResults(res.results))
-      .catch(() => setResults([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [athleteId]);
 
   async function record() {
     if (!form.competition_name.trim() || !form.competition_date) return;
@@ -163,76 +167,53 @@ export function CompetitionResultsSection({ athleteId }: { athleteId: number }) 
     setExpandedId((prev) => (prev === id ? null : prev));
   }
 
+  if (refused) return null;
+
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">
-        Competition results ({results?.length ?? 0})
-      </span>
-      {results === null ? (
-        <Spinner />
-      ) : (
-        <div className="flex flex-col gap-1">
-          {results.map((r) => {
-            const expanded = expandedId === r.id;
-            return (
-              <div key={r.id} className="rounded-xl border border-stone-200 bg-white">
-                <button
-                  type="button"
-                  onClick={() => setExpandedId(expanded ? null : r.id)}
-                  className="flex min-h-[44px] w-full items-center justify-between px-3 text-left"
-                >
-                  <ResultSummary result={r} />
-                </button>
-                {expanded && (
-                  <div className="flex flex-col gap-2 border-t border-stone-100 p-3 text-sm text-stone-600">
-                    {r.location && <p>Location: {r.location}</p>}
-                    {r.notes && <p>{r.notes}</p>}
-                    <DeleteButton
-                      onClick={() => remove(r.id)}
-                      itemLabel={`this result (${r.competition_name})`}
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          {results.length === 0 && !adding && (
-            <p className="px-1 py-2 text-sm text-stone-600">
-              No competition results recorded yet.
-            </p>
-          )}
-          {adding ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-3">
-              <ResultFields form={form} setForm={setForm} />
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAdding(false)}
-                  className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={record}
-                  className="min-h-[44px] flex-1 rounded-full bg-red-600 font-medium text-white"
-                >
-                  Record
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className="min-h-[44px] rounded-xl border border-dashed border-stone-300 text-sm font-medium text-stone-600"
-            >
-              + Record result
-            </button>
-          )}
+    <FormSection
+      title="Competition results"
+      count={results?.length}
+      loading={results === null}
+      failed={failed}
+      onRetry={retry}
+      action={
+        <AddToggle name="Record result" open={adding} onChange={setAdding} />
+      }
+    >
+      {adding && (
+        <div className="flex flex-col gap-4 pb-2">
+          <ResultFields form={form} setForm={setForm} />
+          <button
+            type="button"
+            onClick={record}
+            className="min-h-[44px] rounded-full bg-red-600 font-medium text-white"
+          >
+            Record
+          </button>
         </div>
       )}
-    </div>
+      <Rows>
+        {results?.map((r) => (
+          <ExpandingRow
+            key={r.id}
+            open={expandedId === r.id}
+            onToggle={() => setExpandedId(expandedId === r.id ? null : r.id)}
+            face={<ResultSummary result={r} />}
+          >
+            {(r.location || r.notes) && (
+              <div className="flex flex-col gap-2 text-sm text-stone-600">
+                {r.location && <p>Location: {r.location}</p>}
+                {r.notes && <p>{r.notes}</p>}
+              </div>
+            )}
+            <DeleteButton
+              onClick={() => remove(r.id)}
+              itemLabel={`this result (${r.competition_name})`}
+            />
+          </ExpandingRow>
+        ))}
+      </Rows>
+    </FormSection>
   );
 }
 

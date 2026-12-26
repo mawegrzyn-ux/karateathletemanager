@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
+import { BesidePhoto } from "../../components/FormSection";
 import { ListStatus } from "../../components/ListStatus";
+import { Picker } from "../../components/Picker";
 import {
   Drawer,
   AddButton,
@@ -200,29 +202,34 @@ export default function Coaches() {
         title="New coach"
       >
         <form onSubmit={createCoach} className="flex flex-col gap-4">
-          <MediaField
-            label="Photo"
-            kind="image"
-            value={createPhotoUrl}
-            onChange={setCreatePhotoUrl}
-            onError={showToast}
-          />
-          <Field label="First name">
-            <input
-              required
-              value={form.first_name}
-              onChange={(e) => setForm({ ...form, first_name: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <Field label="Last name">
-            <input
-              required
-              value={form.last_name}
-              onChange={(e) => setForm({ ...form, last_name: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
+          <BesidePhoto
+            photo={
+              <MediaField
+                label="Photo"
+                kind="image"
+                value={createPhotoUrl}
+                onChange={setCreatePhotoUrl}
+                onError={showToast}
+              />
+            }
+          >
+            <Field label="First name">
+              <input
+                required
+                value={form.first_name}
+                onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+              />
+            </Field>
+            <Field label="Last name">
+              <input
+                required
+                value={form.last_name}
+                onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+              />
+            </Field>
+          </BesidePhoto>
           <Field label="Role">
             <select
               value={form.role}
@@ -276,37 +283,42 @@ export default function Coaches() {
       >
         {editing && (
           <div className="flex flex-col gap-4">
-            <MediaField
-              label="Photo"
-              kind="image"
-              value={editing.photo_url ?? ""}
-              onChange={(url) =>
-                updateCoach(editing.id, { photo_url: url || null })
+            <BesidePhoto
+              photo={
+                <MediaField
+                  label="Photo"
+                  kind="image"
+                  value={editing.photo_url ?? ""}
+                  onChange={(url) =>
+                    updateCoach(editing.id, { photo_url: url || null })
+                  }
+                  onError={showToast}
+                />
               }
-              onError={showToast}
-            />
-            <Field label="First name">
-              <input
-                defaultValue={editing.first_name}
-                onBlur={(e) => {
-                  if (e.target.value !== editing.first_name) {
-                    updateCoach(editing.id, { first_name: e.target.value });
-                  }
-                }}
-                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-              />
-            </Field>
-            <Field label="Last name">
-              <input
-                defaultValue={editing.last_name}
-                onBlur={(e) => {
-                  if (e.target.value !== editing.last_name) {
-                    updateCoach(editing.id, { last_name: e.target.value });
-                  }
-                }}
-                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-              />
-            </Field>
+            >
+              <Field label="First name">
+                <input
+                  defaultValue={editing.first_name}
+                  onBlur={(e) => {
+                    if (e.target.value !== editing.first_name) {
+                      updateCoach(editing.id, { first_name: e.target.value });
+                    }
+                  }}
+                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+                />
+              </Field>
+              <Field label="Last name">
+                <input
+                  defaultValue={editing.last_name}
+                  onBlur={(e) => {
+                    if (e.target.value !== editing.last_name) {
+                      updateCoach(editing.id, { last_name: e.target.value });
+                    }
+                  }}
+                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+                />
+              </Field>
+            </BesidePhoto>
             <Field label="Role">
               <select
                 value={editing.role}
@@ -375,17 +387,21 @@ export default function Coaches() {
                 ))}
               </select>
             </Field>
-            <StylePicker
-              ids={editingStyleIds}
+            <Picker
+              label="Styles"
               options={styles}
-              onAdd={(id) => addStyle(editing.id, id)}
-              onRemove={(id) => removeStyle(editing.id, id)}
+              picked={editingStyleIds}
+              onPick={(id, wasPicked) =>
+                wasPicked
+                  ? removeStyle(editing.id, id)
+                  : addStyle(editing.id, id)
+              }
             />
             <ProfileInviteLink
               endpoint={`/admin/coaches/${editing.id}/invite-link`}
               showClubPicker
             />
-            <label className="flex items-center gap-2 text-sm text-stone-600">
+            <label className="flex min-h-[44px] items-center gap-3 border-t border-stone-200 pt-2">
               <input
                 type="checkbox"
                 checked={editing.is_active}
@@ -404,59 +420,6 @@ export default function Coaches() {
       </Drawer>
 
       {toast && <Toast message={toast} />}
-    </div>
-  );
-}
-
-function StylePicker({
-  ids,
-  options,
-  onAdd,
-  onRemove,
-}: {
-  ids: number[];
-  options: KarateStyle[];
-  onAdd: (id: number) => void;
-  onRemove: (id: number) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const results = options.filter((o) => o.name.toLowerCase().includes(q));
-
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">
-        Styles ({ids.length})
-      </span>
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search styles..."
-        className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-      />
-      <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-        {results.map((o) => {
-          const added = ids.includes(o.id);
-          return (
-            <button
-              key={o.id}
-              type="button"
-              onClick={() => (added ? onRemove(o.id) : onAdd(o.id))}
-              className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3 text-left ${
-                added
-                  ? "border-green-200 bg-green-50 text-green-800"
-                  : "border-stone-200"
-              }`}
-            >
-              <span>{o.name}</span>
-              <span className="text-sm">{added ? "✓ Added" : "+ Add"}</span>
-            </button>
-          );
-        })}
-        {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
-        )}
-      </div>
     </div>
   );
 }
