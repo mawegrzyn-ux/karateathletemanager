@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApi } from "../hooks/useApi";
+import { LoadFailed } from "./ListStatus";
 import { Spinner, Avatar, Field, MediaField, Toast } from "./ui";
 
 interface StaffRecord {
@@ -25,7 +26,7 @@ export function StaffSelfProfile({
   const api = useApi();
   const path = kind === "coach" ? "/admin/coaches" : "/admin/referees";
   const [person, setPerson] = useState<StaffRecord | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   function showToast(message: string) {
@@ -34,12 +35,17 @@ export function StaffSelfProfile({
   }
 
   useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, id]);
+
+  function load() {
+    setFailed(false);
     api
       .get<Record<string, StaffRecord>>(`${path}/${id}`)
       .then((res) => setPerson(res[kind]))
-      .catch(() => setError(`Failed to load your ${kind} profile`));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, id]);
+      .catch(() => setFailed(true));
+  }
 
   async function update(patch: Record<string, unknown>) {
     const res = await api.patch<Record<string, StaffRecord>>(
@@ -49,7 +55,7 @@ export function StaffSelfProfile({
     setPerson(res[kind]);
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
+  if (failed) return <LoadFailed what={`${kind} profile`} onRetry={load} />;
   if (!person)
     return (
       <div className="flex justify-center p-8">

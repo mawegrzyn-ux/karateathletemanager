@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, useApi } from "../../hooks/useApi";
 import { Spinner, Drawer, AddButton, DeleteButton, Field, Badge, Toast } from "../../components/ui";
+import { ListStatus } from "../../components/ListStatus";
 
 type SourceType = "pdf" | "docx" | "text" | "html" | "link" | "image";
 
@@ -153,6 +154,7 @@ export default function KnowledgeBase() {
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState<"closed" | "create" | KbDocument>("closed");
   const [toast, setToast] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -168,10 +170,11 @@ export default function KnowledgeBase() {
   }, []);
 
   function load() {
+    setFailed(false);
     api
       .get<{ documents: KbDocument[] }>("/kb/documents")
       .then((res) => setDocuments(res.documents))
-      .catch(() => showToast("Failed to load documents"));
+      .catch(() => setFailed(true));
   }
 
   async function deleteDocument(id: number) {
@@ -196,15 +199,7 @@ export default function KnowledgeBase() {
     }
   }
 
-  if (!documents) {
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-  }
-
-  const filtered = documents.filter((d) =>
+  const filtered = (documents ?? []).filter((d) =>
     d.title.toLowerCase().includes(query.trim().toLowerCase())
   );
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
@@ -229,6 +224,16 @@ export default function KnowledgeBase() {
       />
 
       <div className="flex flex-col gap-2">
+        <ListStatus
+          what="documents"
+          loading={!documents}
+          failed={failed}
+          onRetry={load}
+          shown={filtered.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd
+        />
         {filtered.map((d) => (
           <button
             key={d.id}
@@ -242,9 +247,6 @@ export default function KnowledgeBase() {
             </div>
           </button>
         ))}
-        {filtered.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No documents yet.</p>
-        )}
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">

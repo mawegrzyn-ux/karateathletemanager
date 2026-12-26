@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
+import { ListStatus } from "../../components/ListStatus";
 import {
-  Spinner,
   Drawer,
   AddButton,
   DeleteButton,
@@ -32,7 +32,7 @@ const EMPTY_FORM = {
 export default function Venues() {
   const api = useApi();
   const [venues, setVenues] = useState<Venue[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState<"closed" | "create" | Venue>("closed");
   const [form, setForm] = useState(EMPTY_FORM);
@@ -42,10 +42,11 @@ export default function Venues() {
   }, []);
 
   function load() {
+    setFailed(false);
     api
       .get<{ venues: Venue[] }>("/admin/venues")
       .then((res) => setVenues(res.venues))
-      .catch(() => setError("Failed to load venues"));
+      .catch(() => setFailed(true));
   }
 
   function openCreate() {
@@ -78,16 +79,8 @@ export default function Venues() {
     setDrawer("closed");
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!venues)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
-  const filtered = venues.filter((v) =>
+  const filtered = (venues ?? []).filter((v) =>
     v.name.toLowerCase().includes(query.trim().toLowerCase())
   );
 
@@ -106,6 +99,16 @@ export default function Venues() {
       />
 
       <div className="flex flex-col gap-2">
+        <ListStatus
+          what="venues"
+          loading={!venues}
+          failed={failed}
+          onRetry={load}
+          shown={filtered.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd
+        />
         {filtered.map((v) => (
           <button
             key={v.id}
@@ -115,9 +118,6 @@ export default function Venues() {
             {v.name}
           </button>
         ))}
-        {filtered.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No venues yet.</p>
-        )}
       </div>
 
       <Drawer

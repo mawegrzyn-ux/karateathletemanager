@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, useApi } from "../../hooks/useApi";
 import { inkOn } from "../../components/Icon";
 import {
-  Spinner,
   Drawer,
   AddButton,
   DeleteButton,
@@ -12,6 +11,7 @@ import {
   TypeIcon,
   Toast,
 } from "../../components/ui";
+import { ListStatus } from "../../components/ListStatus";
 
 interface Club {
   id: number;
@@ -39,32 +39,35 @@ export default function EventTypes() {
   const [clubId, setClubId] = useState<number | null>(null);
   const [clubPickerOpen, setClubPickerOpen] = useState(false);
   const [types, setTypes] = useState<EventType[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState<"closed" | "create" | EventType>("closed");
   const [form, setForm] = useState(EMPTY_FORM);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
+    if (clubs) return;
     api
       .get<{ clubs: Club[] }>("/admin/clubs")
       .then((res) => {
         setClubs(res.clubs);
-        if (res.clubs.length > 0) setClubId(res.clubs[0].id);
+        setClubId((prev) => prev ?? res.clubs[0]?.id ?? null);
       })
-      .catch(() => setError("Failed to load clubs"));
+      .catch(() => setFailed(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (clubId == null) return;
     setTypes(null);
+    setFailed(false);
     api
       .get<{ types: EventType[] }>(`/event-types?club_id=${clubId}`)
       .then((res) => setTypes(res.types))
-      .catch(() => setError("Failed to load schedule types"));
+      .catch(() => setFailed(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clubId]);
+  }, [clubId, attempt]);
 
   function showToast(message: string) {
     setToast(message);
@@ -128,14 +131,7 @@ export default function EventTypes() {
     }
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!clubs)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-  if (clubs.length === 0) {
+  if (clubs?.length === 0) {
     return (
       <div className="flex flex-col gap-3 p-4">
         <h1 className="text-2xl font-bold tracking-tight">Schedule types</h1>
@@ -146,7 +142,7 @@ export default function EventTypes() {
     );
   }
 
-  const selectedClub = clubs.find((c) => c.id === clubId) ?? null;
+  const selectedClub = clubs?.find((c) => c.id === clubId) ?? null;
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
   const q = query.trim().toLowerCase();
   const filtered = (types ?? []).filter((t) => t.label.toLowerCase().includes(q));
@@ -159,7 +155,7 @@ export default function EventTypes() {
           <AddButton onClick={openCreate} />
         </div>
 
-        {clubs.length > 1 && (
+        {clubs && clubs.length > 1 && (
           <button
             type="button"
             onClick={() => setClubPickerOpen(true)}
@@ -186,7 +182,7 @@ export default function EventTypes() {
         title="Choose club"
       >
         <ClubPicker
-          options={clubs}
+          options={clubs ?? []}
           selectedId={clubId}
           onSelect={(id) => {
             setClubId(id);
@@ -195,35 +191,37 @@ export default function EventTypes() {
         />
       </Drawer>
 
-      {!types ? (
-        <div className="flex justify-center p-8">
-          <Spinner />
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {filtered.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setDrawer(t)}
-              className="flex min-h-[44px] items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left shadow-card"
+      <div className="flex flex-col gap-2">
+        <ListStatus
+          what="schedule types"
+          loading={!types}
+          failed={failed}
+          onRetry={() => {
+            setFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+          shown={filtered.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd
+        />
+        {filtered.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setDrawer(t)}
+            className="flex min-h-[44px] items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left shadow-card"
+          >
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg"
+              style={{ backgroundColor: t.bg_color, color: inkOn(t.bg_color) }}
             >
-              <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg"
-                style={{ backgroundColor: t.bg_color, color: inkOn(t.bg_color) }}
-              >
-                <TypeIcon icon={t.icon} iconUrl={t.icon_url} size={20} />
-              </span>
-              <span className="flex-1 font-medium">{t.label}</span>
-              {t.is_standard && <Badge>Standard</Badge>}
-            </button>
-          ))}
-          {filtered.length === 0 && (
-            <p className="px-1 py-2 text-sm text-stone-500">
-              No schedule types yet.
-            </p>
-          )}
-        </div>
-      )}
+              <TypeIcon icon={t.icon} iconUrl={t.icon_url} size={20} />
+            </span>
+            <span className="flex-1 font-medium">{t.label}</span>
+            {t.is_standard && <Badge>Standard</Badge>}
+          </button>
+        ))}
+      </div>
 
       <Drawer open={drawer === "create"} onClose={() => setDrawer("closed")} title="New schedule type">
         <form onSubmit={createType} className="flex flex-col gap-4">

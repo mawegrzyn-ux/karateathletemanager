@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useApi } from "../hooks/useApi";
 import { useAuth } from "../context/AuthContext";
@@ -13,6 +13,7 @@ import {
   BeltSwatch,
   BeltEnd,
 } from "../components/ui";
+import { ListStatus } from "../components/ListStatus";
 import { AthleteSelfProfile, Guardians } from "../components/AthleteSelfProfile";
 import { CompetitionResultsSection } from "../components/CompetitionResults";
 import { ProfileInviteLink } from "../components/ProfileInviteLink";
@@ -105,8 +106,11 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
   const [styles, setStyles] = useState<KarateStyle[]>([]);
   const [grades, setGrades] = useState<Grade[]>([]);
   const [editingStyleIds, setEditingStyleIds] = useState<number[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
+  // What the list on screen was asked for with.
+  const [searched, setSearched] = useState("");
+  const loadAttemptRef = useRef(0);
   const [drawer, setDrawer] = useState<"closed" | "create" | Athlete>(
     "closed"
   );
@@ -144,11 +148,17 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
   }, [editingId]);
 
   function load(q: string) {
+    // An answer to an earlier search no longer matters.
+    const attempt = ++loadAttemptRef.current;
+    const isLatest = () => loadAttemptRef.current === attempt;
+    setSearched(q);
+    setAthletes(null);
+    setFailed(false);
     const path = q ? `/athletes?q=${encodeURIComponent(q)}` : "/athletes";
     api
       .get<{ athletes: Athlete[] }>(path)
-      .then((res) => setAthletes(res.athletes))
-      .catch(() => setError("Failed to load athletes"));
+      .then((res) => isLatest() && setAthletes(res.athletes))
+      .catch(() => isLatest() && setFailed(true));
   }
 
   async function addStyle(athleteId: number, styleId: number) {
@@ -203,14 +213,6 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
     setDrawer("closed");
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!athletes)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
 
   return (
@@ -236,7 +238,20 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
       </form>
 
       <div className="flex flex-col gap-2">
-        {athletes.map((a) => {
+        <ListStatus
+          what="athletes"
+          loading={!athletes}
+          failed={failed}
+          onRetry={() => load(searched)}
+          shown={athletes?.length ?? 0}
+          query={searched}
+          onClear={() => {
+            setQuery("");
+            load("");
+          }}
+          canAdd
+        />
+        {athletes?.map((a) => {
           const grade = grades.find((g) => g.id === a.grade_id);
           return (
           <button

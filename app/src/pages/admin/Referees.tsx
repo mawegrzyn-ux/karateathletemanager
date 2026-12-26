@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
+import { ListStatus } from "../../components/ListStatus";
 import {
-  Spinner,
   Drawer,
   AddButton,
   DeleteButton,
@@ -34,7 +34,7 @@ const EMPTY_FORM = {
 export default function Referees() {
   const api = useApi();
   const [referees, setReferees] = useState<Referee[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [drawer, setDrawer] = useState<"closed" | "create" | Referee>(
     "closed"
   );
@@ -49,12 +49,17 @@ export default function Referees() {
   }
 
   useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function load() {
+    setFailed(false);
     api
       .get<{ referees: Referee[] }>("/admin/referees")
       .then((res) => setReferees(res.referees))
-      .catch(() => setError("Failed to load referees"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      .catch(() => setFailed(true));
+  }
 
   function openCreate() {
     setForm(EMPTY_FORM);
@@ -92,16 +97,8 @@ export default function Referees() {
     setDrawer("closed");
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!referees)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
-  const filteredReferees = referees.filter((r) =>
+  const filteredReferees = (referees ?? []).filter((r) =>
     `${r.first_name} ${r.last_name}`
       .toLowerCase()
       .includes(query.trim().toLowerCase())
@@ -122,6 +119,16 @@ export default function Referees() {
       />
 
       <div className="flex flex-col gap-2">
+        <ListStatus
+          what="referees"
+          loading={!referees}
+          failed={failed}
+          onRetry={load}
+          shown={filteredReferees.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd
+        />
         {filteredReferees.map((r) => (
           <button
             key={r.id}

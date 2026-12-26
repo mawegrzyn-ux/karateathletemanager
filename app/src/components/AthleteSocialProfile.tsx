@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useApi } from "../hooks/useApi";
+import { ApiError, useApi } from "../hooks/useApi";
 import { usePhotoPalette } from "../lib/colorPalette";
 import { Icon, type IconName } from "./Icon";
 import { renderFormattedText } from "../utils/formatText";
@@ -15,6 +15,7 @@ import {
   isVideoUrl,
   uploadFile,
 } from "./ui";
+import { LoadFailed, Message } from "./ListStatus";
 
 export interface SocialProfile {
   id: number;
@@ -953,7 +954,8 @@ export function AthleteSocialProfile({
   const api = useApi();
   const [profile, setProfile] = useState<SocialProfile | null>(null);
   const [bio, setBio] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // The server's answer if it said no; 0 if it didn't get that far.
+  const [failed, setFailed] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const palette = usePhotoPalette(profile?.photo_url);
 
@@ -964,16 +966,20 @@ export function AthleteSocialProfile({
 
   useEffect(() => {
     setProfile(null);
-    setError(null);
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [athleteId]);
+
+  function load() {
+    setFailed(null);
     api
       .get<{ athlete: SocialProfile }>(`/athletes/${athleteId}/social-profile`)
       .then((res) => {
         setProfile(res.athlete);
         setBio(res.athlete.bio ?? "");
       })
-      .catch(() => setError("This profile is private."));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [athleteId]);
+      .catch((err) => setFailed(err instanceof ApiError ? err.status : 0));
+  }
 
   async function saveBio() {
     if (bio === (profile?.bio ?? "")) return;
@@ -1002,7 +1008,9 @@ export function AthleteSocialProfile({
     setProfile((prev) => (prev ? { ...prev, photo_url: athlete.photo_url } : prev));
   }
 
-  if (error) return <p className="p-6 text-sm text-stone-500">{error}</p>;
+  if (failed === 403) return <Message>This profile is private.</Message>;
+  if (failed === 404) return <Message>This athlete isn't there any more.</Message>;
+  if (failed !== null) return <LoadFailed what="profile" onRetry={load} />;
   if (!profile)
     return (
       <div className="flex justify-center p-6">

@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
+import { ListStatus } from "../../components/ListStatus";
 import {
-  Spinner,
   Drawer,
   AddButton,
   DeleteButton,
@@ -34,7 +34,7 @@ export default function Associations() {
   );
   const [allCoaches, setAllCoaches] = useState<Person[]>([]);
   const [admins, setAdmins] = useState<Record<number, number[]>>({});
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [drawer, setDrawer] = useState<"closed" | "create" | Association>(
     "closed"
   );
@@ -47,6 +47,7 @@ export default function Associations() {
   }, []);
 
   async function load() {
+    setFailed(false);
     try {
       const associationsRes = await api.get<{ associations: Association[] }>(
         "/admin/associations"
@@ -70,7 +71,9 @@ export default function Associations() {
         setAdmins(Object.fromEntries(entries));
       }
     } catch {
-      setError("Failed to load associations");
+      // Not with half of it: people who didn't arrive would look like nobody.
+      setAssociations(null);
+      setFailed(true);
     }
   }
 
@@ -132,16 +135,8 @@ export default function Associations() {
     setAdmins((prev) => ({ ...prev, [associationId]: nextIds }));
   }
 
-  if (error) return <div className="p-4 text-red-700">{error}</div>;
-  if (!associations)
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner />
-      </div>
-    );
-
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
-  const filteredAssociations = associations.filter((a) =>
+  const filteredAssociations = (associations ?? []).filter((a) =>
     a.name.toLowerCase().includes(query.trim().toLowerCase())
   );
 
@@ -160,6 +155,16 @@ export default function Associations() {
       />
 
       <div className="flex flex-col gap-2">
+        <ListStatus
+          what="associations"
+          loading={!associations}
+          failed={failed}
+          onRetry={load}
+          shown={filteredAssociations.length}
+          query={query}
+          onClear={() => setQuery("")}
+          canAdd={isAdmin}
+        />
         {filteredAssociations.map((a) => (
           <button
             key={a.id}

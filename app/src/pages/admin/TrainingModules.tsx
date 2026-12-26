@@ -21,6 +21,7 @@ import {
   SwipeableRow,
   TypeIcon,
 } from "../../components/ui";
+import { ListStatus } from "../../components/ListStatus";
 import { todayStr } from "../../utils/dates";
 import {
   TrainingModuleView,
@@ -1460,7 +1461,7 @@ export default function TrainingModules({
   );
   const [modules, setModules] = useState<TrainingModule[] | null>(null);
   const [types, setTypes] = useState<TrainingModuleType[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [typeFilters, setTypeFilters] = useState<Set<number>>(
     () => new Set(loadStoredFilters().typeFilters)
@@ -1513,10 +1514,11 @@ export default function TrainingModules({
   }
 
   function load() {
+    setFailed(false);
     api
       .get<{ modules: TrainingModule[] }>("/training-modules")
       .then((res) => setModules(res.modules))
-      .catch(() => setError("Failed to load training sessions"));
+      .catch(() => setFailed(true));
   }
 
   function openCreate() {
@@ -1581,27 +1583,8 @@ export default function TrainingModules({
     );
   }
 
-  if (error) {
-    return (
-      <div className="flex flex-col gap-3 p-4">
-        {header}
-        <div className="p-4 text-red-700">{error}</div>
-      </div>
-    );
-  }
-  if (!modules) {
-    return (
-      <div className="flex flex-col gap-3 p-4">
-        {header}
-        <div className="flex justify-center p-8">
-          <Spinner />
-        </div>
-      </div>
-    );
-  }
-
-  const editing = modules.find((m) => m.id === drawer) ?? null;
-  const filtered = modules.filter((m) => {
+  const editing = modules?.find((m) => m.id === drawer) ?? null;
+  const filtered = (modules ?? []).filter((m) => {
     const matchesQuery = m.title
       .toLowerCase()
       .includes(query.trim().toLowerCase());
@@ -1772,6 +1755,20 @@ export default function TrainingModules({
       />
 
       <div className="flex flex-col gap-4">
+        <ListStatus
+          what="training sessions"
+          loading={!modules}
+          failed={failed}
+          onRetry={load}
+          shown={filtered.length}
+          query={query}
+          filtered={typeFilters.size > 0}
+          onClear={() => {
+            setQuery("");
+            setTypeFilters(new Set());
+          }}
+          canAdd={canEdit}
+        />
         {groupedModules
           ? groupedModules.map((group) => (
               <div key={group.key} className="flex flex-col gap-2">
@@ -1792,11 +1789,6 @@ export default function TrainingModules({
               </div>
             ))
           : filtered.map((m) => <ModuleRow key={m.id} m={m} showIcon />)}
-        {filtered.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">
-            No training sessions yet.
-          </p>
-        )}
       </div>
 
       <Drawer

@@ -24,11 +24,11 @@ router.get(
     res.clearCookie(STATE_COOKIE);
 
     if (!req.user) {
-      return res.redirect(`${appUrl}/login?next=/more/google-calendar`);
+      return res.redirect(`${appUrl}/login?next=/google-calendar`);
     }
 
     if (error || !code || !state || !cookieState || state !== cookieState) {
-      return res.redirect(`${appUrl}/more/google-calendar?error=1`);
+      return res.redirect(`${appUrl}/google-calendar?error=1`);
     }
 
     const tokens = await googleCalendar.exchangeCodeForTokens(code);
@@ -38,7 +38,7 @@ router.get(
       // sets) - if it's still missing here something's wrong upstream,
       // and storing an account with no refresh token would just break
       // silently the moment the access token expires.
-      return res.redirect(`${appUrl}/more/google-calendar?error=1`);
+      return res.redirect(`${appUrl}/google-calendar?error=1`);
     }
 
     const userInfo = await googleCalendar.fetchUserInfo(tokens.access_token);
@@ -64,7 +64,7 @@ router.get(
       .backfillUpcomingEvents(req.user.id)
       .catch((err) => console.error("[google-calendar] backfill failed:", err));
 
-    res.redirect(`${appUrl}/more/google-calendar?connected=1`);
+    res.redirect(`${appUrl}/google-calendar?connected=1`);
   })
 );
 
