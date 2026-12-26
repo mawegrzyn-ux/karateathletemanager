@@ -52,6 +52,8 @@ interface Membership {
   coachAdminIds: number[];
 }
 
+const NOBODY: Membership = { athleteIds: [], coachIds: [], coachAdminIds: [] };
+
 interface PendingMember {
   id: number;
   email: string;
@@ -174,25 +176,15 @@ export default function Clubs() {
     setClubs((prev) => (prev ? [...prev, club] : [club]));
     setMemberships((prev) => ({
       ...prev,
-      [club.id]: { athleteIds: [], coachIds: [], coachAdminIds: [] },
+      [club.id]: NOBODY,
     }));
     setClubStyleIds((prev) => ({ ...prev, [club.id]: [] }));
     setDrawer("closed");
   }
 
-  async function addClubStyle(clubId: number, styleId: number) {
-    const current = clubStyleIds[clubId] ?? [];
-    if (current.includes(styleId)) return;
-    const next = [...current, styleId];
-    await api.put(`/admin/clubs/${clubId}/styles`, { styleIds: next });
-    setClubStyleIds((prev) => ({ ...prev, [clubId]: next }));
-  }
-
-  async function removeClubStyle(clubId: number, styleId: number) {
-    const current = clubStyleIds[clubId] ?? [];
-    const next = current.filter((id) => id !== styleId);
-    await api.put(`/admin/clubs/${clubId}/styles`, { styleIds: next });
-    setClubStyleIds((prev) => ({ ...prev, [clubId]: next }));
+  async function saveClubStyles(clubId: number, styleIds: number[]) {
+    await api.put(`/admin/clubs/${clubId}/styles`, { styleIds });
+    setClubStyleIds((prev) => ({ ...prev, [clubId]: styleIds }));
   }
 
   async function updateClub(id: number, patch: Record<string, unknown>) {
@@ -212,47 +204,24 @@ export default function Clubs() {
     setDrawer("closed");
   }
 
-  async function addMember(
-    clubId: number,
-    kind: "athlete" | "coach",
-    id: number
-  ) {
-    const current = memberships[clubId] ?? { athleteIds: [], coachIds: [], coachAdminIds: [] };
-    const key = kind === "athlete" ? "athleteIds" : "coachIds";
-    if (current[key].includes(id)) return;
-    const nextIds = [...current[key], id];
-    const path =
-      kind === "athlete"
-        ? `/admin/clubs/${clubId}/athletes`
-        : `/admin/clubs/${clubId}/coaches`;
-    const body = kind === "athlete" ? { athleteIds: nextIds } : { coachIds: nextIds };
-    await api.put(path, body);
-    setMemberships((prev) => ({ ...prev, [clubId]: { ...current, [key]: nextIds } }));
-  }
-
-  async function removeMember(
-    clubId: number,
-    kind: "athlete" | "coach",
-    id: number
-  ) {
-    const current = memberships[clubId] ?? { athleteIds: [], coachIds: [], coachAdminIds: [] };
-    const key = kind === "athlete" ? "athleteIds" : "coachIds";
-    const nextIds = current[key].filter((existing) => existing !== id);
-    const path =
-      kind === "athlete"
-        ? `/admin/clubs/${clubId}/athletes`
-        : `/admin/clubs/${clubId}/coaches`;
-    const body = kind === "athlete" ? { athleteIds: nextIds } : { coachIds: nextIds };
-    await api.put(path, body);
-    // A club admin who comes back is an ordinary coach.
-    const coachAdminIds =
-      kind === "coach"
-        ? current.coachAdminIds.filter((existing) => existing !== id)
-        : current.coachAdminIds;
+  async function saveAthletes(clubId: number, athleteIds: number[]) {
+    await api.put(`/admin/clubs/${clubId}/athletes`, { athleteIds });
     setMemberships((prev) => ({
       ...prev,
-      [clubId]: { ...current, [key]: nextIds, coachAdminIds },
+      [clubId]: { ...(prev[clubId] ?? NOBODY), athleteIds },
     }));
+  }
+
+  async function saveCoaches(clubId: number, coachIds: number[]) {
+    await api.put(`/admin/clubs/${clubId}/coaches`, { coachIds });
+    setMemberships((prev) => {
+      const current = prev[clubId] ?? NOBODY;
+      // A club admin who comes back is an ordinary coach.
+      const coachAdminIds = current.coachAdminIds.filter((id) =>
+        coachIds.includes(id)
+      );
+      return { ...prev, [clubId]: { ...current, coachIds, coachAdminIds } };
+    });
   }
 
   // Someone let in from the form is a member right away: saving the members
@@ -272,7 +241,15 @@ export default function Clubs() {
         },
       };
     });
-    load(); // for their name
+    // Their name isn't among the options yet.
+    api
+      .get<{ athletes: Person[] }>("/athletes")
+      .then((res) => setAllAthletes(res.athletes))
+      .catch(() => {});
+    api
+      .get<{ coaches: Person[] }>("/admin/coaches")
+      .then((res) => setAllCoaches(res.coaches))
+      .catch(() => {});
   }
 
   async function toggleCoachAdmin(
@@ -284,11 +261,7 @@ export default function Clubs() {
       is_admin: nextIsAdmin,
     });
     setMemberships((prev) => {
-      const current = prev[clubId] ?? {
-        athleteIds: [],
-        coachIds: [],
-        coachAdminIds: [],
-      };
+      const current = prev[clubId] ?? NOBODY;
       const coachAdminIds = nextIsAdmin
         ? [...current.coachAdminIds, coachId]
         : current.coachAdminIds.filter((id) => id !== coachId);
@@ -298,7 +271,7 @@ export default function Clubs() {
 
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
   const editingMembership = editing
-    ? memberships[editing.id] ?? { athleteIds: [], coachIds: [], coachAdminIds: [] }
+    ? memberships[editing.id] ?? NOBODY
     : null;
   const isClubAdmin =
     editingMembership !== null &&
@@ -373,8 +346,8 @@ export default function Clubs() {
             what="associations"
             options={associations}
             picked={form.association_id ? [Number(form.association_id)] : []}
-            onPick={(id, wasPicked) =>
-              setForm({ ...form, association_id: wasPicked ? "" : String(id) })
+            onChange={([id]) =>
+              setForm({ ...form, association_id: id ? String(id) : "" })
             }
           />
           <Field label="Contact email">
@@ -446,8 +419,8 @@ export default function Clubs() {
               what="associations"
               options={associations}
               picked={editing.association_id ? [editing.association_id] : []}
-              onPick={(id, wasPicked) =>
-                updateClub(editing.id, { association_id: wasPicked ? null : id })
+              onChange={([id = null]) =>
+                updateClub(editing.id, { association_id: id })
               }
             />
             <Field label="Contact email">
@@ -477,11 +450,7 @@ export default function Clubs() {
               label="Styles"
               options={styles}
               picked={clubStyleIds[editing.id] ?? []}
-              onPick={(id, wasPicked) =>
-                wasPicked
-                  ? removeClubStyle(editing.id, id)
-                  : addClubStyle(editing.id, id)
-              }
+              onChange={(ids) => saveClubStyles(editing.id, ids)}
             />
 
             <FormSection title="Members">
@@ -490,15 +459,13 @@ export default function Clubs() {
                   label="Athletes"
                   ids={editingMembership.athleteIds}
                   options={allAthletes}
-                  onAdd={(id) => addMember(editing.id, "athlete", id)}
-                  onRemove={(id) => removeMember(editing.id, "athlete", id)}
+                  onChange={(ids) => saveAthletes(editing.id, ids)}
                 />
                 <MemberEditor
                   label="Coaches"
                   ids={editingMembership.coachIds}
                   options={allCoaches}
-                  onAdd={(id) => addMember(editing.id, "coach", id)}
-                  onRemove={(id) => removeMember(editing.id, "coach", id)}
+                  onChange={(ids) => saveCoaches(editing.id, ids)}
                   adminIds={editingMembership.coachAdminIds}
                   onToggleAdmin={
                     isAdmin
@@ -680,16 +647,14 @@ function MemberEditor({
   label,
   ids,
   options,
-  onAdd,
-  onRemove,
+  onChange,
   adminIds,
   onToggleAdmin,
 }: {
   label: string;
   ids: number[];
   options: Person[];
-  onAdd: (id: number) => void;
-  onRemove: (id: number) => void;
+  onChange: (ids: number[]) => unknown;
   adminIds?: number[];
   onToggleAdmin?: (id: number, nextIsAdmin: boolean) => void;
 }) {
@@ -703,7 +668,7 @@ function MemberEditor({
         mark: isAdmin(o.id) ? " ★" : "",
       }))}
       picked={ids}
-      onPick={(id, wasPicked) => (wasPicked ? onRemove(id) : onAdd(id))}
+      onChange={onChange}
       beside={
         onToggleAdmin &&
         ((id) => (
@@ -839,13 +804,7 @@ function ClubCollectionSection({
               label="Athletes"
               ids={item.athlete_ids}
               options={athletes}
-              onAdd={(id) => setMembers(item.id, [...item.athlete_ids, id])}
-              onRemove={(id) =>
-                setMembers(
-                  item.id,
-                  item.athlete_ids.filter((a) => a !== id)
-                )
-              }
+              onChange={(ids) => setMembers(item.id, ids)}
             />
             <DeleteButton
               onClick={() => remove(item.id)}
