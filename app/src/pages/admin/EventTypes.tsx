@@ -135,7 +135,7 @@ export default function EventTypes() {
     return (
       <div className="flex flex-col gap-3 p-4">
         <h1 className="text-2xl font-bold tracking-tight">Schedule types</h1>
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-stone-600">
           Create a club first to manage its schedule types.
         </p>
       </div>
@@ -161,7 +161,7 @@ export default function EventTypes() {
             onClick={() => setClubPickerOpen(true)}
             className="flex min-h-[44px] items-center justify-between rounded-xl bg-white px-3 shadow-card"
           >
-            <span className="text-sm font-medium text-stone-700">Club</span>
+            <span className="text-sm font-medium text-stone-900">Club</span>
             <span className="text-sm text-stone-600">
               {selectedClub?.name ?? "Choose a club"} ›
             </span>
@@ -292,7 +292,7 @@ export default function EventTypes() {
               <input
                 value={editing.key}
                 disabled
-                className="min-h-[44px] rounded-xl border border-stone-200 bg-stone-100 px-3 text-stone-500"
+                className="min-h-[44px] rounded-xl border border-stone-200 bg-stone-100 px-3 text-stone-600"
               />
             </Field>
             <Field label="Label">
@@ -384,7 +384,7 @@ function ClubPicker({
           );
         })}
         {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No matches.</p>
+          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
         )}
       </div>
     </div>

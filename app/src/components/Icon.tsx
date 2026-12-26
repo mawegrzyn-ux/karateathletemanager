@@ -119,7 +119,7 @@ export function typeOptionLabel(icon: string | null | undefined, name: string) {
 }
 
 // White on a type's own colour, or near-black where white would be hard to
-// see (under 3:1, the least an icon needs).
+// see (under 3:1, the least that an icon or a bold word needs).
 export function inkOn(background: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const c = parseInt(background.slice(i, i + 2), 16) / 255;

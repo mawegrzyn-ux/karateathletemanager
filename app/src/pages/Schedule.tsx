@@ -650,11 +650,9 @@ const MAX_WINDOW_DAYS = 365;
 // How long the first load gets before the saved copy stands in for it.
 const SLOW_LOAD_MS = 8000;
 
+// "09:00", like every other time in the app.
 function formatHour(hour: number) {
-  const h = hour % 24;
-  const period = h < 12 ? "AM" : "PM";
-  const display = h % 12 === 0 ? 12 : h % 12;
-  return `${display} ${period}`;
+  return `${String(hour % 24).padStart(2, "0")}:00`;
 }
 
 export default function Schedule() {
@@ -1219,7 +1217,7 @@ function ScheduleManager({
   return (
     <div className="flex flex-col gap-3 p-4">
       {offline && events && (
-        <div className="-mx-4 -mt-4 bg-amber-100 px-4 py-1.5 text-center text-xs font-medium text-amber-800">
+        <div className="-mx-4 -mt-4 bg-amber-100 px-4 py-1.5 text-center text-sm font-medium text-amber-800">
           Offline — showing saved schedule
         </div>
       )}
@@ -1264,7 +1262,7 @@ function ScheduleManager({
                 onClick={() => setViewMode(mode)}
                 aria-label={`${mode} view`}
                 className={`flex min-h-[44px] shrink-0 items-center justify-center rounded-lg px-2.5 transition-colors ${
-                  viewMode === mode ? "bg-stone-100 text-stone-900" : "text-stone-400"
+                  viewMode === mode ? "bg-stone-100 text-stone-900" : "text-stone-600"
                 }`}
               >
                 <NavIcon>{VIEW_MODE_ICONS[mode]}</NavIcon>
@@ -1276,7 +1274,7 @@ function ScheduleManager({
             onClick={() => setSearchOpen((v) => !v)}
             aria-label="Search"
             className={`flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center ${
-              searchOpen ? "text-red-600" : "text-stone-600"
+              searchOpen ? "text-red-700" : "text-stone-600"
             }`}
           >
             <NavIcon>
@@ -1294,7 +1292,7 @@ function ScheduleManager({
               <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
             </NavIcon>
             {activeFilterCount > 0 && (
-              <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-semibold text-white">
+              <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs font-semibold text-white">
                 {activeFilterCount}
               </span>
             )}
@@ -1349,7 +1347,7 @@ function ScheduleManager({
         title="Filter schedule"
       >
         <div className="flex flex-col gap-4">
-          <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm font-medium text-stone-700">
+          <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm font-medium text-stone-900">
             <input
               type="checkbox"
               checked={hideCompleted}
@@ -1361,7 +1359,7 @@ function ScheduleManager({
             <button
               type="button"
               onClick={() => setTypeFilters(new Set())}
-              className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
+              className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
             >
               Clear type filters
             </button>
@@ -1377,30 +1375,29 @@ function ScheduleManager({
                   className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl p-2 text-center shadow-card ${
                     selected ? "ring-2 ring-red-600" : ""
                   }`}
-                  style={{ backgroundColor: selected ? t.bg_color : "white" }}
+                  style={
+                    selected
+                      ? { backgroundColor: t.bg_color, color: inkOn(t.bg_color) }
+                      : { backgroundColor: "white" }
+                  }
                 >
                   <span
                     className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
-                    style={{
-                      backgroundColor: selected ? "rgba(255,255,255,0.2)" : t.bg_color,
-                      color: inkOn(t.bg_color),
-                    }}
+                    style={
+                      selected
+                        ? { backgroundColor: "rgba(255,255,255,0.2)" }
+                        : { backgroundColor: t.bg_color, color: inkOn(t.bg_color) }
+                    }
                   >
                     <TypeIcon icon={t.icon} iconUrl={t.icon_url} size={20} />
                   </span>
-                  <span
-                    className={`text-xs font-medium ${
-                      selected ? "text-white" : "text-stone-700"
-                    }`}
-                  >
-                    {t.label}
-                  </span>
+                  <span className="text-sm font-semibold">{t.label}</span>
                 </button>
               );
             })}
           </div>
           {typeFilterOptions.length === 0 && (
-            <p className="px-1 py-2 text-sm text-stone-500">No types yet.</p>
+            <p className="px-1 py-2 text-sm text-stone-600">No types yet.</p>
           )}
         </div>
         <button
@@ -1445,7 +1442,7 @@ function ScheduleManager({
                   className={
                     isToday
                       ? "inline-flex w-fit items-center rounded-full bg-red-600 px-2.5 py-0.5 text-sm font-semibold text-white shadow-sm"
-                      : "text-sm font-semibold text-stone-500"
+                      : "text-sm font-semibold text-stone-600"
                   }
                 >
                   {dateLabel(date)}
@@ -1613,7 +1610,7 @@ function ScheduleManager({
                                   <span
                                     aria-label="Has photos or videos"
                                     title="Has photos or videos"
-                                    className="text-xs"
+                                    className="leading-none"
                                   >
                                     <Icon name="camera" size={18} />
                                   </span>
@@ -1627,7 +1624,7 @@ function ScheduleManager({
                               {showLeftChevron && !hasResultSegment && (
                                 <span
                                   aria-hidden
-                                  className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-2xl font-black leading-none text-stone-400"
+                                  className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-2xl font-black leading-none text-stone-600"
                                 >
                                   ◀
                                 </span>
@@ -1653,7 +1650,7 @@ function ScheduleManager({
                                 {showTrophy ? (
                                   <>
                                     <Icon name="trophy" size={22} />
-                                    <span className="text-xs font-semibold leading-none">
+                                    <span className="text-sm font-semibold leading-none">
                                       {e.my_result_place}
                                     </span>
                                   </>
@@ -2002,7 +1999,7 @@ function CreateEventWizard({
 
   return (
     <div className="flex flex-col gap-4">
-      <span className="text-xs font-medium text-stone-500">
+      <span className="text-sm font-medium text-stone-600">
         {CREATE_STAGE_LABELS[stage]} · {stageIndex + 1} of {stages.length}
       </span>
 
@@ -2045,15 +2042,15 @@ function CreateEventWizard({
                   className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl p-2 text-center shadow-card ${
                     selected ? "ring-2 ring-red-600" : ""
                   }`}
-                  style={{ backgroundColor: t.bg_color }}
+                  style={{ backgroundColor: t.bg_color, color: inkOn(t.bg_color) }}
                 >
                   <span
                     className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
-                    style={{ backgroundColor: "rgba(255,255,255,0.2)", color: "#ffffff" }}
+                    style={{ backgroundColor: "rgba(255,255,255,0.2)" }}
                   >
                     <TypeIcon icon={t.icon} iconUrl={t.icon_url} size={20} />
                   </span>
-                  <span className="text-xs font-medium text-white">{t.label}</span>
+                  <span className="text-sm font-semibold">{t.label}</span>
                 </button>
               );
             })}
@@ -2066,22 +2063,22 @@ function CreateEventWizard({
               type="button"
               onClick={onSwitchToProgramEnroll}
               className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl p-2 text-center shadow-card"
-              style={{ backgroundColor: "#0d9488" }}
+              style={{ backgroundColor: "#0d9488", color: inkOn("#0d9488") }}
             >
               <span
                 className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
-                style={{ backgroundColor: "rgba(255,255,255,0.2)", color: "#ffffff" }}
+                style={{ backgroundColor: "rgba(255,255,255,0.2)" }}
               >
                 <TypeIcon icon="📋" size={20} />
               </span>
-              <span className="text-xs font-medium text-white">
+              <span className="text-sm font-semibold">
                 Enroll in programme
               </span>
             </button>
           </div>
           {typesForClub.length === 0 && (
             <div className="flex flex-col gap-2">
-              <p className="px-1 py-2 text-sm text-stone-500">
+              <p className="px-1 py-2 text-sm text-stone-600">
                 No event types to choose from yet.
               </p>
               <button
@@ -2186,8 +2183,8 @@ function CreateEventWizard({
                   )
                 )}
               </span>
-              <span className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-stone-700 shadow-sm">
-                <Icon name="stopwatch" size={18} className="text-stone-500" />
+              <span className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-stone-900 shadow-sm">
+                <Icon name="stopwatch" size={18} className="text-stone-600" />
                 Ends {form.end_time || "—"}
               </span>
               <DurationDial
@@ -2235,7 +2232,7 @@ function CreateEventWizard({
           )}
 
           {form.start_date && form.end_date && form.start_date !== form.end_date && (
-            <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm text-stone-700">
+            <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm text-stone-900">
               <input
                 type="checkbox"
                 checked={form.daily_times}
@@ -2292,7 +2289,7 @@ function CreateEventWizard({
                 </div>
               </Field>
               <div className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-stone-600">
+                <span className="text-sm font-medium text-stone-600">
                   Repeat on
                 </span>
                 <div className="flex flex-wrap gap-1">
@@ -2460,7 +2457,7 @@ function CreateEventWizard({
               type="button"
               onClick={goBack}
               disabled={submitting}
-              className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium text-stone-700 disabled:opacity-50"
+              className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium text-stone-900 disabled:opacity-50"
             >
               ← Back
             </button>
@@ -2732,7 +2729,7 @@ function EventDetail({
 
       <Modal open={scopePromptOpen} onClose={() => setScopePromptOpen(false)}>
         <div className="flex flex-col gap-3 p-2">
-          <p className="text-sm font-medium text-stone-700">
+          <p className="text-sm font-medium text-stone-900">
             This event is part of a recurring series. What would you like to
             edit?
           </p>
@@ -2811,7 +2808,7 @@ function EventDetail({
             onEndTimeChange={(v) => updateEvent({ end_time: v || null })}
           />
           {toDateInput(event.start_date) !== toDateInput(event.end_date) && (
-            <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm text-stone-700">
+            <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm text-stone-900">
               <input
                 type="checkbox"
                 checked={event.daily_times}
@@ -2898,7 +2895,7 @@ function EventDetail({
           <button
             type="button"
             onClick={() => onDuplicate(event, athleteIds)}
-            className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
+            className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
           >
             Duplicate / repeat
           </button>
@@ -2949,7 +2946,7 @@ function EventDetail({
               {event.location}
             </p>
           )}
-          {event.notes && <p className="text-stone-700">{event.notes}</p>}
+          {event.notes && <p className="text-stone-900">{event.notes}</p>}
 
           {/* The module's own items are copied into this event's own
               Itinerary at creation time (see copyModuleItemsToEventItems,
@@ -2968,7 +2965,7 @@ function EventDetail({
 
           {athleteNames.length > 0 && event.athlete_status.length === 0 && (
             <div className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-stone-600">
+              <span className="text-sm font-medium text-stone-600">
                 Athletes ({athleteNames.length})
               </span>
               <div className="flex flex-wrap gap-1">
@@ -2985,7 +2982,7 @@ function EventDetail({
             <button
               type="button"
               onClick={() => setGalleryOpen(true)}
-              className="flex min-h-[44px] items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 text-sm font-medium text-stone-700"
+              className="flex min-h-[44px] items-center gap-2 rounded-xl border border-stone-200 bg-white px-3 text-sm font-medium text-stone-900"
             >
               <span className="inline-flex items-center gap-2 align-middle">
                 <Icon name="image" size={20} />
@@ -3075,7 +3072,7 @@ function AthletePicker({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Athletes ({ids.length})
       </span>
       <input
@@ -3106,7 +3103,7 @@ function AthletePicker({
           );
         })}
         {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No matches.</p>
+          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
         )}
       </div>
     </div>
@@ -3129,7 +3126,7 @@ function GroupQuickAdd({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Add a whole squad or group
       </span>
       <div className="flex flex-wrap gap-2">
@@ -3138,7 +3135,7 @@ function GroupQuickAdd({
             key={g.id}
             type="button"
             onClick={() => onAddAthletes(g.athlete_ids)}
-            className="min-h-[36px] rounded-full border border-stone-300 px-3 text-sm font-medium text-stone-700"
+            className="min-h-[36px] rounded-full border border-stone-300 px-3 text-sm font-medium text-stone-900"
           >
             + {g.name} ({g.club_name})
           </button>
@@ -3167,7 +3164,7 @@ function SingleSelectPicker({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">{label}</span>
+      <span className="text-sm font-medium text-stone-600">{label}</span>
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -3196,7 +3193,7 @@ function SingleSelectPicker({
           );
         })}
         {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No matches.</p>
+          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
         )}
       </div>
     </div>
@@ -3227,7 +3224,7 @@ function CalendarNav({
         <span className="font-semibold">{label}</span>
         <button
           onClick={onToday}
-          className="text-xs font-medium text-red-700"
+          className="text-sm font-medium text-red-700"
         >
           Today
         </button>
@@ -3278,7 +3275,7 @@ function MonthView({
         onNext={() => setFocusedDate(addDaysStr(monthEnd, 1))}
         onToday={() => setFocusedDate(todayStr())}
       />
-      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-stone-500">
+      <div className="grid grid-cols-7 gap-1 text-center text-sm font-medium text-stone-600">
         {WEEKDAY_LABELS.map((label) => (
           <span key={label}>{label}</span>
         ))}
@@ -3292,8 +3289,8 @@ function MonthView({
             <button
               key={date}
               onClick={() => onGoToDay(date)}
-              className={`flex min-h-[56px] flex-col items-center gap-0.5 rounded-xl p-1 text-xs ${
-                inMonth ? "bg-white shadow-card" : "bg-transparent text-stone-300"
+              className={`flex min-h-[56px] flex-col items-center gap-0.5 rounded-xl p-1 text-sm leading-5 ${
+                inMonth ? "bg-white shadow-card" : "bg-transparent text-stone-600"
               } ${isToday ? "ring-2 ring-red-600" : ""}`}
             >
               <span className={inMonth ? "font-medium" : ""}>
@@ -3309,7 +3306,7 @@ function MonthView({
                   );
                 })}
                 {dayEvents.length > 3 && (
-                  <span className="text-[10px] text-stone-500">
+                  <span className="text-stone-600">
                     +{dayEvents.length - 3}
                   </span>
                 )}
@@ -3377,7 +3374,7 @@ function WeekView({
           {GRID_HOURS.map((h, i) => (
             <div
               key={h}
-              className="sticky top-0 z-10 border-b border-stone-100 bg-stone-100 py-1 text-center text-[10px] text-stone-500"
+              className="sticky top-0 z-10 border-b border-stone-100 bg-stone-100 py-1 text-center text-sm text-stone-600"
               style={{ gridColumn: i + 2, gridRow: 1 }}
             >
               {formatHour(h)}
@@ -3390,7 +3387,7 @@ function WeekView({
             return [
               <div
                 key={`label-${date}`}
-                className={`sticky left-0 z-10 flex flex-col justify-center gap-0.5 border-r border-stone-100 px-2 text-xs font-medium ${
+                className={`sticky left-0 z-10 flex flex-col justify-center gap-0.5 border-r border-stone-100 px-2 text-sm font-medium ${
                   isToday ? "bg-red-50" : "bg-stone-100"
                 }`}
                 style={{
@@ -3399,7 +3396,7 @@ function WeekView({
                   height: WEEK_DAY_ROW_HEIGHT,
                 }}
               >
-                <span className={isToday ? "text-red-600" : "text-stone-700"}>
+                <span className={isToday ? "text-red-700" : "text-stone-900"}>
                   {shortDateLabel(date)}
                 </span>
                 {allDay.length > 0 && (
@@ -3448,14 +3445,14 @@ function WeekView({
                     <button
                       key={e.id}
                       onClick={() => onOpenEvent(e)}
-                      className={`absolute inset-y-0.5 overflow-hidden rounded border-t-4 px-1 text-left text-[10px] ${
+                      className={`absolute inset-y-0.5 overflow-hidden rounded border-t-4 px-1 text-left text-sm leading-tight ${
                         e.my_status === "failed"
                           ? "bg-red-50 text-red-800"
-                          : "bg-white text-stone-700"
+                          : "bg-white text-stone-900"
                       }`}
                       style={{ left, width, borderTopColor: info.bg_color }}
                     >
-                      <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={10} /> {e.title}
+                      <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={14} /> {e.title}
                     </button>
                   );
                 })}
@@ -3606,13 +3603,13 @@ function DayView({
         </div>
       )}
 
-      <p className="text-xs text-stone-500">
+      <p className="text-sm text-stone-600">
         Press and hold a timed event, then drag it up or down to reschedule.
       </p>
 
-      <div className="flex max-h-[60vh] overflow-auto rounded-lg">
+      <div className="flex max-h-[60vh] overflow-auto rounded-lg pt-2.5">
         <div
-          className="sticky left-0 flex flex-col bg-stone-100 text-right text-[10px] text-stone-500"
+          className="sticky left-0 flex flex-col bg-stone-100 text-right text-sm text-stone-600"
           style={{ width: 44 }}
         >
           {GRID_HOURS.map((h) => (
@@ -3676,17 +3673,24 @@ function DayView({
                 ) : (
                   <div
                     aria-hidden
-                    className="flex w-6 shrink-0 items-center justify-center text-xs"
+                    className="flex w-6 shrink-0 items-center justify-center text-sm"
                     style={{ backgroundColor: info.bg_color, color: inkOn(info.bg_color) }}
                   >
                     <TypeIcon icon={info.icon} iconUrl={info.icon_url} size={12} />
                   </div>
                 )}
-                <div className="flex min-w-0 flex-1 flex-col justify-center px-2 py-0.5 text-left">
-                  <span className="truncate text-xs font-medium text-stone-800">
+                {/* A short one has the time beside the title, not under it. */}
+                <div
+                  className={`flex min-w-0 flex-1 px-2 py-0.5 text-left ${
+                    height < 44
+                      ? "items-center gap-2"
+                      : "flex-col justify-center"
+                  }`}
+                >
+                  <span className="truncate text-sm font-medium leading-tight">
                     {e.title}
                   </span>
-                  <span className="text-[10px] text-stone-500">
+                  <span className="shrink-0 text-sm leading-tight text-stone-600">
                     {toTimeInput(
                       minutesToTime(
                         isDragging ? drag.origStartMin + drag.offsetMin : start
@@ -3706,7 +3710,7 @@ function DayView({
             );
           })}
           {timedEvents.length === 0 && allDayEvents.length === 0 && (
-            <p className="absolute inset-x-0 top-4 text-center text-sm text-stone-500">
+            <p className="absolute inset-x-0 top-4 text-center text-sm text-stone-600">
               Nothing scheduled.
             </p>
           )}
@@ -3829,7 +3833,7 @@ function RecordResultDrawer({
             className="min-h-[44px] rounded-xl border border-stone-300 px-3"
           />
         </Field>
-        <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm text-stone-700">
+        <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm text-stone-900">
           <input
             type="checkbox"
             checked={postToProfile}
@@ -3996,7 +4000,7 @@ function EnrollInProgramDrawer({
               ))
             )}
             {programs !== null && filteredPrograms.length === 0 && (
-              <p className="px-1 py-2 text-sm text-stone-500">
+              <p className="px-1 py-2 text-sm text-stone-600">
                 No training programmes yet.
               </p>
             )}
@@ -4007,14 +4011,14 @@ function EnrollInProgramDrawer({
           <button
             type="button"
             onClick={() => setSelected(null)}
-            className="self-start text-sm text-stone-500"
+            className="self-start text-sm text-stone-600"
           >
             ← Back to programmes
           </button>
 
           {canPickAthletes && (
             <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
-              <span className="text-xs font-medium text-stone-600">
+              <span className="text-sm font-medium text-stone-600">
                 Athletes ({selectedAthleteIds.length})
               </span>
               <input
@@ -4268,7 +4272,7 @@ function CaptureSheet({
             type="button"
             onClick={() => photoInputRef.current?.click()}
             disabled={uploading}
-            className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700 disabled:opacity-50"
+            className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900 disabled:opacity-50"
           >
             <span className="inline-flex items-center gap-2 align-middle">
               <Icon name="camera" size={20} />
@@ -4279,7 +4283,7 @@ function CaptureSheet({
             type="button"
             onClick={() => videoInputRef.current?.click()}
             disabled={uploading}
-            className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700 disabled:opacity-50"
+            className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900 disabled:opacity-50"
           >
             <span className="inline-flex items-center gap-2 align-middle">
               <Icon name="video" size={20} />
@@ -4290,7 +4294,7 @@ function CaptureSheet({
             type="button"
             onClick={() => libraryInputRef.current?.click()}
             disabled={uploading}
-            className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700 disabled:opacity-50"
+            className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900 disabled:opacity-50"
           >
             <span className="inline-flex items-center gap-2 align-middle">
               <Icon name="image" size={20} />
@@ -4298,7 +4302,7 @@ function CaptureSheet({
             </span>
           </button>
           {uploading && (
-            <p className="py-1 text-center text-sm text-stone-500">Uploading…</p>
+            <p className="py-1 text-center text-sm text-stone-600">Uploading…</p>
           )}
         </div>
       </Modal>
@@ -4394,7 +4398,7 @@ function GalleryDrawer({
           <Spinner />
         </div>
       ) : media.length === 0 ? (
-        <p className="px-1 py-2 text-sm text-stone-500">
+        <p className="px-1 py-2 text-sm text-stone-600">
           Nothing captured for this event yet.
         </p>
       ) : (
@@ -4476,7 +4480,7 @@ function AthleteStatusList({
               own ? "flex-1" : ""
             } ${
               s.status !== status
-                ? "border-stone-300 text-stone-700"
+                ? "border-stone-300 text-stone-900"
                 : status === "completed"
                 ? "border-green-700 bg-green-700 text-white"
                 : "border-red-700 bg-red-700 text-white"
@@ -4507,7 +4511,7 @@ function AthleteStatusList({
                   type="button"
                   onClick={openNote}
                   aria-label={`Add a note: ${name}`}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center text-stone-500"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center text-stone-600"
                 >
                   <Icon name="note" size={22} />
                 </button>
@@ -4901,7 +4905,7 @@ function ItemsSection({
           className={`flex min-h-[48px] items-center justify-center gap-2 rounded-xl font-medium ${
             hasExercises && myAthleteId && !marked && firstOpenStep !== -1
               ? "bg-red-600 text-white"
-              : "border border-stone-300 text-stone-700"
+              : "border border-stone-300 text-stone-900"
           }`}
         >
           {playLabel}
@@ -5000,7 +5004,7 @@ function ItemsSection({
                         failedCount > 0
                           ? "text-red-700"
                           : completedCount === totalCount
-                          ? "text-green-700"
+                          ? "text-green-800"
                           : "text-stone-600"
                       }`}
                     >
@@ -5055,7 +5059,7 @@ function ItemsSection({
               {expanded && !editable && (
                 <div className="flex flex-col gap-3 border-t border-stone-200 p-3">
                   {!item.time_is_placeholder && (
-                    <div className="flex items-center gap-2 text-sm text-stone-500">
+                    <div className="flex items-center gap-2 text-sm text-stone-600">
                       <span>
                         {toTimeInput(item.start_time)}
                         {item.end_time !== item.start_time &&
@@ -5072,7 +5076,7 @@ function ItemsSection({
                   ) : (
                     <RichText
                       html={item.notes}
-                      className="text-sm text-stone-700"
+                      className="text-sm text-stone-900"
                     />
                   )}
                   {item.item_type === "training" &&
@@ -5198,7 +5202,7 @@ function ItemsSection({
                     <button
                       type="button"
                       onClick={() => duplicateItem(item)}
-                      className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium text-stone-700"
+                      className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium text-stone-900"
                     >
                       Duplicate / repeat
                     </button>
@@ -5252,7 +5256,7 @@ function ItemsSection({
           );
         })}
         {sorted.length === 0 && !adding && editable && (
-          <p className="px-1 py-2 text-sm text-stone-500">
+          <p className="px-1 py-2 text-sm text-stone-600">
             Nothing in the plan yet.
           </p>
         )}
@@ -5398,7 +5402,7 @@ function ItemsSection({
                 </div>
               </Field>
               <div className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-stone-600">
+                <span className="text-sm font-medium text-stone-600">
                   Repeat on
                 </span>
                 <div className="flex flex-wrap gap-1">
@@ -5548,7 +5552,7 @@ function ItemsSection({
             });
             setAdding(true);
           }}
-          className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
+          className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
         >
           + Add to the plan
         </button>

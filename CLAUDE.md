@@ -277,6 +277,25 @@ nothing stored changes, and any other emoji a club has picked stays that
 emoji. On a type's own colour set `color: inkOn(bg_color)`, on white
 `inkOf(bg_color)`, so that the icon always stands out.
 
+## UI convention: text
+
+- **Two inks.** `text-stone-900` for what people read, `text-stone-600` for
+  what stands beside it (day headings, dates, hints). Nothing paler: 400
+  and 500 are too faint on the page's grey. On white or grey, words that
+  mean something are `text-red-700`, `text-green-800` or `text-amber-800`.
+- **14 px (`text-sm`) is the smallest size.** Only the labels of tabs and
+  badges are `text-xs`.
+- **On a type's own colour**, words are `font-semibold` in
+  `inkOn(bg_color)`, like the icon.
+- **Dates go through `app/src/utils/dates.ts`**, never `.slice(0, 10)` on
+  screen: `dateLabel` for a day on the schedule ("Today (23 Dec)"),
+  `shortDateLabel` beside a title ("Mon 1 Mar"), `recordDateLabel` for
+  something on record, such as a grading or a birthday ("1 Mar 2024").
+  Times are always "18:00".
+
+`app/tests/local/readable-text.spec.ts` measures all of this on the main
+screens; add a new one to its list.
+
 ## UI convention: nested line items in a drawer
 
 When a record has its own dated sub-entries (e.g. an event's day-by-day

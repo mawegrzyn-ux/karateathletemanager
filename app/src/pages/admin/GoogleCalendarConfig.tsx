@@ -89,14 +89,14 @@ function SecretField({
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
-      <span className="text-sm font-medium text-stone-700">{label}</span>
+      <span className="text-sm font-medium text-stone-900">{label}</span>
       {configured === undefined ? (
         <Spinner />
       ) : (
         <>
           <span
             className={`text-sm font-medium ${
-              configured ? "text-green-700" : "text-stone-500"
+              configured ? "text-green-800" : "text-stone-600"
             }`}
           >
             {configured ? "✓ Configured" : "Not configured"}
@@ -159,7 +159,7 @@ function DefaultTimezoneField() {
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
-      <span className="text-sm font-medium text-stone-700">Default timezone</span>
+      <span className="text-sm font-medium text-stone-900">Default timezone</span>
       <p className="text-sm text-stone-600">
         Used to translate Schedule event times onto members' Google
         Calendars - this app has no per-club timezone yet, so one value
@@ -194,7 +194,7 @@ export default function GoogleCalendarConfig() {
         Google Calendar, automatically syncing Schedule events they're on
         into their own primary Google Calendar. Create an OAuth 2.0 client
         in Google Cloud Console (scope{" "}
-        <span className="font-mono text-xs">calendar.events</span>) and
+        <span className="font-mono text-sm">calendar.events</span>) and
         paste the Client ID/Secret below.
       </p>
 

@@ -49,7 +49,7 @@ export function NavTabsEditor({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-        <span className="text-xs font-medium text-stone-600">Your tabs</span>
+        <span className="text-sm font-medium text-stone-600">Your tabs</span>
         <div className="flex flex-col gap-2">
           {selected.map((tab, i) => {
             const mandatory = MANDATORY_NAV_KEYS.includes(tab.key);
@@ -67,7 +67,7 @@ export function NavTabsEditor({
                       onClick={() => moveUp(i)}
                       disabled={i === 0}
                       aria-label={`Move ${tab.label} up`}
-                      className="flex h-9 w-9 items-center justify-center text-stone-500 disabled:opacity-30"
+                      className="flex h-9 w-9 items-center justify-center text-stone-600 disabled:opacity-30"
                     >
                       ▲
                     </button>
@@ -76,7 +76,7 @@ export function NavTabsEditor({
                       onClick={() => moveDown(i)}
                       disabled={i === selected.length - 1}
                       aria-label={`Move ${tab.label} down`}
-                      className="flex h-9 w-9 items-center justify-center text-stone-500 disabled:opacity-30"
+                      className="flex h-9 w-9 items-center justify-center text-stone-600 disabled:opacity-30"
                     >
                       ▼
                     </button>
@@ -100,7 +100,7 @@ export function NavTabsEditor({
 
       {!readOnly && remaining.length > 0 && (
         <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-          <span className="text-xs font-medium text-stone-600">Add a tab</span>
+          <span className="text-sm font-medium text-stone-600">Add a tab</span>
           <div className="flex flex-col gap-2">
             {remaining.map((tab) => (
               <button
@@ -111,7 +111,7 @@ export function NavTabsEditor({
               >
                 <Icon name={tab.icon} size={22} />
                 <span className="flex-1 font-medium">{tab.label}</span>
-                <span className="text-sm font-medium text-red-600">+ Add</span>
+                <span className="text-sm font-medium text-red-700">+ Add</span>
               </button>
             ))}
           </div>

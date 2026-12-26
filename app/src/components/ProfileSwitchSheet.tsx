@@ -24,7 +24,7 @@ export function ProfileSwitchSheet({
   return (
     <Modal open={open} onClose={onClose}>
       <div className="flex flex-col gap-3 p-2">
-        <p className="text-sm font-medium text-stone-700">Switch profile</p>
+        <p className="text-sm font-medium text-stone-900">Switch profile</p>
         <div className="flex flex-col gap-2">
           {switchTargets.map((target) => (
             <button
@@ -40,7 +40,7 @@ export function ProfileSwitchSheet({
               <span className="flex flex-col">
                 <span>{target.label}</span>
                 {target.name && (
-                  <span className="text-xs font-normal text-stone-500">
+                  <span className="text-sm font-normal text-stone-600">
                     {target.name}
                   </span>
                 )}

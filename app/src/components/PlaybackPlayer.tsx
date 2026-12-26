@@ -161,7 +161,7 @@ export function PlaybackPlayer({
           />
         ) : null}
 
-        <RichText html={step.explanation} className="mt-5 text-lg text-stone-800" />
+        <RichText html={step.explanation} className="mt-5 text-lg text-stone-900" />
       </div>
 
       <div className="mx-auto flex w-full max-w-2xl items-center gap-2 border-t border-stone-200 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
@@ -170,7 +170,7 @@ export function PlaybackPlayer({
           disabled={isFirst}
           onClick={() => goTo(index - 1)}
           aria-label="Back"
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-3xl text-stone-700 disabled:opacity-30"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-3xl text-stone-900 disabled:opacity-30"
         >
           ‹
         </button>
@@ -193,7 +193,7 @@ export function PlaybackPlayer({
             type="button"
             onClick={() => goTo(index + 1)}
             aria-label="Skip"
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-3xl text-stone-700"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-3xl text-stone-900"
           >
             ›
           </button>

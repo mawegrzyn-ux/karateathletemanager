@@ -82,7 +82,7 @@ export default function Katas() {
         className="min-h-[44px] rounded-xl border border-stone-300 px-3"
       />
 
-      <p className="text-xs text-stone-500">
+      <p className="text-sm text-stone-600">
         WKF # values follow the official WKF Kata Name/Order list. Edit any
         entry below if a correction is needed.
       </p>
@@ -107,7 +107,7 @@ export default function Katas() {
             <span>
               {k.name}
               {k.style && (
-                <span className="ml-2 text-xs font-normal text-stone-500">
+                <span className="ml-2 text-sm font-normal text-stone-600">
                   {k.style}
                 </span>
               )}

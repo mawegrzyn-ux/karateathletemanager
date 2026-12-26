@@ -16,11 +16,20 @@ test("no page is wider than a narrow phone", async ({ page }) => {
   await app.createEvent("Kihon class", mia);
   await app.createAccount("mia@example.com", [mia]);
   await app.logIn(page, "mia@example.com");
+  const fits = async (what: string) => {
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width, what).toBeLessThanOrEqual(320);
+  };
   for (const path of ["/", "/profile", "/grades", "/more", "/menu-settings"]) {
     await page.goto(app.url + path);
     await expect(page.getByRole("heading").first()).toBeVisible();
     await page.waitForLoadState("networkidle");
-    const width = await page.evaluate(() => document.documentElement.scrollWidth);
-    expect(width, path).toBeLessThanOrEqual(320);
+    await fits(path);
   }
+
+  await page.goto(`${app.url}/profile`);
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await page.getByRole("button", { name: "Generate link" }).click();
+  await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
+  await fits("editing the profile, with a link to copy");
 });

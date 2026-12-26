@@ -90,7 +90,7 @@ export default function VoyageApiKey() {
       <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
         <span
           className={`text-sm font-medium ${
-            configured ? "text-green-700" : "text-stone-500"
+            configured ? "text-green-800" : "text-stone-600"
           }`}
         >
           {configured ? "✓ Configured" : "Not configured"}
@@ -98,7 +98,7 @@ export default function VoyageApiKey() {
 
         <form onSubmit={save} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-stone-700">
+            <span className="text-sm font-medium text-stone-900">
               {configured ? "Replace key" : "Voyage API key"}
             </span>
             <input
@@ -130,7 +130,7 @@ export default function VoyageApiKey() {
 
       {configured && (
         <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
-          <span className="text-sm font-medium text-stone-700">Test connection</span>
+          <span className="text-sm font-medium text-stone-900">Test connection</span>
           <button
             type="button"
             disabled={testing}
@@ -139,7 +139,7 @@ export default function VoyageApiKey() {
           >
             {testing ? "Testing..." : "Embed a test string"}
           </button>
-          {testResult && <p className="text-sm text-stone-700">{testResult}</p>}
+          {testResult && <p className="text-sm text-stone-900">{testResult}</p>}
         </div>
       )}
 

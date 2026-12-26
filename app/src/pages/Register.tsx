@@ -135,7 +135,7 @@ export default function Register() {
   ) {
     return (
       <FrontDoor title="Create account">
-        <p className="text-sm text-stone-500">Loading link...</p>
+        <p className="text-sm text-stone-600">Loading link...</p>
       </FrontDoor>
     );
   }
@@ -219,7 +219,7 @@ export default function Register() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className={`min-h-[44px] rounded-xl border border-stone-300 px-3 ${
-              invite ? "bg-stone-100 text-stone-500" : ""
+              invite ? "bg-stone-100 text-stone-600" : ""
             }`}
           />
         </Field>
@@ -244,7 +244,7 @@ export default function Register() {
         {!invite && !joinClub && !guardianAthlete && (
           <>
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-stone-700">
+              <span className="text-sm font-medium text-stone-900">
                 I'm joining as (optional)
               </span>
               <label className="flex min-h-[44px] items-center gap-2 rounded-xl border border-stone-300 px-3">
@@ -311,7 +311,7 @@ function ClubPicker({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Club (optional)
       </span>
       <input
@@ -342,7 +342,7 @@ function ClubPicker({
           );
         })}
         {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No matches.</p>
+          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
         )}
       </div>
     </div>

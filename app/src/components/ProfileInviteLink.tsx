@@ -112,10 +112,10 @@ export function ProfileInviteLink({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Invite to create account
       </span>
-      <p className="text-xs text-stone-500">
+      <p className="text-sm text-stone-600">
         Generate a link for this person to create their own login, already
         linked to this profile{showClubPicker ? " and, optionally, a club" : ""}
         . They're approved automatically.
@@ -125,7 +125,7 @@ export function ProfileInviteLink({
         <Spinner />
       ) : invite ? (
         <>
-          <p className="text-xs text-stone-600">
+          <p className="text-sm text-stone-600">
             Invited <strong>{invite.email}</strong>
             {invite.club_name && (
               <>
@@ -139,7 +139,7 @@ export function ProfileInviteLink({
               readOnly
               value={inviteUrl ?? ""}
               onFocus={(e) => e.target.select()}
-              className="min-h-[44px] flex-1 rounded-xl border border-stone-300 bg-white px-3 text-sm"
+              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 text-sm"
             />
             <button
               type="button"
@@ -169,7 +169,7 @@ export function ProfileInviteLink({
           />
           {showClubPicker && (
             <div className="flex flex-col gap-1 rounded-xl bg-white p-2">
-              <span className="text-xs font-medium text-stone-600">
+              <span className="text-sm font-medium text-stone-600">
                 Club (optional)
               </span>
               <input
@@ -198,12 +198,12 @@ export function ProfileInviteLink({
                   );
                 })}
                 {clubResults.length === 0 && (
-                  <p className="px-1 py-2 text-xs text-stone-500">No matches.</p>
+                  <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
                 )}
               </div>
             </div>
           )}
-          {error && <p className="text-xs text-red-700">{error}</p>}
+          {error && <p className="text-sm text-red-700">{error}</p>}
           <button
             type="submit"
             disabled={submitting}

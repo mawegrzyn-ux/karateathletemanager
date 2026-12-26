@@ -252,7 +252,7 @@ export function TrainingModuleView({
         </h3>
       )}
       {module.type_name && (
-        <span className="w-fit rounded-full bg-stone-200 px-2 py-0.5 text-xs font-medium text-stone-700">
+        <span className="w-fit rounded-full bg-stone-200 px-2 py-0.5 text-xs font-medium text-stone-900">
           {module.type_name}
         </span>
       )}
@@ -260,7 +260,7 @@ export function TrainingModuleView({
         html={module.explanation}
         className="px-1 text-sm text-stone-600"
       />
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Exercises &amp; rest ({module.items.length})
       </span>
       <div className="flex flex-col gap-2">
@@ -268,7 +268,7 @@ export function TrainingModuleView({
           <ExerciseItemRow key={item.id} item={item} />
         ))}
         {module.items.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No exercises yet.</p>
+          <p className="px-1 py-2 text-sm text-stone-600">No exercises yet.</p>
         )}
       </div>
     </div>

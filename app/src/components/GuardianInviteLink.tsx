@@ -62,10 +62,10 @@ export function GuardianInviteLink({ endpoint }: { endpoint: string }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Guardian invite link
       </span>
-      <p className="text-xs text-stone-500">
+      <p className="text-sm text-stone-600">
         Share this link with a guardian (e.g. a parent) - they can click it
         to create their own login, or paste it into their existing
         profile to link. Either way, they get full access to this
@@ -81,7 +81,7 @@ export function GuardianInviteLink({ endpoint }: { endpoint: string }) {
               readOnly
               value={inviteUrl}
               onFocus={(e) => e.target.select()}
-              className="min-h-[44px] flex-1 rounded-xl border border-stone-300 bg-white px-3 text-sm"
+              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-stone-300 bg-white px-3 text-sm"
             />
             <button
               type="button"

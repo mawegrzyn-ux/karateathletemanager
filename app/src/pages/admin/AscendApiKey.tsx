@@ -105,7 +105,7 @@ export default function AscendApiKey() {
       <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
         <span
           className={`text-sm font-medium ${
-            configured ? "text-green-700" : "text-stone-500"
+            configured ? "text-green-800" : "text-stone-600"
           }`}
         >
           {configured ? "✓ Configured" : "Not configured"}
@@ -113,7 +113,7 @@ export default function AscendApiKey() {
 
         <form onSubmit={save} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-stone-700">
+            <span className="text-sm font-medium text-stone-900">
               {configured ? "Replace key" : "RapidAPI key"}
             </span>
             <input
@@ -145,16 +145,16 @@ export default function AscendApiKey() {
 
       {configured && (
         <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
-          <span className="text-sm font-medium text-stone-700">
+          <span className="text-sm font-medium text-stone-900">
             Test connection
           </span>
-          <p className="text-xs text-stone-500">
+          <p className="text-sm text-stone-600">
             This app's sandbox couldn't reach AscendAPI directly during
             development - tap a button below (from the deployed app) to see
             the real response shape for that endpoint.
           </p>
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-stone-600">
+            <span className="text-sm font-medium text-stone-600">
               Query string (optional, applied to the buttons below - e.g.
               search=squat&limit=5)
             </span>
@@ -182,7 +182,7 @@ export default function AscendApiKey() {
           </div>
 
           <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-stone-600">
+            <span className="text-sm font-medium text-stone-600">
               Exercise detail - paste an exerciseId from the "Exercises
               (sample)" result above (e.g. exr_41n2ha5iPFpN3hEJ)
             </span>
@@ -207,7 +207,7 @@ export default function AscendApiKey() {
           </label>
 
           {result && (
-            <pre className="max-h-96 overflow-auto rounded-xl bg-stone-900 p-3 text-xs text-stone-100">
+            <pre className="max-h-96 overflow-auto rounded-xl bg-stone-900 p-3 text-sm text-stone-100">
               {result.json}
             </pre>
           )}

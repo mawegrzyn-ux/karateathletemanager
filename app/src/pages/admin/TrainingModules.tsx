@@ -403,7 +403,7 @@ function ExerciseImportDrawer({
         </div>
 
         {notConfigured && (
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-stone-600">
             AscendAPI isn't configured yet - ask an admin to add a key under
             More → Configuration → AscendAPI key.
           </p>
@@ -432,7 +432,7 @@ function ExerciseImportDrawer({
                 )}
                 <span className="flex flex-1 flex-col">
                   <span className="text-sm font-medium">{r.name}</span>
-                  <span className="text-xs text-stone-500">
+                  <span className="text-sm text-stone-600">
                     {[...r.bodyParts, ...r.equipments].join(" · ")}
                   </span>
                 </span>
@@ -440,7 +440,7 @@ function ExerciseImportDrawer({
               </button>
             ))}
             {results.length === 0 && !notConfigured && (
-              <p className="px-1 py-2 text-sm text-stone-500">No exercises found.</p>
+              <p className="px-1 py-2 text-sm text-stone-600">No exercises found.</p>
             )}
             {hasNextPage && (
               <button
@@ -737,7 +737,7 @@ function ActivitiesList({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">Activities</span>
+      <span className="text-sm font-medium text-stone-600">Activities</span>
       <div className="flex flex-col gap-2">
         {displayItems.map((item, i) => (
           <div
@@ -770,7 +770,7 @@ function ActivitiesList({
               aria-label={`Drag to reorder ${itemSummary(toApiItem(item))}`}
               role="button"
               style={{ touchAction: "none" }}
-              className="flex h-9 w-9 shrink-0 cursor-grab select-none items-center justify-center text-lg text-stone-400 active:cursor-grabbing"
+              className="flex h-9 w-9 shrink-0 cursor-grab select-none items-center justify-center text-lg text-stone-600 active:cursor-grabbing"
             >
               ⠿
             </span>
@@ -816,7 +816,7 @@ function IconBtn({
           ? "rounded-full bg-red-600 text-white"
           : tone === "danger"
           ? "rounded-xl border border-stone-300 text-red-700"
-          : "rounded-xl border border-stone-300 text-stone-700"
+          : "rounded-xl border border-stone-300 text-stone-900"
       }`}
     >
       {icon}
@@ -982,7 +982,7 @@ function CreateModuleWizard({
             : currentItem.name.trim() || "New exercise"}
         </h2>
       )}
-      <span className="text-xs font-medium text-stone-500">
+      <span className="text-sm font-medium text-stone-600">
         {onGeneralInfo
           ? "General info"
           : `Activity ${itemIndex + 1} of ${items.length} · ${stageLabel(stage)}`}
@@ -1056,7 +1056,7 @@ function CreateModuleWizard({
             <button
               type="button"
               onClick={insertActivity}
-              className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium text-stone-700"
+              className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium text-stone-900"
             >
               + Add activity
             </button>
@@ -1206,17 +1206,17 @@ function EditModuleWizard({
               {currentItem.item_type === "rest"
                 ? "Rest"
                 : currentItem.name.trim() || "New exercise"}{" "}
-              <span className="text-base font-normal text-stone-500">
+              <span className="text-base font-normal text-stone-600">
                 ({items.length})
               </span>
             </h2>
-            <span className="text-xs text-stone-500">
+            <span className="text-sm text-stone-600">
               {stageIndex + 1} of {stages.length}
             </span>
           </div>
         )}
         {onGeneralInfo && (
-          <span className="text-xs font-medium text-stone-500">General info</span>
+          <span className="text-sm font-medium text-stone-600">General info</span>
         )}
 
         {onGeneralInfo ? (
@@ -1294,7 +1294,7 @@ function EditModuleWizard({
           <button
             type="button"
             onClick={insertActivity}
-            className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
+            className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
           >
             + Add activity
           </button>
@@ -1414,14 +1414,14 @@ function ScheduleSessionDrawer({
                 <span>
                   {a.first_name} {a.last_name}
                 </span>
-                <span className={isSelected ? "font-medium text-green-700" : "text-stone-400"}>
+                <span className={isSelected ? "font-medium text-green-800" : "text-stone-600"}>
                   {isSelected ? "✓ Added" : "+ Add"}
                 </span>
               </button>
             );
           })}
           {filteredAthletes.length === 0 && (
-            <p className="px-1 py-2 text-sm text-stone-500">No athletes found.</p>
+            <p className="px-1 py-2 text-sm text-stone-600">No athletes found.</p>
           )}
         </div>
         {error && <p className="text-sm text-red-700">{error}</p>}
@@ -1555,7 +1555,7 @@ export default function TrainingModules({
             type="button"
             onClick={() => setTab("sessions")}
             className={`rounded-full px-3 py-1 ${
-              tab === "sessions" ? "bg-white shadow-card" : "text-stone-500"
+              tab === "sessions" ? "bg-white shadow-card" : "text-stone-600"
             }`}
           >
             Sessions
@@ -1564,7 +1564,7 @@ export default function TrainingModules({
             type="button"
             onClick={() => setTab("programmes")}
             className={`rounded-full px-3 py-1 ${
-              tab === "programmes" ? "bg-white shadow-card" : "text-stone-500"
+              tab === "programmes" ? "bg-white shadow-card" : "text-stone-600"
             }`}
           >
             Programmes
@@ -1656,14 +1656,14 @@ export default function TrainingModules({
           {m.archived && <Badge>Archived</Badge>}
         </div>
         {m.items.length > 0 && (
-          <span className="text-xs text-stone-500">
+          <span className="text-sm text-stone-600">
             {m.items.map(itemSummary).join(", ")}
           </span>
         )}
         {m.archived && (
           <div
             aria-hidden
-            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center text-stone-500"
+            className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center text-stone-600"
           >
             <Icon name="box" size={20} />
           </div>
@@ -1738,7 +1738,7 @@ export default function TrainingModules({
           >
             <FilterIcon />
             {activeFilterCount > 0 && (
-              <span className="absolute right-0 top-0 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[10px] font-semibold text-white">
+              <span className="absolute right-0 top-0 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs font-semibold text-white">
                 {activeFilterCount}
               </span>
             )}
@@ -1775,7 +1775,7 @@ export default function TrainingModules({
                 {/* Same tag + classes as Schedule's own date-group
                     headers, so the global h2 rule (Oswald, uppercase,
                     tracked) gives both an identical look. */}
-                <h2 className="flex items-center gap-1 px-1 text-sm font-semibold text-stone-500">
+                <h2 className="flex items-center gap-1 px-1 text-sm font-semibold text-stone-600">
                   {(group.icon || group.iconUrl) && (
                     <span aria-hidden>
                       <TypeIcon icon={group.icon} iconUrl={group.iconUrl} size={14} />
@@ -1797,7 +1797,7 @@ export default function TrainingModules({
         title="Filter training sessions"
       >
         <div className="flex flex-col gap-4">
-          <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm font-medium text-stone-700">
+          <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm font-medium text-stone-900">
             <input
               type="checkbox"
               checked={showArchived}
@@ -1805,7 +1805,7 @@ export default function TrainingModules({
             />
             Show archived
           </label>
-          <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm font-medium text-stone-700">
+          <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm font-medium text-stone-900">
             <input
               type="checkbox"
               checked={groupByType}
@@ -1817,7 +1817,7 @@ export default function TrainingModules({
             <button
               type="button"
               onClick={() => setTypeFilters(new Set())}
-              className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-700"
+              className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
             >
               Clear type filters
             </button>
@@ -1833,31 +1833,29 @@ export default function TrainingModules({
                   className={`flex items-center gap-2 rounded-2xl p-3 text-left shadow-card ${
                     selected ? "" : "bg-white"
                   }`}
-                  style={selected ? { backgroundColor: t.bg_color } : undefined}
+                  style={
+                    selected
+                      ? { backgroundColor: t.bg_color, color: inkOn(t.bg_color) }
+                      : undefined
+                  }
                 >
                   <span
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-lg"
                     style={
                       selected
-                        ? { backgroundColor: "rgba(255,255,255,0.2)", color: "#ffffff" }
+                        ? { backgroundColor: "rgba(255,255,255,0.2)" }
                         : undefined
                     }
                   >
                     <TypeIcon icon={t.icon ?? "🏷"} iconUrl={t.icon_url} size={20} />
                   </span>
-                  <span
-                    className={`text-xs font-medium ${
-                      selected ? "text-white" : "text-stone-700"
-                    }`}
-                  >
-                    {t.name}
-                  </span>
+                  <span className="text-sm font-semibold">{t.name}</span>
                 </button>
               );
             })}
           </div>
           {types.length === 0 && (
-            <p className="px-1 py-2 text-sm text-stone-500">No types yet.</p>
+            <p className="px-1 py-2 text-sm text-stone-600">No types yet.</p>
           )}
         </div>
       </Drawer>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useApi } from "../hooks/useApi";
+import { recordDateLabel } from "../utils/dates";
 import { useAuth } from "../context/AuthContext";
 import {
   Spinner,
@@ -497,7 +498,7 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
             <CompetitionResultsSection athleteId={editing.id} />
             <Link
               to={`/athletes/${editing.id}/profile`}
-              className="min-h-[44px] flex items-center justify-center rounded-xl border border-stone-300 text-sm font-medium text-stone-700"
+              className="min-h-[44px] flex items-center justify-center rounded-xl border border-stone-300 text-sm font-medium text-stone-900"
             >
               View social profile →
             </Link>
@@ -555,7 +556,7 @@ function AthleteThumb({ name, url }: { name: string; url?: string | null }) {
     .toUpperCase();
 
   return (
-    <div className="flex w-[20%] min-w-[64px] shrink-0 items-center justify-center bg-stone-200 font-semibold text-stone-700">
+    <div className="flex w-[20%] min-w-[64px] shrink-0 items-center justify-center bg-stone-200 font-semibold text-stone-900">
       {initials || "?"}
     </div>
   );
@@ -578,7 +579,7 @@ function StylePicker({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Styles ({ids.length})
       </span>
       <input
@@ -607,7 +608,7 @@ function StylePicker({
           );
         })}
         {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No matches.</p>
+          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
         )}
       </div>
     </div>
@@ -629,7 +630,7 @@ function GradePicker({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">Grade</span>
+      <span className="text-sm font-medium text-stone-600">Grade</span>
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -662,7 +663,7 @@ function GradePicker({
           );
         })}
         {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">No matches.</p>
+          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
         )}
       </div>
     </div>
@@ -729,7 +730,7 @@ function GradingHistorySection({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Grading history ({gradings?.length ?? 0})
       </span>
       {gradings === null ? (
@@ -756,8 +757,8 @@ function GradingHistorySection({
                       {!g.passed && " (not passed)"}
                     </span>
                   </span>
-                  <span className="text-sm text-stone-500">
-                    {g.graded_at.slice(0, 10)}
+                  <span className="ml-3 shrink-0 text-sm text-stone-600">
+                    {recordDateLabel(g.graded_at)}
                   </span>
                 </button>
                 {expanded && (
@@ -765,7 +766,7 @@ function GradingHistorySection({
                     {g.grading_body && <p>Grading body: {g.grading_body}</p>}
                     {g.examiner && <p>Examiner: {g.examiner}</p>}
                     {g.next_grade_due && (
-                      <p>Next grade due: {g.next_grade_due.slice(0, 10)}</p>
+                      <p>Next grade due: {recordDateLabel(g.next_grade_due)}</p>
                     )}
                     <DeleteButton
                       onClick={() => remove(g.id)}
@@ -777,7 +778,7 @@ function GradingHistorySection({
             );
           })}
           {gradings.length === 0 && !adding && (
-            <p className="px-1 py-2 text-sm text-stone-500">
+            <p className="px-1 py-2 text-sm text-stone-600">
               No gradings recorded yet.
             </p>
           )}

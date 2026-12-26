@@ -17,8 +17,8 @@ function Tile({
       to={to}
       className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl bg-white p-2 text-center shadow-card"
     >
-      <Icon name={icon} size={28} className="text-stone-800" />
-      <span className="text-xs font-medium text-stone-700">{label}</span>
+      <Icon name={icon} size={28} className="text-stone-900" />
+      <span className="text-sm font-medium text-stone-900">{label}</span>
     </Link>
   );
 }
@@ -45,7 +45,7 @@ export default function More() {
 
       {user?.is_admin && (
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-medium uppercase tracking-wide text-stone-500">
+          <span className="text-sm font-medium uppercase tracking-wide text-stone-600">
             People
           </span>
           <TileGrid>
@@ -58,7 +58,7 @@ export default function More() {
 
       {user?.is_admin && (
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-medium uppercase tracking-wide text-stone-500">
+          <span className="text-sm font-medium uppercase tracking-wide text-stone-600">
             Admin
           </span>
           <TileGrid>
@@ -80,7 +80,7 @@ export default function More() {
 
       {user?.is_admin && (
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-medium uppercase tracking-wide text-stone-500">
+          <span className="text-sm font-medium uppercase tracking-wide text-stone-600">
             Configuration
           </span>
           <TileGrid>
@@ -100,7 +100,7 @@ export default function More() {
 
       {(user?.is_admin || user?.role === "coach") && (
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-medium uppercase tracking-wide text-stone-500">
+          <span className="text-sm font-medium uppercase tracking-wide text-stone-600">
             Coach
           </span>
           <TileGrid>
@@ -119,12 +119,12 @@ export default function More() {
 
       <button
         onClick={() => logout()}
-        className="min-h-[44px] rounded-full border border-stone-300 px-4 font-medium text-stone-700"
+        className="min-h-[44px] rounded-full border border-stone-300 px-4 font-medium text-stone-900"
       >
         Log out
       </button>
 
-      <p className="text-center text-xs text-stone-400">
+      <p className="text-center text-sm text-stone-600">
         v{__APP_VERSION__} · built{" "}
         {new Date(__BUILD_TIME__).toLocaleString(undefined, {
           dateStyle: "medium",

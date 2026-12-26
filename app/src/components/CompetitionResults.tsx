@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApi } from "../hooks/useApi";
 import { useAuth } from "../context/AuthContext";
 import { Spinner, Field, DeleteButton } from "./ui";
+import { recordDateLabel } from "../utils/dates";
 
 export interface CompetitionResult {
   id: number;
@@ -106,7 +107,7 @@ export function ResultSummary({ result }: { result: CompetitionResult }) {
       <span className="flex flex-col">
         <span>{result.competition_name}</span>
         {(result.first_name || result.final_position || result.rounds_completed != null) && (
-          <span className="text-xs text-stone-500">
+          <span className="text-sm text-stone-600">
             {result.first_name && `${result.first_name} ${result.last_name} · `}
             {result.final_position && `${result.final_position}`}
             {result.final_position && result.rounds_completed != null && " · "}
@@ -114,8 +115,8 @@ export function ResultSummary({ result }: { result: CompetitionResult }) {
           </span>
         )}
       </span>
-      <span className="text-sm text-stone-500">
-        {result.competition_date.slice(0, 10)}
+      <span className="ml-3 shrink-0 text-sm text-stone-600">
+        {recordDateLabel(result.competition_date)}
       </span>
     </>
   );
@@ -164,7 +165,7 @@ export function CompetitionResultsSection({ athleteId }: { athleteId: number }) 
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Competition results ({results?.length ?? 0})
       </span>
       {results === null ? (
@@ -196,7 +197,7 @@ export function CompetitionResultsSection({ athleteId }: { athleteId: number }) 
             );
           })}
           {results.length === 0 && !adding && (
-            <p className="px-1 py-2 text-sm text-stone-500">
+            <p className="px-1 py-2 text-sm text-stone-600">
               No competition results recorded yet.
             </p>
           )}
@@ -325,7 +326,7 @@ export function EventCompetitionResults({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-xs font-medium text-stone-600">
+      <span className="text-sm font-medium text-stone-600">
         Competition results ({results.length})
       </span>
       <div className="flex flex-col gap-1">
@@ -354,7 +355,7 @@ export function EventCompetitionResults({
           );
         })}
         {results.length === 0 && !adding && (
-          <p className="px-1 py-2 text-sm text-stone-500">No results recorded yet.</p>
+          <p className="px-1 py-2 text-sm text-stone-600">No results recorded yet.</p>
         )}
         {adding ? (
           <div className="flex flex-col gap-3 rounded-xl border border-stone-200 bg-white p-3">

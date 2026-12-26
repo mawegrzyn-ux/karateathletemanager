@@ -3,6 +3,7 @@ import { ApiError, useApi } from "../hooks/useApi";
 import { usePhotoPalette } from "../lib/colorPalette";
 import { Icon, type IconName } from "./Icon";
 import { renderFormattedText } from "../utils/formatText";
+import { dayOf, recordDateLabel, shortDateLabel } from "../utils/dates";
 import {
   Avatar,
   BeltSwatch,
@@ -80,8 +81,8 @@ const SHARE_ICONS: Record<ShareKind, IconName> = {
 // What a post is about: its icon and its name, on one line.
 function ShareName({ kind, children }: { kind: ShareKind; children: ReactNode }) {
   return (
-    <span className="flex min-w-0 items-center gap-2 font-medium text-stone-700">
-      <Icon name={SHARE_ICONS[kind]} size={18} className="text-stone-500" />
+    <span className="flex min-w-0 items-center gap-2 font-medium text-stone-900">
+      <Icon name={SHARE_ICONS[kind]} size={18} className="text-stone-600" />
       <span className="min-w-0">{children}</span>
     </span>
   );
@@ -97,7 +98,7 @@ export function ShareBadge({ post }: { post: Post }) {
     return (
       <div className="flex items-center justify-between rounded-xl bg-stone-100 px-3 py-2 text-sm">
         <ShareName kind={post.share_kind}>{title}</ShareName>
-        {date && <span className="text-stone-500">{date.slice(0, 10)}</span>}
+        {date && <span className="ml-3 shrink-0 text-stone-600">{shortDateLabel(date)}</span>}
       </div>
     );
   }
@@ -105,17 +106,17 @@ export function ShareBadge({ post }: { post: Post }) {
     if (!post.share_grade_name) return null;
     return (
       <div className="flex items-center justify-between rounded-xl bg-stone-100 px-3 py-2 text-sm">
-        <span className="flex items-center gap-2 font-medium text-stone-700">
+        <span className="flex items-center gap-2 font-medium text-stone-900">
           {post.share_grade_color ? (
             <BeltSwatch color={post.share_grade_color} />
           ) : (
-            <Icon name={SHARE_ICONS.grading} size={18} className="text-stone-500" />
+            <Icon name={SHARE_ICONS.grading} size={18} className="text-stone-600" />
           )}
           {post.share_grade_name}
           {post.share_passed === false && " (not passed)"}
         </span>
         {post.share_graded_at && (
-          <span className="text-stone-500">{post.share_graded_at.slice(0, 10)}</span>
+          <span className="ml-3 shrink-0 text-stone-600">{recordDateLabel(post.share_graded_at)}</span>
         )}
       </div>
     );
@@ -126,10 +127,10 @@ export function ShareBadge({ post }: { post: Post }) {
       <div className="flex items-center gap-2 rounded-xl bg-stone-100 px-3 py-2 text-sm">
         <ShareName kind="kata">{post.share_kata_name}</ShareName>
         {post.share_kata_style && (
-          <span className="text-stone-500">{post.share_kata_style}</span>
+          <span className="text-stone-600">{post.share_kata_style}</span>
         )}
         {post.share_kata_wkf_number != null && (
-          <span className="text-stone-500">WKF #{post.share_kata_wkf_number}</span>
+          <span className="text-stone-600">WKF #{post.share_kata_wkf_number}</span>
         )}
       </div>
     );
@@ -141,13 +142,13 @@ export function ShareBadge({ post }: { post: Post }) {
         <span className="flex items-center justify-between">
           <ShareName kind="competition_result">{post.share_competition_name}</ShareName>
           {post.share_competition_date && (
-            <span className="text-stone-500">
-              {post.share_competition_date.slice(0, 10)}
+            <span className="ml-3 shrink-0 text-stone-600">
+              {recordDateLabel(post.share_competition_date)}
             </span>
           )}
         </span>
         {(post.share_final_position || post.share_rounds_completed != null) && (
-          <span className="text-xs text-stone-500">
+          <span className="text-sm text-stone-600">
             {post.share_final_position}
             {post.share_final_position && post.share_rounds_completed != null && " · "}
             {post.share_rounds_completed != null &&
@@ -189,7 +190,7 @@ export function PostCard({
               type="button"
               onClick={() => onEdit(post)}
               aria-label="Edit post"
-              className="flex h-8 w-8 items-center justify-center rounded-full text-stone-500"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-stone-600"
             >
               <Icon name="pencil" size={18} />
             </button>
@@ -225,11 +226,11 @@ export function PostCard({
           size={24}
         />
         <div className="flex items-baseline gap-2">
-          <span className="text-xs font-medium">
+          <span className="text-sm font-medium">
             {profile.first_name} {profile.last_name}
           </span>
-          <span className="text-xs text-stone-500">
-            {new Date(post.created_at).toLocaleDateString()}
+          <span className="shrink-0 text-sm text-stone-600">
+            {shortDateLabel(dayOf(new Date(post.created_at)))}
           </span>
         </div>
       </div>
@@ -272,7 +273,7 @@ function ShareFromSchedulePicker({
     <div className="flex max-h-64 flex-col gap-3 overflow-y-auto rounded-xl bg-stone-50 p-2">
       {shareable.competitionResults.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-stone-600">
+          <span className="text-sm font-medium text-stone-600">
             Competition results
           </span>
           {shareable.competitionResults.map((r) => (
@@ -283,14 +284,14 @@ function ShareFromSchedulePicker({
                 onPick(
                   "competition_result",
                   r.id,
-                  `${r.competition_name} (${r.competition_date.slice(0, 10)})`
+                  `${r.competition_name} (${recordDateLabel(r.competition_date)})`
                 )
               }
               className="flex min-h-[40px] items-center justify-between rounded-lg border border-stone-200 bg-white px-3 text-left text-sm"
             >
               <span>{r.competition_name}</span>
-              <span className="text-stone-500">
-                {r.competition_date.slice(0, 10)}
+              <span className="ml-3 shrink-0 text-stone-600">
+                {recordDateLabel(r.competition_date)}
               </span>
             </button>
           ))}
@@ -298,25 +299,25 @@ function ShareFromSchedulePicker({
       )}
       {shareable.gradings.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-stone-600">Gradings</span>
+          <span className="text-sm font-medium text-stone-600">Gradings</span>
           {shareable.gradings.map((g) => (
             <button
               key={g.id}
               type="button"
               onClick={() =>
-                onPick("grading", g.id, `${g.grade_name} (${g.graded_at.slice(0, 10)})`)
+                onPick("grading", g.id, `${g.grade_name} (${recordDateLabel(g.graded_at)})`)
               }
               className="flex min-h-[40px] items-center justify-between rounded-lg border border-stone-200 bg-white px-3 text-left text-sm"
             >
               <span>{g.grade_name}</span>
-              <span className="text-stone-500">{g.graded_at.slice(0, 10)}</span>
+              <span className="ml-3 shrink-0 text-stone-600">{recordDateLabel(g.graded_at)}</span>
             </button>
           ))}
         </div>
       )}
       {shareable.items.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-stone-600">
+          <span className="text-sm font-medium text-stone-600">
             Schedule items
           </span>
           {shareable.items.map((i) => (
@@ -324,30 +325,30 @@ function ShareFromSchedulePicker({
               key={i.id}
               type="button"
               onClick={() =>
-                onPick("event_item", i.id, `${i.title} (${i.item_date.slice(0, 10)})`)
+                onPick("event_item", i.id, `${i.title} (${shortDateLabel(i.item_date)})`)
               }
               className="flex min-h-[40px] items-center justify-between rounded-lg border border-stone-200 bg-white px-3 text-left text-sm"
             >
               <span>{i.title}</span>
-              <span className="text-stone-500">{i.item_date.slice(0, 10)}</span>
+              <span className="ml-3 shrink-0 text-stone-600">{shortDateLabel(i.item_date)}</span>
             </button>
           ))}
         </div>
       )}
       {shareable.events.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-stone-600">Events</span>
+          <span className="text-sm font-medium text-stone-600">Events</span>
           {shareable.events.map((e) => (
             <button
               key={e.id}
               type="button"
               onClick={() =>
-                onPick("event", e.id, `${e.title} (${e.start_date.slice(0, 10)})`)
+                onPick("event", e.id, `${e.title} (${shortDateLabel(e.start_date)})`)
               }
               className="flex min-h-[40px] items-center justify-between rounded-lg border border-stone-200 bg-white px-3 text-left text-sm"
             >
               <span>{e.title}</span>
-              <span className="text-stone-500">{e.start_date.slice(0, 10)}</span>
+              <span className="ml-3 shrink-0 text-stone-600">{shortDateLabel(e.start_date)}</span>
             </button>
           ))}
         </div>
@@ -356,7 +357,7 @@ function ShareFromSchedulePicker({
         shareable.items.length === 0 &&
         shareable.gradings.length === 0 &&
         shareable.competitionResults.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-500">
+          <p className="px-1 py-2 text-sm text-stone-600">
             Nothing to share yet.
           </p>
         )}
@@ -507,7 +508,7 @@ function VoiceNoteRecorder({
 
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-sm font-medium text-stone-700">Voice note</span>
+      <span className="text-sm font-medium text-stone-900">Voice note</span>
       {value ? (
         <div className="flex items-center gap-2">
           {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
@@ -706,7 +707,7 @@ export function Composer({
             <button
               type="button"
               onClick={() => setShare(null)}
-              className="text-stone-500"
+              className="text-stone-600"
             >
               ✕
             </button>
@@ -789,7 +790,7 @@ function PostsFeed({
       {posts === null ? (
         <Spinner />
       ) : posts.length === 0 ? (
-        <p className="px-1 py-2 text-sm text-stone-500">No posts yet.</p>
+        <p className="px-1 py-2 text-sm text-stone-600">No posts yet.</p>
       ) : (
         <div className="-mx-4 flex flex-col">
           {posts.map((p) => (
@@ -1108,7 +1109,7 @@ export function AthleteSocialProfile({
         )}
         {isSelf && editing ? (
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-stone-700">Bio</span>
+            <span className="text-sm font-medium text-stone-900">Bio</span>
             <textarea
               key={profile.bio ?? ""}
               defaultValue={bio}
@@ -1120,7 +1121,7 @@ export function AthleteSocialProfile({
           </label>
         ) : (
           <p
-            className="text-sm text-stone-700"
+            className="text-sm text-stone-900"
             style={palette ? { color: palette.accentText } : undefined}
           >
             {profile.bio ||

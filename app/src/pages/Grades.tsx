@@ -113,7 +113,7 @@ export default function Grades() {
 
       {kyu.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold text-stone-500">Kyu grades</h2>
+          <h2 className="text-sm font-semibold text-stone-600">Kyu grades</h2>
           <div className="flex flex-col gap-2">
             {kyu.map((g) => (
               <GradeRow key={g.id} grade={g} isAdmin={isAdmin} onOpen={() => setDrawer(g)} />
@@ -124,7 +124,7 @@ export default function Grades() {
 
       {dan.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold text-stone-500">Dan grades</h2>
+          <h2 className="text-sm font-semibold text-stone-600">Dan grades</h2>
           <div className="flex flex-col gap-2">
             {dan.map((g) => (
               <GradeRow key={g.id} grade={g} isAdmin={isAdmin} onOpen={() => setDrawer(g)} />
@@ -135,14 +135,14 @@ export default function Grades() {
 
       {clubGroups.size > 0 && (
         <div className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold text-stone-500">Club grades</h2>
-          <p className="text-xs text-stone-500">
+          <h2 className="text-sm font-semibold text-stone-600">Club grades</h2>
+          <p className="text-sm text-stone-600">
             These clubs use their own grade list instead of the standard
             one above. Manage them from that club's page.
           </p>
           {[...clubGroups.entries()].map(([clubName, clubGrades]) => (
             <div key={clubName} className="flex flex-col gap-2">
-              <span className="text-xs font-medium text-stone-600">
+              <span className="text-sm font-medium text-stone-600">
                 {clubName}
               </span>
               <div className="flex flex-col gap-2">

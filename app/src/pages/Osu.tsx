@@ -116,7 +116,7 @@ export default function Osu() {
       <div className="flex-1 overflow-y-auto p-4">
         <div className="flex flex-col gap-3">
           {messages.length === 0 && (
-            <p className="text-sm text-stone-500">
+            <p className="text-sm text-stone-600">
               Try: "list pending sign-ups" or "create a club called Riverside
               Dojo".
             </p>
@@ -132,7 +132,7 @@ export default function Osu() {
                 className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm shadow-card ${
                   m.role === "user"
                     ? "bg-red-600 text-white"
-                    : "bg-white text-stone-800"
+                    : "bg-white text-stone-900"
                 }`}
               >
                 {renderFormattedText(m.content)}
