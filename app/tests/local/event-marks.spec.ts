@@ -56,13 +56,42 @@ test("the row follows what the athlete marks in the class", async ({ page }) => 
   for (const step of ["1 / 2", "2 / 2"]) {
     await expect(page.getByText(step)).toBeVisible();
     await expect(row(page)).not.toContainText("Done");
-    await page.getByRole("button", { name: "✓ Complete" }).click();
+    await page.getByRole("button", { name: /✓ Done, (next|finish)/ }).click();
   }
   await expect(row(page)).toContainText("Done");
+  await expect(page.getByRole("button", { name: "Review session" })).toBeVisible();
   const { body } = await app.api.admin.get(`/events/${event}`);
   expect(body.event.athlete_status).toMatchObject([
     { athlete_id: athlete, status: "completed" },
   ]);
+});
+
+test("a whole session as one item is done after its last exercise", async ({
+  page,
+}) => {
+  const athlete = await app.createAthlete("Lea");
+  const event = await app.createEvent("Class", athlete);
+  const today = (await app.api.admin.get(`/events/${event}`)).body.event.start_date;
+  await app.api.admin.post(`/events/${event}/items`, {
+    item_type: "training",
+    title: "Warm-up session",
+    item_date: today,
+    start_time: "18:00",
+    end_time: "18:30",
+    training_module_id: session,
+  });
+  await app.createAccount("lea@example.com", [athlete]);
+  await app.logIn(page, "lea@example.com");
+  await row(page).click();
+  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "✓ Done, next" }).click();
+  await expect(page.getByText("2 / 2")).toBeVisible();
+  // Nothing is marked yet, and going back doesn't ask for the first again.
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(row(page)).not.toContainText("Done");
+  await page.getByRole("button", { name: "✓ Done, finish" }).click();
+  await expect(row(page)).toContainText("Done");
 });
 
 test("two quick ticks both stay", async ({ page }) => {

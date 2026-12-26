@@ -2282,6 +2282,14 @@ third-party OAuth.
     that isn't done. It is red only as long as there is something left to
     do and the class has no mark. A coach, and a plan without exercises,
     get "Show step by step".
+  - **The player** (`PlaybackPlayer.tsx`) is read from the floor, with the
+    phone an arm's length away: the amount is the largest thing on the
+    screen, above a bar that shows what is done. One main button ticks the
+    exercise and goes on, "Done, next" and at the end "Done, finish",
+    which closes it. The arrows either side only move. What is done already
+    says "Next", so going through a session again changes nothing. An item
+    that stands for a whole session has a step per exercise but one mark,
+    set with its last exercise.
   - **Training module items now copy into the event's own itinerary at
     creation time**, one `nk_event_items` row per module item
     (`copyModuleItemsToEventItems`, `api/src/routes/events.js`, called
