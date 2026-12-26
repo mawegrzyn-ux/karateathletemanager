@@ -13,6 +13,7 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, useApi } from "../hooks/useApi";
+import { useSavedList } from "../hooks/useSavedList";
 import { useAuth } from "../context/AuthContext";
 import {
   Spinner,
@@ -2645,10 +2646,10 @@ function EventDetail({
     onUpdated(updated);
   }
 
-  async function setAthletes(ids: number[]) {
+  const register = useSavedList(athleteIds, async (ids) => {
     await api.put(`/events/${eventId}/athletes`, { athlete_ids: ids });
     setAthleteIds(ids);
-  }
+  });
 
   // An athlete has one mark per event, so when it's the viewer's own, their
   // row in the list behind this shows it too.
@@ -2877,18 +2878,22 @@ function EventDetail({
                 squads={squads}
                 groups={groups}
                 onAddAthletes={(ids) =>
-                  setAthletes([
-                    ...athleteIds,
-                    ...ids.filter((id) => !athleteIds.includes(id)),
-                  ])
+                  register.change([...new Set([...register.ids, ...ids])])
                 }
               />
               <AthletePicker
-                ids={athleteIds}
+                ids={register.ids}
                 options={allAthletes}
-                onAdd={(id) => setAthletes([...athleteIds, id])}
-                onRemove={(id) => setAthletes(athleteIds.filter((i) => i !== id))}
+                onAdd={(id) => register.change([...register.ids, id])}
+                onRemove={(id) =>
+                  register.change(register.ids.filter((i) => i !== id))
+                }
               />
+              {register.error && (
+                <p role="alert" className="text-sm text-red-700">
+                  {register.error}
+                </p>
+              )}
             </>
           )}
 

@@ -182,6 +182,9 @@ a `<select>` dropdown and not a separate "current members" list:
 - A text input filters the option list by name as you type (substring,
   case-insensitive); an empty query shows everyone. A list that fits on the
   screen has none.
+- A tap shows at once and saves the whole list, one save after another
+  (`useSavedList`, `app/src/hooks/`). Use that hook wherever a list is saved
+  whole: two saves side by side lose a tick.
 - Those already picked stand first, in an order that doesn't change while
   the list is open.
 - Every matching person appears in one scrollable result list. Already-

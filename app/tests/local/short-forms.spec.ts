@@ -65,7 +65,7 @@ test("members are picked from a list that opens on a tap", async ({ page }) => {
   await expect(field).toHaveAccessibleName(/^Athletes \(2\)/);
   await expect(field).toContainText("Jon Test");
   await expect(field).toContainText("Ada Test");
-  expect(await members()).toEqual(["Ada", "Jon"]);
+  await expect.poll(members).toEqual(["Ada", "Jon"]);
 
   // Those already in stand first, and a second tap takes one off.
   await field.click();
@@ -74,7 +74,7 @@ test("members are picked from a list that opens on a tap", async ({ page }) => {
   await expect(rows.nth(2)).toHaveText(/\+ Add/);
   await page.getByRole("button", { name: /^Jon Test/ }).click();
   await expect(field).toHaveText("Ada Test");
-  expect(await members()).toEqual(["Ada"]);
+  await expect.poll(members).toEqual(["Ada"]);
 });
 
 test("picking a grade saves it and closes the list", async ({ page }) => {
@@ -86,17 +86,21 @@ test("picking a grade saves it and closes the list", async ({ page }) => {
   await page.getByRole("button", { name: /4th Kyu Select$/ }).click();
   await expect(search).toHaveCount(0);
   await expect(field).toHaveText(/^4th Kyu/);
-  const [row] = await app.api.query(
-    `SELECT g.name FROM nk_athletes a JOIN nk_grade_levels g ON g.id = a.grade_id
-     WHERE a.id = $1`,
-    [mia]
-  );
-  expect(row.name).toBe("4th Kyu");
+  const saved = async () => {
+    const [row] = await app.api.query(
+      `SELECT g.name FROM nk_athletes a LEFT JOIN nk_grade_levels g ON g.id = a.grade_id
+       WHERE a.id = $1`,
+      [mia]
+    );
+    return row.name;
+  };
+  await expect.poll(saved).toBe("4th Kyu");
 
   // Tapped again, it's taken off.
   await field.click();
   await page.getByRole("button", { name: /✓ Selected$/ }).click();
   await expect(field).toHaveText("None");
+  await expect.poll(saved).toBe(null);
 });
 
 test("someone let in from the club's form stays in", async ({ page }) => {
@@ -112,10 +116,8 @@ test("someone let in from the club's form stays in", async ({ page }) => {
 
   // The next one added saves the whole list, and Nia has to be on it.
   const field = page.getByRole("button", { name: /^Athletes \(/ });
-  if (await field.count()) {
-    await expect(field).toContainText("No name");
-    await field.click();
-  }
+  await expect(field).toContainText("No name");
+  await field.click();
   await page.getByRole("button", { name: /^Ben Test/ }).click();
   await expect.poll(members).toContain("Ben");
   const nia = await app.api.query(

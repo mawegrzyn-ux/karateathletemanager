@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useApi } from "../hooks/useApi";
+import { useSavedList } from "../hooks/useSavedList";
+import { useRows } from "./FormSection";
 import { Icon } from "./Icon";
+import { LoadFailed } from "./ListStatus";
 
 export interface PickerOption {
   id: number;
@@ -20,8 +24,8 @@ export function Picker({
   label,
   what = label.toLowerCase(),
   options,
-  picked,
-  onPick,
+  picked: saved,
+  onChange,
   single = false,
   beside,
 }: {
@@ -30,12 +34,13 @@ export function Picker({
   what?: string;
   options: PickerOption[];
   picked: number[];
-  // Tapped: put on, or taken off if it was on.
-  onPick: (id: number, wasPicked: boolean) => void;
+  // Saves everyone who is picked now.
+  onChange: (ids: number[]) => unknown;
   single?: boolean;
   // A second control on the row of someone picked.
   beside?: (id: number) => ReactNode;
 }) {
+  const { ids: picked, change, error } = useSavedList(saved, onChange);
   const id = useId();
   const field = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -55,7 +60,8 @@ export function Picker({
   }
 
   function pick(option: PickerOption) {
-    onPick(option.id, picked.includes(option.id));
+    const others = single ? [] : picked.filter((p) => p !== option.id);
+    change(picked.includes(option.id) ? others : [...others, option.id]);
     if (!single) return;
     toggle();
     field.current?.focus();
@@ -133,7 +139,7 @@ export function Picker({
                             : "+ Add"}
                       </span>
                     </button>
-                    {on && beside?.(o.id)}
+                    {on && saved.includes(o.id) && beside?.(o.id)}
                   </div>
                 );
               })}
@@ -144,6 +150,37 @@ export function Picker({
           </div>
         )}
       </div>
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
     </div>
+  );
+}
+
+// The styles of an athlete or a coach, at `path`.
+export function StylesPicker({
+  path,
+  options,
+}: {
+  path: string;
+  options: PickerOption[];
+}) {
+  const api = useApi();
+  const { rows, setRows, failed, retry } = useRows<number>(path, "styleIds");
+  // Not as "None": the next tap would save that.
+  if (failed) return <LoadFailed what="styles" onRetry={retry} />;
+  if (!rows) return null;
+  return (
+    <Picker
+      label="Styles"
+      options={options}
+      picked={rows}
+      onChange={async (styleIds) => {
+        await api.put(path, { styleIds });
+        setRows(styleIds);
+      }}
+    />
   );
 }
