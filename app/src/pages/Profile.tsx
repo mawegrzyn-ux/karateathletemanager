@@ -228,7 +228,7 @@ function LinkGuardian({ canSwitch }: { canSwitch: boolean }) {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder="Paste link or code"
-          className="min-h-[44px] flex-1 rounded-xl border border-stone-300 px-3"
+          className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-stone-300 px-3"
         />
         <button
           type="submit"
