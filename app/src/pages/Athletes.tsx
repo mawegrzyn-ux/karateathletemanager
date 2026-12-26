@@ -11,6 +11,7 @@ import {
   MediaField,
   Toast,
   BeltSwatch,
+  BeltEnd,
 } from "../components/ui";
 import { AthleteSelfProfile, Guardians } from "../components/AthleteSelfProfile";
 import { CompetitionResultsSection } from "../components/CompetitionResults";
@@ -224,7 +225,7 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by name"
-          className="min-h-[44px] flex-1 rounded-xl border border-stone-300 px-3"
+          className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-stone-300 px-3"
         />
         <button
           type="submit"
@@ -235,30 +236,29 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
       </form>
 
       <div className="flex flex-col gap-2">
-        {athletes.map((a) => (
+        {athletes.map((a) => {
+          const grade = grades.find((g) => g.id === a.grade_id);
+          return (
           <button
             key={a.id}
             onClick={() => setDrawer(a)}
             className="flex min-h-[56px] items-stretch overflow-hidden rounded-2xl bg-white text-left font-medium shadow-card"
           >
             <AthleteThumb name={`${a.first_name} ${a.last_name}`} url={a.photo_url} />
-            <span className="flex flex-1 flex-col justify-center gap-0.5 py-3 pl-4 pr-4">
-              <span>
+            <span className="flex flex-1 items-center gap-3 py-2 pl-4 pr-3">
+              <span className="flex-1">
                 {a.first_name} {a.last_name}
               </span>
-              {a.grade_id != null &&
-                (() => {
-                  const grade = grades.find((g) => g.id === a.grade_id);
-                  return grade ? (
-                    <span className="flex items-center gap-1.5 text-sm font-normal text-stone-500">
-                      <BeltSwatch color={grade.belt_color} />
-                      {grade.name}
-                    </span>
-                  ) : null;
-                })()}
+              {grade && (
+                <span className="max-w-[40%] shrink-0 text-right text-sm font-normal text-stone-600">
+                  {grade.name}
+                </span>
+              )}
             </span>
+            {grade && <BeltEnd color={grade.belt_color} />}
           </button>
-        ))}
+          );
+        })}
       </div>
 
       <Drawer
@@ -519,11 +519,14 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
 function AthleteThumb({ name, url }: { name: string; url?: string | null }) {
   if (url) {
     return (
-      <img
-        src={url}
-        alt={name}
-        className="w-[20%] min-w-[64px] shrink-0 object-cover"
-      />
+      // The row sets the height, not the photo.
+      <span className="relative w-[20%] min-w-[64px] shrink-0">
+        <img
+          src={url}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      </span>
     );
   }
 
@@ -537,7 +540,7 @@ function AthleteThumb({ name, url }: { name: string; url?: string | null }) {
     .toUpperCase();
 
   return (
-    <div className="flex w-[20%] min-w-[64px] shrink-0 items-center justify-center bg-red-100 font-semibold text-red-700">
+    <div className="flex w-[20%] min-w-[64px] shrink-0 items-center justify-center bg-stone-200 font-semibold text-stone-700">
       {initials || "?"}
     </div>
   );

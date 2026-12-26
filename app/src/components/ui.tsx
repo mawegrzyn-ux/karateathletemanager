@@ -489,35 +489,70 @@ export const BELT_COLOR_OPTIONS: { value: string; label: string }[] = [
   { value: "black", label: "Black" },
 ];
 
-export function BeltSwatch({ color }: { color: string }) {
+// What a belt looks like, for the three places that draw one. A second
+// colour runs along the belt; the marks on a brown belt are tape across its
+// end.
+export function beltLook(color: string) {
   const stripe = BELT_STRIPES[color];
-  if (stripe) {
-    const base = BELT_COLOR_HEX[stripe.base] ?? "#d6d3d1";
-    const stripeColor = BELT_COLOR_HEX[stripe.stripe] ?? "#d6d3d1";
-    return (
-      <span
-        className="relative inline-block h-3.5 w-3.5 shrink-0 overflow-hidden rounded-full border border-stone-300"
-        style={{ backgroundColor: base }}
-        title={color.replace(/-/g, " ")}
-      >
-        <span className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col gap-px">
-          {Array.from({ length: stripe.count }).map((_, i) => (
-            <span
-              key={i}
-              className="block h-[2px] w-full"
-              style={{ backgroundColor: stripeColor }}
-            />
-          ))}
-        </span>
-      </span>
-    );
-  }
+  const base = BELT_COLOR_HEX[stripe?.base ?? color] ?? "#d6d3d1";
+  const second = stripe ? BELT_COLOR_HEX[stripe.stripe] : null;
+  return {
+    base,
+    along: stripe && stripe.base !== "brown" ? second : null,
+    tapes: stripe && stripe.base === "brown" ? stripe.count : 0,
+    stitch: ["black", "brown"].includes(stripe?.base ?? color)
+      ? "rgba(255,255,255,0.28)"
+      : "rgba(28,25,23,0.18)",
+  };
+}
+
+// The grade as a short piece of belt. Always beside the grade's name: the
+// colour is never the only thing that says it.
+export function BeltSwatch({ color }: { color: string }) {
+  const { base, along, tapes, stitch } = beltLook(color);
   return (
-    <span
-      className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-stone-300"
-      style={{ backgroundColor: BELT_COLOR_HEX[color] ?? "#d6d3d1" }}
-      title={color}
-    />
+    <svg
+      viewBox="0 0 34 12"
+      className="h-3 w-[34px] shrink-0"
+      role="img"
+      aria-label={`${color.replace(/-/g, " ")} belt`}
+    >
+      <rect x="0.5" y="0.5" width="33" height="11" rx="1.5" fill={base} />
+      {along ? (
+        <rect x="1" y="4" width="32" height="4" fill={along} />
+      ) : (
+        <path d="M1 4h32M1 8h32" stroke={stitch} />
+      )}
+      {Array.from({ length: tapes }).map((_, i) => (
+        <rect key={i} x={27 - i * 5} y="1" width="2.5" height="10" fill="#fff" />
+      ))}
+      <rect x="0.5" y="0.5" width="33" height="11" rx="1.5" fill="none" stroke="#a8a29e" />
+    </svg>
+  );
+}
+
+// The end of somebody's belt as the right edge of their row, cut on the same
+// diagonal as the ends of a schedule row.
+export function BeltEnd({ color }: { color: string }) {
+  const { base, along, tapes, stitch } = beltLook(color);
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 48 56"
+      preserveAspectRatio="none"
+      className="w-12 shrink-0 self-stretch"
+    >
+      <path d="M11 0H48V56H0Z" fill={base} />
+      {along ? (
+        <path d="M7.5 18H48V38H3.6Z" fill={along} />
+      ) : (
+        <path d="M8.8 11H48M6.7 22H48M4.5 34H48M2.4 45H48" stroke={stitch} />
+      )}
+      {Array.from({ length: tapes }).map((_, i) => (
+        <rect key={i} x={36 - i * 10} y="0" width="5" height="56" fill="#fff" />
+      ))}
+      <path d="M11 0 0 56" stroke="#a8a29e" />
+    </svg>
   );
 }
 

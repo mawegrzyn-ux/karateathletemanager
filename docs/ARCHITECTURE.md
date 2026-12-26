@@ -1128,7 +1128,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   their self-profile can still resolve their own grade's name/color even
   under a club-specific list). `Grades.tsx` (previously an empty
   placeholder) reads this combined endpoint: standard grades grouped
-  into Kyu/Dan sections with a small `BeltSwatch` color indicator per
+  into Kyu/Dan sections with a `BeltSwatch`, a short piece of belt, per
   row (`ui.tsx`, backed by a shared `BELT_COLOR_HEX` map), any visible
   club overrides listed read-only underneath grouped by club name
   (management happens in that club's own drawer, not here), and — admin
@@ -1143,8 +1143,13 @@ coach-run attendance) — this is personal athlete itinerary planning.
   a few (early beginner grades some federations insert between two main
   colors, or brown-belt sub-ranks marked by stripe count) are a base
   color plus a contrasting stripe. `ui.tsx`'s `BELT_STRIPES` map flags
-  those, and `BeltSwatch` renders them as band(s) across the circle
-  instead of a flat fill; `BELT_COLOR_OPTIONS` (also `ui.tsx`) is the one
+  those, and `beltLook` says how to draw them: a second colour runs along
+  the belt, a brown belt's stripes are white tape across its end. Three
+  places draw a belt from it: `BeltSwatch`; `BeltEnd`, the right edge of
+  an athlete's row in `Athletes.tsx`; and the edge of the photo on a
+  profile (`BeltEdge`, `AthleteSocialProfile.tsx`; without a grade, a thin
+  line in the photo's colour). The grade's name is always beside it: the
+  colour is never the only thing that says it. `BELT_COLOR_OPTIONS` (also `ui.tsx`) is the one
   shared `{value, label}` list every belt-color `<select>` in the app
   (`Grades.tsx`, `admin/Clubs.tsx`'s `ClubGradesSection`) renders from,
   so the option list and its display labels can't drift between pages.
