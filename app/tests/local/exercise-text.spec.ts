@@ -66,9 +66,10 @@ test("an athlete reads the exercises of a session", async ({ page }) => {
   await app.logIn(page, "mia@example.com");
   await page.getByRole("button", { name: "Kihon class" }).click();
 
-  await page.getByText("Oi-zuki — 3 × 10").click();
+  // The amount stands on its own on the row, and again in the exercise.
+  await page.getByRole("button", { name: "Oi-zuki 3 × 10" }).click();
   await expect(page.getByRole("heading", { name: "Oi-zuki" })).toBeVisible();
-  await expect(page.getByText("3 × 10", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 × 10", { exact: true })).toHaveCount(2);
   await expect(page.locator("b", { hasText: "zenkutsu-dachi" })).toBeVisible();
   expect(await reading(page)).not.toContain("<");
   // The times that only keep the exercises in order.
@@ -89,9 +90,11 @@ test("the app and the server write a dose the same way", async ({ page }) => {
   // The server writes the row, the app what's inside it.
   for (const { title } of body.items) {
     const [, name, dose] = title.match(/^(Rest|.+(?= — ))(?: — | )(.+)$/);
-    await page.getByRole("button", { name: title }).click();
+    const row = page.getByRole("button", { name: `${name} ${dose}`, exact: true });
+    await row.click();
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-    await expect(page.getByText(dose, { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name, exact: true }).locator("..")).toContainText(dose);
+    await row.click();
   }
 });
 
@@ -121,7 +124,9 @@ test("what a coach changes on one event is what its athlete reads", async ({
   await app.logIn(page, "hana@example.com");
   await page.getByRole("button", { name: "Kihon class" }).click();
 
-  const heading = page.getByRole("heading", { level: 3 });
+  const heading = page
+    .getByRole("heading", { level: 3 })
+    .filter({ hasNotText: "Exercises (" });
   await page.getByRole("button", { name: "Oi-zuki" }).last().click();
   await expect(heading).toHaveText("Oi-zuki — 1 × 5");
   await expect(page.getByText("Your wrist is sore: left only")).toBeVisible();
@@ -132,7 +137,7 @@ test("what a coach changes on one event is what its athlete reads", async ({
   await page.getByRole("button", { name: "Stance hold" }).last().click();
   await expect(page.getByText(/–18:30/)).toBeVisible();
 
-  await page.getByRole("button", { name: "Playback" }).click();
+  await page.getByRole("button", { name: /Start session|Continue|Review session/ }).click();
   const player = page.locator(".fixed").last();
   const next = page.getByRole("button", { name: "Next ›" });
   // How the server wrote "5 min" until now.
@@ -158,18 +163,19 @@ test("the player calls a rest a rest, and says once how long", async ({
   await app.createAccount("ben@example.com", [ben]);
   await app.logIn(page, "ben@example.com");
   await page.getByRole("button", { name: "Kihon class" }).click();
-  await page.getByRole("button", { name: "Playback" }).click();
+  await page.getByRole("button", { name: /Start session|Continue|Review session/ }).click();
   const next = page.getByRole("button", { name: "Next ›" });
 
   await next.click();
   await next.click();
-  await expect(page.getByText("3 / 4")).toBeVisible();
+  const player = page.locator(".fixed").last();
+  await expect(player.getByText("3 / 4")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Rest", exact: true })
+    player.getByRole("heading", { name: "Rest", exact: true })
   ).toBeVisible();
-  await expect(page.getByText("1 min", { exact: true })).toBeVisible();
+  await expect(player.getByText("1 min", { exact: true })).toBeVisible();
   await next.click();
-  await expect(page.getByText("3 × 30 s", { exact: true })).toBeVisible();
+  await expect(player.getByText("3 × 30 s", { exact: true })).toBeVisible();
 });
 
 test("a coach's notes keep their lines, and an exercise's its formatting", async ({
@@ -389,4 +395,23 @@ test("a programme shows weekdays, not raw dates", async ({ page }) => {
   await expect(page.getByText("Started Mon, Mar 2, 2099")).toBeVisible();
   await page.getByRole("button", { name: "Ready for grading" }).first().click();
   await expect(page.getByText("Tue, Mar 3, 2099")).toBeVisible();
+});
+
+test("done in the session is done in the list", async ({ page }) => {
+  const ivo = await app.createAthlete("Ivo");
+  const session = await app.createSession("Kihon", EXERCISES);
+  await app.createEvent("Kihon class", ivo, 0, { training_module_id: session });
+  await app.createAccount("ivo@example.com", [ivo]);
+  await app.logIn(page, "ivo@example.com");
+  const row = page.getByRole("button", { name: "Kihon class" });
+  await row.click();
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  await expect(done).toHaveAttribute("aria-pressed", "false");
+  await done.click();
+  await expect(done).toHaveAttribute("aria-pressed", "true");
+  await expect(row.locator("..")).toContainText("✓");
+  await page.reload();
+  await expect(row.locator("..")).toContainText("✓");
+  await row.click();
+  await expect(done).toHaveAttribute("aria-pressed", "true");
 });

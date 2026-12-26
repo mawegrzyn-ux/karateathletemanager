@@ -25,7 +25,8 @@ test("athletes and guardians see where a class is", async ({ page }) => {
 
   const seesTheHall = async (title: string) => {
     await page.getByText(title).click();
-    await expect(page.getByText("Main hall – 12 Mill Lane")).toBeVisible();
+    await expect(page.getByText("Main hall", { exact: true })).toBeVisible();
+    await expect(page.getByText("12 Mill Lane", { exact: true })).toBeVisible();
     await expect(page.getByText("0123 456")).toHaveCount(0);
   };
   await seesTheHall("Mia's class");

@@ -234,11 +234,13 @@ coach-run attendance) — this is personal athlete itinerary planning.
   control is the current user's own status button (tap toggles
   pending/completed; ✓ green or ✗ red once set) when they're one of the
   event's athletes, or a read-only `completed/total` fraction (red if
-  any failed) otherwise; expanding a row always reveals a `Completion`
-  section (`AthleteStatusList`) listing every visible athlete with ✓/✗
-  buttons + a notes textarea, disabled per-row when `can_edit` is false
-  — this section is interactive regardless of the item's edit/read-only
-  mode, same as before. The same model applies one level up, to the
+  any failed) otherwise; expanding a row always reveals an
+  `AthleteStatusList`: for somebody's own mark two buttons in words, Done
+  and Missed; for a coach one row per person with ✓/✗, disabled per-row
+  when `can_edit` is false. A note opens on "Add a note" (📝 in a coach's
+  row, there from the start so that a mark moves nobody else's row), or by
+  itself when there is one. This is interactive regardless of the item's
+  edit/read-only mode, same as before. The same model applies one level up, to the
   **event itself** (`nk_event_athlete_status`, same `status` column,
   `PATCH /api/events/:id/athletes/:athleteId`) — a simple single-block
   event with no itemized itinerary (the common case for a personal
@@ -286,16 +288,9 @@ coach-run attendance) — this is personal athlete itinerary planning.
   the ✓/✗ hint (`DISABLED_SWIPE_MAX`, wider and un-thresholded since
   there's no action to trigger), and releasing never calls
   `onSwipeComplete`/`onSwipeFailed`.
-- **Completed/failed background tint**: an itinerary item's row
-  (`myEffectiveStatus` — the viewer's own status if they're the
-  assigned athlete, else the same failed/completed/pending rollup used
-  for the title's strikethrough/red-text styling) gets `bg-green-50
-  border-green-200` when completed or `bg-red-50 border-red-200` when
-  failed, on top of (not instead of) the existing corner indicator (the
-  ✓/✗ circle for the assigned athlete, or the completed/total fraction
-  for everyone else) — the tint applies for every viewer, not just the
-  assigned athlete, since it's read from the same rollup value the title
-  styling already used.
+- **The state of an itinerary row** is its ✓/✗ circle (the assigned
+  athlete's own) or its completed/total fraction (everyone else). The
+  row itself has no tint, so that name and amount stay easy to read.
   `GET /api/events` attaches `my_status` to each event for athlete
   viewers only (`attachMyEventStatus`): their own mark for it.
   `ScheduleManager`'s
@@ -539,7 +534,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
     time, location, notes as plain text, a linked training module
     rendered in full via `TrainingModuleView` (images/video/exercise
     list, not just its title), and invited athletes as badges — with an
-    "✏️ Edit" toggle at the top of the drawer that swaps in the previous
+    "Edit" toggle at the top of the drawer that swaps in the previous
     always-editable form (`EventDetail`'s `isEditing` state). Itinerary
     items (`ItemsSection`, `editable` prop threaded down from the same
     toggle) follow the same split: the collapsed row's completion
@@ -547,8 +542,8 @@ coach-run attendance) — this is personal athlete itinerary planning.
     interactive either way (checking off a task isn't "editing", it's the
     point of the reading view), but expanding a row
     shows read-only notes + linked module/kata details when not
-    editing, or the full field-editing form (plus the "+ Add itinerary
-    item" control, hidden entirely outside edit mode) when editing.
+    editing, or the full field-editing form (plus the "+ Add to the
+    plan" control, hidden entirely outside edit mode) when editing.
   - **Frozen headers**: the page title/search/view-switcher block is
     `sticky top-0` (negative-margin trick to bleed its background under
     the parent's padding) in every view mode, so it never scrolls out of
@@ -1647,20 +1642,11 @@ coach-run attendance) — this is personal athlete itinerary planning.
   mark up through the existing `onUpdated` callback, both when they mark
   the event and when marking its last item did (`event_status` in that
   answer).
-- **Failed tint on the top-level List/Day/Week row**: alongside the
-  existing itinerary-item tint described above, the Schedule List view's
-  event row and Day/Week view's timed blocks now also get `bg-red-50`
-  when `event.my_status === "failed"` (plain white otherwise) — the same
-  reddish background an item row gets, just applied one level up, at the
-  event row itself.
-- **Completed title: tinted, not struck through.** Both places a
-  title/name reflects `"completed"` status (the
-  coach/admin `AthleteStatusList` roster, and an itinerary item row in
-  `ItemsSection`) render it `text-green-300` rather than
-  `line-through text-stone-400` — a soft green close to its own
-  `bg-green-50` tint (still legible, just deliberately low-contrast)
-  instead of a strikethrough, so a completed item reads as "faded into
-  the done state" rather than "crossed off."
+- **Failed tint on the top-level List/Day/Week row**: the Schedule List
+  view's event row and Day/Week view's timed blocks get `bg-red-50`
+  when `event.my_status === "failed"` (plain white otherwise).
+- **A done title or name keeps its dark colour**, in a coach's list and
+  on an itinerary row: the ✓ says it's done, and it still has to be read.
 - **Combined date+time picker**: `DateTimeField` (`components/ui.tsx`)
   replaces the old side-by-side date-`<input>` + time-`<input>` pair
   everywhere a single date+time is edited together (itinerary item
@@ -2228,7 +2214,7 @@ third-party OAuth.
   showing a plain icon-sized checkmark/cross in the hint instead of a
   label, unlike every List view hint. Fixed at the source instead of the
   render: `SwipeableRow`'s defaults changed from `"✓"`/`"✗"` to `"✓
-  Completed"`/`"✗ Failed"` (matching the List view's own wording for the
+  Done"`/`"✗ Missed"` (matching the List view's own wording for the
   same shallow tier), so they carry a text half and take the same
   text-only `font-display` path as every other hint - the icon-only
   fallback in the hint box render is now unreachable from anywhere in
@@ -2284,24 +2270,18 @@ third-party OAuth.
 - **Event detail view (`EventDetail`, `Schedule.tsx`) redesign.** Several
   related changes to the view-mode layout and to training modules'
   relationship with itinerary items:
-  - The "✏️ Edit" toggle moved from a top-of-flow pill (pushing the type
-    badge down a row) to a floating round red button, bottom-left,
-    matching the List view's own `AddButton` styling - `fixed bottom-4
-    left-4 sm:absolute` so it's pinned to the actual viewport on mobile
-    (where the `Drawer` is a full-screen overlay - equivalent to the
-    drawer's own bottom-left) but re-anchors to the drawer's own fixed
-    container (its nearest positioned ancestor once `absolute`, skipping
-    the intervening non-positioned scroll/layout `div`s) once the drawer
-    becomes a docked side panel at the `sm:` breakpoint, rather than
-    floating off at the actual browser window's corner. This also makes
-    the type `Badge` the page's first content row, per the "type is the
-    first row" ask - it was already immediately below the top-of-flow
-    Edit pill, so moving that off to the side was the whole fix.
-  - The date/time line grew from `text-sm text-stone-500` to `text-base
-    font-semibold text-stone-800` and reads "from X to Y" instead of the
-    List view's compact dash-separated range (`eventWhenLabel`,
-    `Schedule.tsx`) - appropriate for a line with a whole row to itself,
-    unlike the List tile's tight badge-row space.
+  - **When, where and what to do come first.** The type and the word
+    "Edit" ("Stop editing") share the first line; then the day in words
+    and the time large (`eventWhen`, `Schedule.tsx`), the venue with its
+    address and contact, the athlete's own Done and Missed, and the
+    exercises: name left, amount right. A row shows its type only when
+    that isn't the event's own, and a time only when somebody set one. A
+    plan over several days has a heading per day.
+  - The button above the exercises says "Start session", "Continue (3 of
+    7)" or "Review session", and opens the player at the first exercise
+    that isn't done. It is red only as long as there is something left to
+    do and the class has no mark. A coach, and a plan without exercises,
+    get "Show step by step".
   - **Training module items now copy into the event's own itinerary at
     creation time**, one `nk_event_items` row per module item
     (`copyModuleItemsToEventItems`, `api/src/routes/events.js`, called
