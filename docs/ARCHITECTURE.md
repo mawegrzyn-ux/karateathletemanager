@@ -1845,8 +1845,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   chevron-cut segments (left type icon, center content — the largest of
   the three, right result indicator), each clipped with a `clipPath`
   polygon and pulled together with negative margins under a `isolate`
-  stacking context on the row (the same technique already used for the
-  bottom-nav profile tab's cut corner). The right segment only renders
+  stacking context on the row. The right segment only renders
   when there's something to show — a 🏆 + place badge for a recorded
   competition result (taking priority since it's more specific), else a
   green "✓"/red "✗" mirroring `my_status`; a plain pending event with no
@@ -2690,60 +2689,20 @@ that rests on it too.
   style ref pattern `Schedule.tsx`'s `DayView` uses for its own drag).
 - `athlete_name`/`coach_name` (the active profile's full name) are
   computed server-side and included on every user-returning auth
-  response (`USER_SELECT_FIELDS` in `api/src/utils/userFields.js`).
-  `Shell` in `App.tsx` renders them as a small red banner ("Viewing as
-  {name} (Athlete/Coach)") above every page whenever the active role is
-  athlete or coach.
+  response (`USER_SELECT_FIELDS` in `api/src/utils/userFields.js`), for the
+  Profile tab (below).
 - `athlete_photo_url`/`coach_photo_url`/`referee_photo_url` (the active
   profile's own photo — distinct from `nk_users.photo_url`, the login
   account's own, set via `Profile.tsx`) are likewise computed in
   `USER_SELECT_FIELDS` and included on every auth response. `Shell`
   picks whichever matches the active `role` (falling back to the
-  account's own `photo_url` if that profile has none) as `profilePhoto`.
-  Rather than a small circular `Avatar` badge, the photo fills the
-  bottom nav's cut-corner Profile tab as its `background-image` (its
-  existing `bg-red-200` shape/`clipPath` stays as the fallback when
-  there's no photo), with a `bg-gradient-to-t from-stone-900/70` scrim
-  layered under the label (plus `textShadow` on the text itself) so
-  "ATHLETE"/"COACH"/etc. stays legible over whatever colors are in an
-  arbitrary photo - a small white underline bar substitutes for the
-  red/stone text-color distinction the tab otherwise uses to show which
-  tab is active, since text color alone wouldn't reliably show up over a
-  photo either. `Avatar` (the small circular badge) still renders, but
-  only as the no-photo fallback.
-- **Fixed: a solid white wedge showed next to the diagonal cut.** The
-  `clip-path` on the Profile tab's colored/photo layer only fills the
-  polygon itself; the small triangular remainder of that tab's `w-24`
-  box (outside the cut, at the bottom) used to fall through to the
-  `<nav>` element's own `bg-white/95`, so a stray white sliver sat right
-  at the diagonal seam. `bg-white/95 backdrop-blur` (and the safe-area
-  bottom padding) moved off `<nav>` itself and onto the tab-strip
-  container div instead, to isolate the fix to just the Profile tab's
-  own box. **First attempt regressed the diagonal shape entirely** (a
-  plain grey box, no red/photo cut at all) by adding `bg-stone-100`
-  directly to the Profile `NavLink`: that `<a>` is `position: relative`
-  with no `z-index`, so it never establishes its own stacking context,
-  which means its `-z-10` clipped children don't stack against *its*
-  background at all — they escape to the nearest ancestor that *is* one
-  (`<nav>`, always a stacking context since it's `fixed`), landing in
-  that ancestor's z-index:auto layer alongside the `<a>` itself, which
-  paints *after* (on top of, i.e. hiding) the escaped `-z-10` children.
-  The fallback fill has to be another escaping negative-z sibling
-  instead, ordered behind the existing ones by using a more-negative
-  z-index: an extra `<span className="absolute inset-y-0 left-0
-  right-0 -z-20 bg-stone-100" />`, unclipped, as the first child inside
-  the `NavLink` (behind the `-z-10` clipped color/photo layer and
-  scrim). That correctly fills only the wedge outside the clip-path
-  while leaving the diagonal shape itself untouched.
-  **Second fix: that fallback still read as a differently-colored
-  patch next to the tab strip.** `bg-stone-100` is the page's own flat
-  background color, but the tab strip's actual rendered color is
-  `bg-white/95` blended over that same `bg-stone-100` backdrop - visibly
-  closer to white than plain stone-100 on its own. The wedge's fallback
-  span now uses that exact same `bg-white/95 backdrop-blur` instead, so
-  it reads as a seamless continuation of the tab strip rather than a
-  subtly different shade of grey next to it.
-
+  account's own `photo_url` if that profile has none and is the account
+  owner's own, never a guardian's face over a child's name).
+- **The Profile tab** is a 26 px round `Avatar` over the first name of
+  whoever's profile is open (`openProfile` in `App.tsx`), in the same shape
+  as the other tabs. It says the role instead ("Coach") when two roles of
+  the account share a first name. Its `aria-label` has the full name and the
+  role.
 - **Fixed: an account with `is_admin` as its only capacity - no linked
   athlete/coach/referee profile at all - showed as "Athlete" on the
   bottom nav's Profile tab and tried to navigate to `/profile`.** The
@@ -3495,10 +3454,9 @@ Key flows:
 
 ### Configurable bottom nav
 
-The bottom nav's left "Profile" cut-corner section (`App.tsx`'s `Shell`)
-is fixed and never scrolls; everything to its right lives in an
-`overflow-x-auto` strip of fixed-width (`w-20 shrink-0`) tabs so it
-scrolls horizontally once more tabs are configured than fit on screen.
+The bottom nav's Profile tab (`App.tsx`'s `Shell`) always comes first. The
+tabs share the width of the bar evenly, and it scrolls sideways once more
+are configured than fit on screen, with the Profile tab staying put.
 Which tabs appear there, and in what order, is configurable rather than
 hardcoded:
 

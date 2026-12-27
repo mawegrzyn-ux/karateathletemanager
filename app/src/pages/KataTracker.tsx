@@ -247,8 +247,8 @@ export default function KataTracker() {
         <h1 className="text-2xl font-bold tracking-tight">Kata tracker</h1>
         <p className="text-sm text-stone-600">
           Kata performances are logged against your own athlete profile.
-          Switch to your athlete profile from the Profile tab to start
-          tracking.
+          Tap your picture in the bar at the bottom and switch to your athlete
+          profile to start tracking.
         </p>
       </div>
     );
