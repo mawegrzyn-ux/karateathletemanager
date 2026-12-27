@@ -4,8 +4,8 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { NavLink, Outlet, Route, Routes } from "react-router-dom";
-import { useAuth } from "./context/AuthContext";
+import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
+import { useAuth, type User } from "./context/AuthContext";
 import { useProfileSwitching } from "./hooks/useProfileSwitching";
 import { feedbackTick } from "./utils/feedback";
 import { Avatar, Toast, SWIPE_THRESHOLD } from "./components/ui";
@@ -48,16 +48,51 @@ import RequireAuth from "./components/RequireAuth";
 import RequireLogin from "./components/RequireLogin";
 import { resolveNavTabs } from "./utils/navTabs";
 
-const tabClassName = ({ isActive }: { isActive: boolean }) =>
-  `my-2 flex min-h-[44px] w-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-xs font-medium transition-colors ${
-    isActive ? "bg-red-50 text-red-700" : "text-stone-600"
-  }`;
+// Tabs share the width of the bar, up to 112 px each. It only scrolls once
+// they no longer fit, and the profile stays put.
+const TAB =
+  "my-2 flex min-h-[44px] max-w-28 shrink-0 grow basis-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-xs font-medium transition-colors first:ml-auto last:mr-auto";
+const PROFILE_TAB = `${TAB} sticky left-0 z-10 min-w-0 bg-white text-stone-600`;
+const TAB_LABEL = "whitespace-nowrap font-display uppercase tracking-wide";
 
-const PROFILE_LABELS: Record<string, string> = {
-  athlete: "Athlete",
-  coach: "Coach",
-  referee: "Referee",
-};
+const tabClassName = ({ isActive }: { isActive: boolean }) =>
+  `${TAB} ${isActive ? "bg-red-50 text-red-700" : "text-stone-600"}`;
+
+const ROLE_LABELS = { athlete: "Athlete", coach: "Coach", referee: "Referee" };
+
+const firstName = (name: string | null) => name?.trim().split(/\s+/)[0] ?? "";
+
+// Whose profile is open. The tab says their first name, so that a guardian
+// sees which child it is - or the role, for someone who is both coach and
+// athlete.
+function openProfile(user: User) {
+  const account = [user.first_name, user.last_name].filter(Boolean).join(" ");
+  if (!user.role || user.role === "admin") {
+    return {
+      name: account || user.email,
+      label: firstName(account) || "Profile",
+      photo: user.photo_url,
+    };
+  }
+  const names = {
+    athlete: user.athlete_name,
+    coach: user.coach_name,
+    referee: user.referee_name,
+  };
+  const name = names[user.role];
+  const isShared = Object.entries(names).some(
+    ([role, other]) => role !== user.role && firstName(other) === firstName(name)
+  );
+  return {
+    name: name ?? "",
+    label: (!isShared && firstName(name)) || ROLE_LABELS[user.role],
+    role: ROLE_LABELS[user.role],
+    // The account's own photo is of the guardian, not of the child.
+    photo:
+      user[`${user.role}_photo_url`] ||
+      (name === account ? user.photo_url : null),
+  };
+}
 
 // How far sideways a swipe-up is allowed to drift and still count -
 // beyond this it reads as a diagonal/horizontal gesture instead.
@@ -122,29 +157,13 @@ function Shell() {
     { role: user?.role ?? null, is_admin: !!user?.is_admin },
     user?.club_forced_nav_tabs ?? user?.nav_tabs ?? null
   );
-  const activeProfileName =
-    user?.role === "athlete"
-      ? user.athlete_name
-      : user?.role === "coach"
-        ? user.coach_name
-        : user?.role === "referee"
-          ? user.referee_name
-          : null;
-  const profileName =
-    activeProfileName ||
-    [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
-    user?.email ||
-    "";
-  const activeProfilePhoto =
-    user?.role === "athlete"
-      ? user.athlete_photo_url
-      : user?.role === "coach"
-        ? user.coach_photo_url
-        : user?.role === "referee"
-          ? user.referee_photo_url
-          : null;
-  const profilePhoto = activeProfilePhoto || user?.photo_url;
-  const profileLabel = (user?.role && PROFILE_LABELS[user.role]) || "Profile";
+  const profile = user ? openProfile(user) : null;
+  const face = (
+    // As tall as the icons beside it, so that all the names line up.
+    <span className="-my-0.5">
+      <Avatar name={profile?.name ?? ""} url={profile?.photo} size={26} />
+    </span>
+  );
 
   return (
     <div className="flex h-full flex-col bg-stone-100">
@@ -152,106 +171,48 @@ function Shell() {
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 flex shadow-[0_-1px_2px_rgba(28,25,23,0.04),0_-8px_20px_-6px_rgba(28,25,23,0.10)]">
+      <nav className="fixed inset-x-0 bottom-0 flex gap-1 overflow-x-auto bg-white px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_2px_rgba(28,25,23,0.04),0_-8px_20px_-6px_rgba(28,25,23,0.10)]">
         {!hasProfile ? (
           // An account with is_admin as its only capacity (no linked
           // athlete/coach/referee record at all) has no "/profile" worth
           // navigating to - Profile.tsx's role/id-gated sections all stay
           // hidden for it anyway, so the tile is just a static label
           // rather than a tappable link that goes nowhere useful.
-          <div
-            className="relative flex min-h-[44px] w-24 shrink-0 flex-col items-center justify-center gap-0.5 pb-[env(safe-area-inset-bottom)] pl-2 pr-5 text-xs font-medium text-stone-900"
-          >
-            <span className="absolute inset-y-0 left-0 right-0 -z-20 bg-white/95 backdrop-blur" />
-            <span
-              className="absolute inset-y-0 left-0 right-0 -z-10 bg-red-200 bg-cover bg-center"
-              style={{ clipPath: "polygon(0 0, 100% 0, 70% 100%, 0 100%)" }}
-            />
-            <Avatar name={profileName} size={22} />
-            <span className="font-display uppercase tracking-wide">Admin</span>
+          <div className={PROFILE_TAB}>
+            {face}
+            <span className={TAB_LABEL}>Admin</span>
           </div>
         ) : (
-        <NavLink
-          to="/profile"
-          onPointerDown={handleProfilePointerDown}
-          onPointerMove={handleProfilePointerMove}
-          onPointerUp={handleProfilePointerUp}
-          onPointerCancel={handleProfilePointerUp}
-          onClick={handleProfileClick}
-          onContextMenu={(e) => e.preventDefault()}
-          className={({ isActive }) =>
-            `relative flex min-h-[44px] w-24 touch-none select-none flex-col items-center justify-center gap-0.5 pb-[env(safe-area-inset-bottom)] pl-2 pr-5 text-xs font-medium transition-colors [-webkit-touch-callout:none] ${
-              profilePhoto
-                ? "text-white"
-                : isActive
-                ? "text-red-700"
-                : "text-stone-900"
-            }`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              {/* This `<a>` doesn't establish its own stacking context (no
-                  z-index, just position:relative), so its -z children don't
-                  stack against *its* background - they escape to the nearest
-                  ancestor that does (`<nav>`, which is `fixed` and so always
-                  one). Giving a fallback fill to the `<a>` itself would sit
-                  in that ancestor's z-index:auto layer, which paints *after*
-                  (on top of, i.e. hiding) these escaped negative-z children -
-                  so the fallback has to be another escaping negative-z
-                  sibling instead, ordered behind the clipped one below by
-                  using a more-negative z-index. Matches the tab strip's own
-                  `bg-white/95 backdrop-blur` exactly (not the page's plain
-                  `bg-stone-100`) so the wedge outside the diagonal cut reads
-                  as a continuation of that same bar rather than a
-                  differently-shaded patch next to it. */}
-              <span className="absolute inset-y-0 left-0 right-0 -z-20 bg-white/95 backdrop-blur" />
-              <span
-                className="absolute inset-y-0 left-0 right-0 -z-10 bg-red-200 bg-cover bg-center"
-                style={{
-                  clipPath: "polygon(0 0, 100% 0, 70% 100%, 0 100%)",
-                  backgroundImage: profilePhoto ? `url(${profilePhoto})` : undefined,
-                }}
-              />
-              {/* A photo needs a scrim under it so the label stays legible
-                  against whatever colors are in the photo - a plain solid
-                  fill (like the red-200 fallback) would work for text on
-                  its own but photos vary too much to guarantee contrast. */}
-              {profilePhoto && (
-                <span
-                  className="absolute inset-y-0 left-0 right-0 -z-10 bg-gradient-to-t from-stone-900/70 via-stone-900/20 to-transparent"
-                  style={{ clipPath: "polygon(0 0, 100% 0, 70% 100%, 0 100%)" }}
-                />
-              )}
-              {!profilePhoto && <Avatar name={profileName} size={22} />}
-              <span
-                className="font-display uppercase tracking-wide"
-                style={profilePhoto ? { textShadow: "0 1px 3px rgba(0,0,0,0.8)" } : undefined}
-              >
-                {profileLabel}
-              </span>
-              {profilePhoto && isActive && (
-                <span aria-hidden className="h-1 w-6 rounded-full bg-white" />
-              )}
-            </>
-          )}
-        </NavLink>
+          <Link
+            to="/profile"
+            aria-label={["Profile", profile?.name, profile?.role]
+              .filter(Boolean)
+              .join(", ")}
+            onPointerDown={handleProfilePointerDown}
+            onPointerMove={handleProfilePointerMove}
+            onPointerUp={handleProfilePointerUp}
+            onPointerCancel={handleProfilePointerUp}
+            onClick={handleProfileClick}
+            onContextMenu={(e) => e.preventDefault()}
+            className={`${PROFILE_TAB} touch-none select-none [-webkit-touch-callout:none]`}
+          >
+            {face}
+            <span className={`${TAB_LABEL} max-w-full truncate`}>
+              {profile?.label}
+            </span>
+          </Link>
         )}
-        <div className="flex flex-1 gap-1 overflow-x-auto bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-          {tabs.map((tab) => (
-            <NavLink
-              key={tab.key}
-              to={tab.to}
-              end={tab.end}
-              className={tabClassName}
-            >
-              <Icon name={tab.icon} size={22} />
-              <span className="font-display uppercase tracking-wide">
-                {tab.label}
-              </span>
-            </NavLink>
-          ))}
-        </div>
+        {tabs.map((tab) => (
+          <NavLink
+            key={tab.key}
+            to={tab.to}
+            end={tab.end}
+            className={tabClassName}
+          >
+            <Icon name={tab.icon} size={22} />
+            <span className={TAB_LABEL}>{tab.label}</span>
+          </NavLink>
+        ))}
       </nav>
       <ProfileSwitchSheet open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
       {profileToast && <Toast message={profileToast} />}

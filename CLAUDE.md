@@ -420,8 +420,8 @@ read-only info to show at a glance than there is to edit. See
   live unless they pass.
 - Mobile-first, 44px minimum tap targets, bottom tab nav — see the
   "Design Principles" section of `docs/ARCHITECTURE.md`.
-- Bottom nav tabs: Profile (an `Avatar` of the logged-in user's own name
-  initials, links to `/profile`), plus a role-based default set from
+- Bottom nav tabs: Profile (the round photo and first name of whoever's
+  profile is open, links to `/profile`), plus a role-based default set from
   `app/src/utils/navTabs.ts`'s `NAV_TAB_REGISTRY`/`defaultNavTabKeys` —
   Schedule + Athletes + More for coach/admin (admin also gets Osu), just
   Schedule + More for a plain athlete (no default Athletes tab, since a

@@ -22,6 +22,8 @@ export function Avatar({
   url?: string | null;
   size?: number;
 }) {
+  // A photo that can't be loaded, for example without a connection.
+  const [failed, setFailed] = useState<string | null>(null);
   const initials = name
     .trim()
     .split(/\s+/)
@@ -31,11 +33,12 @@ export function Avatar({
     .join("")
     .toUpperCase();
 
-  if (url) {
+  if (url && url !== failed) {
     return (
       <img
         src={url}
         alt={name}
+        onError={() => setFailed(url)}
         style={{ width: size, height: size }}
         className="rounded-full object-cover"
       />
