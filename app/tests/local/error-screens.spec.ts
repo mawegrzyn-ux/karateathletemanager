@@ -65,7 +65,7 @@ const LISTS = [
   ["/admin/training-modules", "Training"],
   ["/admin/katas", "Katas"],
   ["/admin/karate-styles", "Karate styles"],
-  ["/admin/training-module-types", "Training types"],
+  ["/admin/training-module-types", "Training labels"],
   ["/admin/event-types", "Schedule types"],
   ["/admin/venues", "Venues"],
   ["/admin/coach-roles", "Coach roles"],

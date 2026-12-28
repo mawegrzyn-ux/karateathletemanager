@@ -1,7 +1,8 @@
-import type { PropsWithChildren } from "react";
+import { useEffect, useState, type PropsWithChildren } from "react";
 import { Link } from "react-router-dom";
 import { Icon, type IconName } from "../components/Icon";
 import { useAuth } from "../context/AuthContext";
+import { useApi } from "../hooks/useApi";
 
 function Tile({
   to,
@@ -27,8 +28,28 @@ function TileGrid({ children }: PropsWithChildren) {
   return <div className="grid grid-cols-3 gap-3">{children}</div>;
 }
 
+// The training labels are only worth a tile once somebody uses them. Until
+// then, and at any other time, the field that picks one leads there as well.
+function useHasLabels(isAdmin: boolean) {
+  const api = useApi();
+  const [hasLabels, setHasLabels] = useState(false);
+  useEffect(() => {
+    if (!isAdmin) return;
+    api
+      .get<{ types: { in_use: boolean }[] }>("/training-module-types")
+      .then(({ types }) => setHasLabels(types.some((t) => t.in_use)))
+      // Better one tile too many than one that is missing.
+      .catch(() => setHasLabels(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin]);
+  return hasLabels;
+}
+
 export default function More() {
   const { user, logout } = useAuth();
+  const isAdmin = !!user?.is_admin;
+  const writesSessions = isAdmin || user?.role === "coach";
+  const hasLabels = useHasLabels(isAdmin);
 
   return (
     <div className="flex flex-col gap-5 p-4">
@@ -40,7 +61,11 @@ export default function More() {
         <Tile to="/kata-tracker" icon="video" label="Kata tracker" />
         <Tile to="/menu-settings" icon="sliders" label="Choose tabs" />
         <Tile to="/google-calendar" icon="calendar" label="Google Calendar" />
-        <Tile to="/training-programs" icon="clipboard" label="Training" />
+        <Tile
+          to={writesSessions ? "/admin/training-modules" : "/training-programs"}
+          icon="dumbbell"
+          label="Training"
+        />
       </TileGrid>
 
       {user?.is_admin && (
@@ -66,14 +91,17 @@ export default function More() {
             <Tile to="/admin/coach-roles" icon="tag" label="Coach roles" />
             <Tile to="/admin/katas" icon="gi" label="Katas" />
             <Tile to="/admin/karate-styles" icon="belt" label="Karate styles" />
-            <Tile
-              to="/admin/training-module-types"
-              icon="dumbbell"
-              label="Training types"
-            />
             <Tile to="/admin/venues" icon="pin" label="Venues" />
             <Tile to="/admin/app-icon" icon="image" label="App icon" />
             <Tile to="/osu" icon="chat" label="Osu" />
+            {/* Last, because it comes a moment after the others. */}
+            {hasLabels && (
+              <Tile
+                to="/admin/training-module-types"
+                icon="tag"
+                label="Training labels"
+              />
+            )}
           </TileGrid>
         </div>
       )}
@@ -98,7 +126,7 @@ export default function More() {
         </div>
       )}
 
-      {(user?.is_admin || user?.role === "coach") && (
+      {writesSessions && (
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium uppercase tracking-wide text-stone-600">
             Coach
@@ -106,11 +134,6 @@ export default function More() {
           <TileGrid>
             <Tile to="/admin/clubs" icon="dojo" label="Clubs" />
             <Tile to="/admin/associations" icon="globe" label="Associations" />
-            <Tile
-              to="/admin/training-modules"
-              icon="dumbbell"
-              label="Manage training"
-            />
             <Tile to="/admin/event-types" icon="tag" label="Schedule types" />
             <Tile to="/admin/knowledge-base" icon="book" label="Knowledge base" />
           </TileGrid>

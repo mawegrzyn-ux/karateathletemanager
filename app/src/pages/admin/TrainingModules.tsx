@@ -12,7 +12,8 @@ import {
 } from "../../components/AddToSchedule";
 import { ExerciseList } from "../../components/ExerciseList";
 import { MoreOptions } from "../../components/FormSection";
-import { Icon, inkOn, typeOptionLabel } from "../../components/Icon";
+import { Icon, inkOn } from "../../components/Icon";
+import { LabelField } from "../../components/LabelField";
 import {
   Spinner,
   Drawer,
@@ -174,7 +175,7 @@ function NewSession({
         }
         onError={onError}
       />
-      <SeldomNeeded session={session} types={types} onChange={change} />
+      <SeldomNeeded session={session} types={types} saved={false} onChange={change} />
       <StickyButton onClick={create} disabled={saving} error={error}>
         {saving ? "Saving..." : "Save session"}
       </StickyButton>
@@ -261,6 +262,7 @@ function EditSession({
       <SeldomNeeded
         session={session}
         types={types}
+        saved
         onChange={(fields) => saves.saveFields(session.id, fields)}
       />
       <DeleteButton onClick={onDelete} itemLabel={session.title} />
@@ -286,10 +288,12 @@ function Title(props: InputHTMLAttributes<HTMLInputElement>) {
 function SeldomNeeded({
   session,
   types,
+  saved,
   onChange,
 }: {
   session: Session;
   types: TrainingModuleType[];
+  saved: boolean;
   onChange: (fields: Partial<Session>) => void;
 }) {
   return (
@@ -299,20 +303,12 @@ function SeldomNeeded({
         value={session.explanation}
         onChange={(html) => onChange({ explanation: html || null })}
       />
-      <Field label="Type">
-        <select
-          value={session.type_id ?? ""}
-          onChange={(e) => onChange({ type_id: Number(e.target.value) || null })}
-          className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-        >
-          <option value="">No type</option>
-          {types.map((t) => (
-            <option key={t.id} value={t.id}>
-              {typeOptionLabel(t.icon, t.name)}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <LabelField
+        labels={types}
+        value={session.type_id}
+        onChange={(type_id) => onChange({ type_id })}
+        saved={saved}
+      />
       <Field label="Icon">
         <input
           defaultValue={session.icon ?? ""}
@@ -502,7 +498,12 @@ export default function TrainingModules({
     return matchesQuery && matchesType && matchesArchived;
   });
 
-  // "Group by type" is a display option, not a filter, so it's kept out
+  // Labels are for those who use them: a filter only offers what is in use.
+  const labels = types.filter(
+    (t) => typeFilters.has(t.id) || modules?.some((m) => m.type_id === t.id)
+  );
+
+  // "Group by label" is a display option, not a filter, so it's kept out
   // of activeFilterCount below - it doesn't change which modules show up,
   // only how they're arranged.
   const activeFilterCount = typeFilters.size + (showArchived ? 1 : 0);
@@ -533,7 +534,7 @@ export default function TrainingModules({
           if (!map.has(key)) {
             map.set(key, {
               key,
-              label: m.type_name ?? "No type",
+              label: m.type_name ?? "No label",
               icon: m.type_icon,
               iconUrl: m.type_icon_url,
               modules: [],
@@ -715,25 +716,27 @@ export default function TrainingModules({
             />
             Show archived
           </label>
-          <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm font-medium text-stone-900">
-            <input
-              type="checkbox"
-              checked={groupByType}
-              onChange={(e) => setGroupByType(e.target.checked)}
-            />
-            Group by type
-          </label>
+          {(labels.length > 0 || groupByType) && (
+            <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm font-medium text-stone-900">
+              <input
+                type="checkbox"
+                checked={groupByType}
+                onChange={(e) => setGroupByType(e.target.checked)}
+              />
+              Group by label
+            </label>
+          )}
           {typeFilters.size > 0 && (
             <button
               type="button"
               onClick={() => setTypeFilters(new Set())}
               className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
             >
-              Clear type filters
+              Clear label filters
             </button>
           )}
           <div className="grid grid-cols-2 gap-3">
-            {types.map((t) => {
+            {labels.map((t) => {
               const selected = typeFilters.has(t.id);
               return (
                 <button
@@ -764,9 +767,6 @@ export default function TrainingModules({
               );
             })}
           </div>
-          {types.length === 0 && (
-            <p className="px-1 py-2 text-sm text-stone-600">No types yet.</p>
-          )}
         </div>
       </Drawer>
 

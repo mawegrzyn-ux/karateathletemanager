@@ -17,7 +17,10 @@ router.get(
   "/",
   asyncHandler(async (req, res) => {
     const { rows } = await pool.query(
-      `SELECT ${FIELDS} FROM nk_training_module_types ORDER BY name`
+      `SELECT ${FIELDS},
+              EXISTS (SELECT 1 FROM nk_training_modules WHERE type_id = t.id)
+                OR EXISTS (SELECT 1 FROM nk_training_programs WHERE type_id = t.id) AS in_use
+       FROM nk_training_module_types t ORDER BY name`
     );
     res.json({ types: rows });
   })
@@ -48,7 +51,7 @@ router.post(
       if (err.code === "23505") {
         return res
           .status(400)
-          .json({ error: { message: "A type with that name already exists" } });
+          .json({ error: { message: "A label with that name already exists" } });
       }
       throw err;
     }
@@ -91,14 +94,14 @@ router.patch(
         values
       );
       if (rows.length === 0) {
-        return res.status(404).json({ error: { message: "Type not found" } });
+        return res.status(404).json({ error: { message: "Label not found" } });
       }
       res.json({ type: rows[0] });
     } catch (err) {
       if (err.code === "23505") {
         return res
           .status(400)
-          .json({ error: { message: "A type with that name already exists" } });
+          .json({ error: { message: "A label with that name already exists" } });
       }
       throw err;
     }
@@ -114,7 +117,7 @@ router.delete(
       [req.params.id]
     );
     if (rowCount === 0) {
-      return res.status(404).json({ error: { message: "Type not found" } });
+      return res.status(404).json({ error: { message: "Label not found" } });
     }
     res.status(204).end();
   })

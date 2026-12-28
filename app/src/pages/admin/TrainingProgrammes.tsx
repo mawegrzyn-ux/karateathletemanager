@@ -4,7 +4,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useScheduleLists } from "../../hooks/useScheduleLists";
 import { StickyButton } from "../../components/AddToSchedule";
 import { MoreOptions } from "../../components/FormSection";
-import { Icon, typeOptionLabel } from "../../components/Icon";
+import { Icon } from "../../components/Icon";
+import { LabelField } from "../../components/LabelField";
 import { Picker } from "../../components/Picker";
 import { StartProgrammeDrawer, weeksLabel } from "../../components/StartProgramme";
 import {
@@ -165,11 +166,13 @@ function ProgrammeFields({
   programme,
   types,
   modules,
+  saved = false,
   onChange,
   onDay,
   onError,
 }: {
   programme: Draft;
+  saved?: boolean;
   types: TrainingModuleType[];
   modules: TrainingModuleOption[];
   onChange: (fields: Partial<Fields>) => void;
@@ -234,20 +237,12 @@ function ProgrammeFields({
             className="rounded-xl border border-stone-300 px-3 py-2"
           />
         </Field>
-        <Field label="Type">
-          <select
-            value={type_id ?? ""}
-            onChange={(e) => onChange({ type_id: Number(e.target.value) || null })}
-            className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-          >
-            <option value="">No type</option>
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {typeOptionLabel(t.icon, t.name)}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <LabelField
+          labels={types}
+          value={type_id}
+          onChange={(id) => onChange({ type_id: id })}
+          saved={saved}
+        />
         <Field label="Icon">
           <input
             maxLength={8}
@@ -672,6 +667,7 @@ export default function TrainingProgrammesTab() {
             )}
             <ProgrammeFields
               programme={open}
+              saved
               types={types}
               modules={modules}
               onChange={(fields) => saveFields(open.id, fields)}
