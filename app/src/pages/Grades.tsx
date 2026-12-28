@@ -197,7 +197,7 @@ export default function Grades() {
               className="min-h-[44px] rounded-xl border border-stone-300 px-3"
             />
           </Field>
-          <Field label="Belt color">
+          <Field label="Belt colour">
             <select
               value={form.belt_color}
               onChange={(e) => setForm({ ...form, belt_color: e.target.value })}
@@ -260,7 +260,7 @@ export default function Grades() {
                 className="min-h-[44px] rounded-xl border border-stone-300 px-3"
               />
             </Field>
-            <Field label="Belt color">
+            <Field label="Belt colour">
               <select
                 value={editing.belt_color}
                 onChange={(e) =>

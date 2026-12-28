@@ -52,7 +52,7 @@ router.post(
       });
     }
     if (typeof label !== "string" || label.trim().length === 0) {
-      return res.status(400).json({ error: { message: "Label is required" } });
+      return res.status(400).json({ error: { message: "Name is required" } });
     }
 
     try {

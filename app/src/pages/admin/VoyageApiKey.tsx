@@ -39,7 +39,7 @@ export default function VoyageApiKey() {
       showToast("API key saved");
       refresh();
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : "Failed to save key");
+      showToast(err instanceof ApiError ? err.message : "Couldn't save the key");
     } finally {
       setSaving(false);
     }

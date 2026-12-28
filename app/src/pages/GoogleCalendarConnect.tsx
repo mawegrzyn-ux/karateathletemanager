@@ -93,7 +93,7 @@ export default function GoogleCalendarConnect() {
           </p>
           <DeleteButton
             onClick={disconnect}
-            itemLabel="your Google Calendar connection"
+            itemLabel="Google Calendar"
             label="Disconnect"
           />
         </div>

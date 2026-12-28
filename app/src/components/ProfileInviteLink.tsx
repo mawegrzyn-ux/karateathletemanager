@@ -84,7 +84,7 @@ export function ProfileInviteLink({
       setInvite(res.invite);
       setInviting(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to generate link");
+      setError(err instanceof ApiError ? err.message : "Couldn't create the link");
     } finally {
       setSubmitting(false);
     }
@@ -161,7 +161,7 @@ export function ProfileInviteLink({
             disabled={submitting}
             className="min-h-[44px] rounded-full bg-red-600 font-medium text-white disabled:opacity-50"
           >
-            {submitting ? "Generating..." : "Generate link"}
+            {submitting ? "Creating..." : "Create link"}
           </button>
         </form>
       )}

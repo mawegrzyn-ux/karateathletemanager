@@ -144,8 +144,8 @@ export default function Register() {
     return (
       <FrontDoor title="Create account">
         <p className="text-sm text-red-700">
-          This invite link is invalid or has expired. Ask whoever sent it to
-          generate a new one.
+          This invite link is invalid or has expired. Ask whoever sent it for a
+          new one.
         </p>
         <p className="text-sm text-stone-600">
           <Link to="/login" className="font-medium text-red-700">
@@ -160,8 +160,7 @@ export default function Register() {
     return (
       <FrontDoor title="Create account">
         <p className="text-sm text-red-700">
-          This guardian link is invalid. Ask whoever sent it to generate a
-          new one.
+          This guardian link is invalid. Ask whoever sent it for a new one.
         </p>
         <p className="text-sm text-stone-600">
           <Link to="/login" className="font-medium text-red-700">

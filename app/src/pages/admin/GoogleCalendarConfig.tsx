@@ -71,7 +71,7 @@ function SecretField({
       showToast(`${label} saved`);
       refresh();
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : `Failed to save ${label}`);
+      showToast(err instanceof ApiError ? err.message : `Couldn't save ${label}`);
     } finally {
       setSaving(false);
     }
@@ -153,16 +153,16 @@ function DefaultTimezoneField() {
     try {
       await api.patch("/admin/settings/default-timezone", { value: next });
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : "Failed to save timezone");
+      showToast(err instanceof ApiError ? err.message : "Couldn't save the time zone");
     }
   }
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">
-      <span className="text-sm font-medium text-stone-900">Default timezone</span>
+      <span className="text-sm font-medium text-stone-900">Default time zone</span>
       <p className="text-sm text-stone-600">
         Used to translate Schedule event times onto members' Google
-        Calendars - this app has no per-club timezone yet, so one value
+        Calendars - this app has no per-club time zone yet, so one value
         covers every synced event.
       </p>
       {value === undefined ? (

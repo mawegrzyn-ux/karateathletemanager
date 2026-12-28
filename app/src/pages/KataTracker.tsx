@@ -209,7 +209,7 @@ export default function KataTracker() {
       await api.post(`/athletes/${athleteId}/tracked-katas`, { kata_id: kata.id });
       setTrackedKatas((prev) => (prev && !prev.some((k) => k.id === kata.id) ? [...prev, kata] : prev));
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to track kata");
+      showToast(err instanceof Error ? err.message : "Couldn't track that kata");
     }
   }
 
@@ -220,7 +220,7 @@ export default function KataTracker() {
       setTrackedKatas((prev) => (prev ? prev.filter((k) => k.id !== kataId) : prev));
       setSelected((prev) => (prev && prev.id === kataId ? null : prev));
     } catch {
-      showToast("Failed to untrack kata");
+      showToast("Couldn't stop tracking that kata");
     }
   }
 
@@ -231,7 +231,7 @@ export default function KataTracker() {
       setAllKatas((prev) => (prev ? [...prev, kata] : [kata]));
       await trackKata(kata);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Failed to add kata");
+      showToast(err instanceof Error ? err.message : "Couldn't add that kata");
     }
   }
 
@@ -334,7 +334,7 @@ export default function KataTracker() {
 
       {log && (log.events.length > 0 || log.items.length > 0) && (
         <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold text-stone-600">From your calendar</h2>
+          <h2 className="text-sm font-semibold text-stone-600">From your schedule</h2>
           <div className="flex flex-col gap-2">
             {log.events.map((e) => (
               <div key={`e-${e.id}`} className="rounded-xl bg-white px-4 py-3 shadow-card">

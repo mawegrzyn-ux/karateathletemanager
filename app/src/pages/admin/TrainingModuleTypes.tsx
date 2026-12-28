@@ -155,7 +155,7 @@ export default function TrainingModuleTypes() {
                 className="min-h-[44px] rounded-xl border border-stone-300 px-3 text-center text-xl"
               />
             </Field>
-            <Field label="Color">
+            <Field label="Colour">
               <input
                 type="color"
                 value={form.bg_color}
@@ -212,7 +212,7 @@ export default function TrainingModuleTypes() {
                   className="min-h-[44px] rounded-xl border border-stone-300 px-3 text-center text-xl"
                 />
               </Field>
-              <Field label="Color">
+              <Field label="Colour">
                 <input
                   type="color"
                   value={editing.bg_color}

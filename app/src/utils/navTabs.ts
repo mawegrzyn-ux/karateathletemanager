@@ -58,7 +58,7 @@ export const NAV_TAB_REGISTRY: NavTabDef[] = [
     key: "event-types",
     to: "/admin/event-types",
     icon: "tag",
-    label: "Sched. types",
+    label: "Schedule types",
     available: (ctx) => ctx.is_admin || ctx.role === "coach",
   },
   { key: "more", to: "/more", icon: "grid", label: "More", available: () => true },

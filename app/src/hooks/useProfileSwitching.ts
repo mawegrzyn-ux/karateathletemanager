@@ -28,7 +28,7 @@ const ROLE_LABELS: Record<SwitchableRole, string> = {
   referee: "Referee",
 };
 
-// Shared by Profile.tsx's own "Acting as" widget and the bottom nav's
+// Shared by Profile.tsx's own "Switch profile" widget and the bottom nav's
 // press-and-hold/swipe-up quick switcher (App.tsx) - single source of
 // truth for "what can this account switch to" so the two surfaces can't
 // drift on that logic. Fetches fetchMyProfiles() whenever the account has

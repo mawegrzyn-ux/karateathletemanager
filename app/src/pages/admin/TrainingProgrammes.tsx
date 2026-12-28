@@ -359,7 +359,7 @@ function EnrollAction({
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
       <span className="text-sm font-medium text-stone-900">
-        {forOthers ? "Enroll athletes" : "Add to my calendar"}
+        {forOthers ? "Add athletes" : "Add to my schedule"}
       </span>
 
       {forOthers && (
@@ -417,10 +417,10 @@ function EnrollAction({
         {submitting
           ? "Adding..."
           : !forOthers
-            ? "Add to my calendar"
+            ? "Add to my schedule"
             : selectedIds.length === 0
-              ? "Enroll athletes"
-              : `Enroll ${selectedIds.length} athlete${selectedIds.length === 1 ? "" : "s"}`}
+              ? "Add athletes"
+              : `Add ${selectedIds.length} athlete${selectedIds.length === 1 ? "" : "s"}`}
       </button>
       {error && <p className="text-sm text-red-700">{error}</p>}
     </div>
@@ -501,7 +501,7 @@ function EnrollmentDrawer({
       {anchorId && (
         <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
           <span className="text-sm font-medium text-stone-900">
-            Shift this session (and every session after it) to:
+            Move this session and all later ones to:
           </span>
           <input
             type="date"
@@ -514,15 +514,15 @@ function EnrollmentDrawer({
             onClick={shift}
             className="min-h-[44px] rounded-full bg-red-600 font-medium text-white"
           >
-            Shift from here
+            Move
           </button>
         </div>
       )}
 
       <DeleteButton
         onClick={remove}
-        itemLabel={enrollment.program_title ?? "this programme"}
-        label="Remove from my calendar"
+        itemLabel={`${enrollment.program_title ?? "this programme"} from your schedule`}
+        label="Remove from my schedule"
       />
 
       {toast && <Toast message={toast} />}
@@ -827,7 +827,7 @@ export default function TrainingProgrammesTab() {
               programId={editing.id}
               athleteOptions={athletes}
               onEnrolled={() => {
-                showToast("Enrolled");
+                showToast("Added to their schedule");
                 loadEnrollments();
               }}
             />
@@ -860,7 +860,7 @@ export default function TrainingProgrammesTab() {
               <EnrollAction
                 programId={editing.id}
                 onEnrolled={() => {
-                  showToast("Added to your calendar");
+                  showToast("Added to your schedule");
                   loadEnrollments();
                   setDrawer("closed");
                 }}
@@ -873,18 +873,18 @@ export default function TrainingProgrammesTab() {
       <Drawer
         open={openEnrollment !== null}
         onClose={() => setOpenEnrollment(null)}
-        title={openEnrollment?.program_title ?? "Programme"}
+        title={openEnrollment?.program_title ?? "Training programme"}
       >
         {openEnrollment && (
           <EnrollmentDrawer
             enrollment={openEnrollment}
             onDeleted={() => {
-              showToast("Removed from your calendar");
+              showToast("Removed from your schedule");
               setOpenEnrollment(null);
               loadEnrollments();
             }}
             onShifted={() => {
-              showToast("Shifted");
+              showToast("Moved");
               loadEnrollments();
               api
                 .get<{ enrollments: Enrollment[] }>(

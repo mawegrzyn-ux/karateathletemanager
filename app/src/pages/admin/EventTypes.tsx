@@ -235,7 +235,7 @@ export default function EventTypes() {
               className="min-h-[44px] rounded-xl border border-stone-300 px-3"
             />
           </Field>
-          <Field label="Label">
+          <Field label="Name">
             <input
               value={form.label}
               onChange={(e) => setForm({ ...form, label: e.target.value })}
@@ -251,7 +251,7 @@ export default function EventTypes() {
                 className="min-h-[44px] rounded-xl border border-stone-300 px-3 text-center text-xl"
               />
             </Field>
-            <Field label="Color">
+            <Field label="Colour">
               <input
                 type="color"
                 value={form.bg_color}
@@ -295,7 +295,7 @@ export default function EventTypes() {
                 className="min-h-[44px] rounded-xl border border-stone-200 bg-stone-100 px-3 text-stone-600"
               />
             </Field>
-            <Field label="Label">
+            <Field label="Name">
               <input
                 key={editing.label}
                 defaultValue={editing.label}
@@ -313,7 +313,7 @@ export default function EventTypes() {
                   className="min-h-[44px] rounded-xl border border-stone-300 px-3 text-center text-xl"
                 />
               </Field>
-              <Field label="Color">
+              <Field label="Colour">
                 <input
                   type="color"
                   value={editing.bg_color}

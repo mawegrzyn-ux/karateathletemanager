@@ -498,7 +498,7 @@ function VoiceNoteRecorder({
       });
       onChange(await uploadFile(file));
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Failed to upload voice note");
+      onError(err instanceof Error ? err.message : "Couldn't upload the voice note");
     } finally {
       setUploading(false);
     }
@@ -646,7 +646,7 @@ export function Composer({
         setShare(null);
       }
     } catch {
-      showToast(post ? "Failed to save post" : "Failed to post");
+      showToast(post ? "Couldn't save the post" : "Couldn't post that");
     } finally {
       setSubmitting(false);
     }

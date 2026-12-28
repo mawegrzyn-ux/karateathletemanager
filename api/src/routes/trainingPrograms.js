@@ -101,7 +101,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const { rows } = await pool.query(`${PROGRAM_QUERY} HAVING p.id = $1`, [req.params.id]);
     if (rows.length === 0) {
-      return res.status(404).json({ error: { message: "Program not found" } });
+      return res.status(404).json({ error: { message: "Training programme not found" } });
     }
     res.json({ program: rows[0] });
   })
@@ -201,7 +201,7 @@ router.patch(
         );
         if (rowCount === 0) {
           await client.query("ROLLBACK");
-          return res.status(404).json({ error: { message: "Program not found" } });
+          return res.status(404).json({ error: { message: "Training programme not found" } });
         }
       }
 
@@ -215,7 +215,7 @@ router.patch(
         req.params.id,
       ]);
       if (full.length === 0) {
-        return res.status(404).json({ error: { message: "Program not found" } });
+        return res.status(404).json({ error: { message: "Training programme not found" } });
       }
       res.json({ program: full[0] });
     } catch (err) {
@@ -238,7 +238,7 @@ router.delete(
       req.params.id,
     ]);
     if (rowCount === 0) {
-      return res.status(404).json({ error: { message: "Program not found" } });
+      return res.status(404).json({ error: { message: "Training programme not found" } });
     }
     res.status(204).end();
   })
@@ -275,7 +275,7 @@ router.post(
       [req.params.id]
     );
     if (programRows.length === 0) {
-      return res.status(404).json({ error: { message: "Program not found" } });
+      return res.status(404).json({ error: { message: "Training programme not found" } });
     }
     const program = programRows[0];
 
@@ -287,14 +287,14 @@ router.post(
     if (sessions.length === 0) {
       return res
         .status(400)
-        .json({ error: { message: "This program has no sessions defined yet" } });
+        .json({ error: { message: "This training programme has no sessions yet" } });
     }
 
     const totalEvents = program.duration_weeks * sessions.length;
     if (totalEvents > MAX_PROGRAM_ENROLLMENT_EVENTS) {
       return res.status(400).json({
         error: {
-          message: `This program would generate ${totalEvents} events, over the limit of ${MAX_PROGRAM_ENROLLMENT_EVENTS}`,
+          message: `That would add ${totalEvents} sessions. The most at once is ${MAX_PROGRAM_ENROLLMENT_EVENTS}.`,
         },
       });
     }
@@ -449,7 +449,7 @@ router.patch(
       [req.params.id]
     );
     if (enrollRows.length === 0) {
-      return res.status(404).json({ error: { message: "Enrollment not found" } });
+      return res.status(404).json({ error: { message: "Training programme not found" } });
     }
     const enrollment = enrollRows[0];
     if (!(await isEnrollmentManager(req.user, enrollment))) {
@@ -519,7 +519,7 @@ router.delete(
       [req.params.id]
     );
     if (enrollRows.length === 0) {
-      return res.status(404).json({ error: { message: "Enrollment not found" } });
+      return res.status(404).json({ error: { message: "Training programme not found" } });
     }
     const enrollment = enrollRows[0];
     if (!(await isEnrollmentManager(req.user, enrollment))) {

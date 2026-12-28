@@ -26,7 +26,7 @@ export default function MenuSettings() {
 
   return (
     <div className="flex flex-col gap-3 p-4">
-      <h1 className="text-2xl font-bold tracking-tight">Customize menu</h1>
+      <h1 className="text-2xl font-bold tracking-tight">Choose tabs</h1>
       <p className="text-sm text-stone-600">
         Choose which tabs show up at the bottom of the app, and in what order.
         Schedule and More always stay - everything else is up to you.
@@ -34,8 +34,8 @@ export default function MenuSettings() {
 
       {forced ? (
         <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">
-          Your club manager has set a fixed menu for all athletes, so this
-          can't be changed here.
+          Your club has set the tabs for all its athletes, so they can't be
+          changed here.
         </p>
       ) : null}
 

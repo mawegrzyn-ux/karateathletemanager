@@ -38,7 +38,7 @@ export default function More() {
         <Tile to="/profile" icon="person" label="My profile" />
         <Tile to="/grades" icon="belt" label="Grades" />
         <Tile to="/kata-tracker" icon="video" label="Kata tracker" />
-        <Tile to="/menu-settings" icon="sliders" label="Customize menu" />
+        <Tile to="/menu-settings" icon="sliders" label="Choose tabs" />
         <Tile to="/google-calendar" icon="calendar" label="Google Calendar" />
         <Tile to="/training-programs" icon="clipboard" label="Training" />
       </TileGrid>
