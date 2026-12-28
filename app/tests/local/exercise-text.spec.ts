@@ -315,7 +315,7 @@ test("another exercise brings its own text, unless the coach has typed one", asy
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.locator("[contenteditable]");
   const pick = async (exercise: string) => {
-    await page.getByPlaceholder("Search exercises...").fill(exercise);
+    await page.getByRole("button", { name: /^Exercise / }).click();
     await page.getByRole("button", { name: `${exercise} (Two kicks)` }).click();
   };
 

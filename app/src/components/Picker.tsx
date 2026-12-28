@@ -27,6 +27,7 @@ export function Picker({
   picked: saved,
   onChange,
   single = false,
+  orType = false,
   beside,
 }: {
   label: string;
@@ -34,13 +35,18 @@ export function Picker({
   what?: string;
   options: PickerOption[];
   picked: number[];
-  // Saves everyone who is picked now.
-  onChange: (ids: number[]) => unknown;
+  // Saves everyone who is picked now, or what was typed instead.
+  onChange: (ids: number[], typed: string) => unknown;
   single?: boolean;
+  // What isn't in the list can be typed, like a hall that nobody saved.
+  orType?: boolean;
   // A second control on the row of someone picked.
   beside?: (id: number) => ReactNode;
 }) {
-  const { ids: picked, change, error } = useSavedList(saved, onChange);
+  const typed = useRef("");
+  const { ids: picked, change, error } = useSavedList(saved, (ids) =>
+    onChange(ids, typed.current)
+  );
   const id = useId();
   const field = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -60,6 +66,7 @@ export function Picker({
   }
 
   function pick(option: PickerOption) {
+    typed.current = "";
     const others = single ? [] : picked.filter((p) => p !== option.id);
     change(picked.includes(option.id) ? others : [...others, option.id]);
     if (!single) return;
@@ -67,8 +74,16 @@ export function Picker({
     field.current?.focus();
   }
 
+  function useTyped() {
+    typed.current = query.trim();
+    change([]);
+    toggle();
+    field.current?.focus();
+  }
+
   const chosen = options.filter((o) => picked.includes(o.id));
   const q = query.trim().toLowerCase();
+  const canType = orType && q && !options.some((o) => o.name.toLowerCase() === q);
   const rank = (o: PickerOption) => (firstUp?.includes(o.id) ? 0 : 1);
   const results = options
     .filter((o) => o.name.toLowerCase().includes(q))
@@ -102,15 +117,25 @@ export function Picker({
         </button>
         {open && (
           <div ref={list} className="border-t border-stone-200">
-            {options.length >= SEARCH_FROM && (
+            {(orType || options.length >= SEARCH_FROM) && (
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Search ${what}...`}
+                placeholder={`Search ${what}${orType ? " or type one" : ""}...`}
                 className="min-h-[44px] w-full border-b border-stone-200 px-3 -outline-offset-2"
               />
             )}
             <div className="flex max-h-64 flex-col divide-y divide-stone-200 overflow-y-auto">
+              {canType && (
+                <button
+                  type="button"
+                  onClick={useTyped}
+                  className="flex min-h-[44px] items-center justify-between gap-3 px-3 text-left"
+                >
+                  <span className="min-w-0 break-words">“{query.trim()}”</span>
+                  <span className="shrink-0 text-sm">Use this</span>
+                </button>
+              )}
               {results.map((o) => {
                 const on = picked.includes(o.id);
                 return (
@@ -143,7 +168,7 @@ export function Picker({
                   </div>
                 );
               })}
-              {results.length === 0 && (
+              {results.length === 0 && !canType && (
                 <p className="px-3 py-3 text-sm text-stone-600">No matches.</p>
               )}
             </div>

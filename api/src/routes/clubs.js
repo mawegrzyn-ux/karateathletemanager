@@ -34,10 +34,15 @@ router.get(
     const { rows } = await pool.query(
       `SELECT c.id, c.name, c.association_id, c.location,
               c.contact_email, c.contact_phone, c.forced_nav_tabs, c.created_at,
-              a.name AS association_name
+              a.name AS association_name,
+              EXISTS (
+                SELECT 1 FROM nk_coach_clubs cc
+                WHERE cc.club_id = c.id AND cc.coach_id = $1
+              ) AS is_mine
        FROM nk_clubs c
        LEFT JOIN nk_associations a ON a.id = c.association_id
-       ORDER BY c.name ASC`
+       ORDER BY c.name ASC`,
+      [req.user.coach_id ?? null]
     );
     res.json({ clubs: rows });
   })

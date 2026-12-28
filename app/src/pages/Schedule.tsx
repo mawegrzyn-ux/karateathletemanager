@@ -5,15 +5,19 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type Dispatch,
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
-  type SetStateAction,
 } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, useApi } from "../hooks/useApi";
-import { useSavedList } from "../hooks/useSavedList";
+import {
+  useScheduleLists,
+  type AthleteGroup,
+  type Kata,
+  type Person,
+  type Venue,
+} from "../hooks/useScheduleLists";
 import { useAuth } from "../context/AuthContext";
 import {
   Spinner,
@@ -23,8 +27,6 @@ import {
   Field,
   Badge,
   DateTimeField,
-  DateTimeRangeField,
-  DurationDial,
   MediaField,
   Modal,
   RichText,
@@ -49,6 +51,20 @@ import {
 } from "../components/TrainingModuleView";
 import { PlaybackPlayer, type PlaybackStep } from "../components/PlaybackPlayer";
 import { Icon, inkOf, inkOn, typeOptionLabel } from "../components/Icon";
+import {
+  AddToSchedule,
+  KataPicker,
+  SessionPicker,
+  WhereField,
+  copyOf,
+  kataLabel,
+  whenOf,
+  type NewEvent,
+} from "../components/AddToSchedule";
+import { MoreOptions } from "../components/FormSection";
+import { Picker } from "../components/Picker";
+import { WhenField, type When } from "../components/WhenField";
+import { WhoField } from "../components/WhoField";
 import { EventCompetitionResults } from "../components/CompetitionResults";
 import type { Post } from "../components/AthleteSocialProfile";
 import {
@@ -57,7 +73,10 @@ import {
   dateLabel,
   groupByDate,
   shortDateLabel as dayMonthLabel,
+  splitLocalDateTime,
 } from "../utils/dates";
+import { dayOfMonthOf, weekdayOf } from "../utils/repeat";
+import type { EventTypeRow } from "../utils/scheduleTypes";
 import { feedbackTick, feedbackConfirm } from "../utils/feedback";
 import { personKey } from "../utils/localData";
 import {
@@ -120,54 +139,6 @@ interface EventItem {
   kata_id: number | null;
   recurrence_id: string | null;
   athlete_status: AthleteStatus[];
-}
-
-interface Person {
-  id: number;
-  first_name: string;
-  last_name: string;
-}
-
-interface Kata {
-  id: number;
-  name: string;
-  style: string | null;
-  wkf_number: number | null;
-}
-
-interface Venue {
-  id: number;
-  name: string;
-  address: string | null;
-  club_id: number | null;
-  club_name: string | null;
-  contact_name: string | null;
-  contact_phone: string | null;
-  contact_email: string | null;
-}
-
-interface AthleteGroup {
-  id: number;
-  name: string;
-  club_id: number;
-  club_name: string;
-  athlete_ids: number[];
-}
-
-interface Club {
-  id: number;
-  name: string;
-}
-
-interface EventTypeRow {
-  id: number;
-  club_id: number;
-  key: string;
-  label: string;
-  icon: string;
-  icon_url: string | null;
-  bg_color: string;
-  is_standard: boolean;
 }
 
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -313,30 +284,6 @@ function eventTypeInfo(eventTypes: EventTypeRow[], event: Event, modules: Traini
   return info;
 }
 
-const EMPTY_FORM = {
-  title: "",
-  event_type: "training",
-  club_id: null as number | null,
-  start_date: "",
-  end_date: "",
-  start_time: "",
-  end_time: "",
-  daily_times: false,
-  location: "",
-  venue_id: null as number | null,
-  notes: "",
-  training_module_id: null as number | null,
-  kata_id: null as number | null,
-  icon: "",
-  repeat_freq: "none",
-  repeat_interval: 1,
-  repeat_weekdays: [] as number[],
-  repeat_day_of_month: null as number | null,
-  repeat_end_type: "until",
-  repeat_until: "",
-  repeat_count: 4,
-};
-
 const EMPTY_ITEM_FORM = {
   item_type: "training",
   title: "",
@@ -381,20 +328,6 @@ function eventWhen(event: Pick<Event, "start_date" | "end_date" | "start_time" |
     day: from === to ? dateLabel(from) : `${dayMonthLabel(from)} – ${dayMonthLabel(to)}`,
     time: start ? [start, end].filter(Boolean).join("–") : end && `until ${end}`,
   };
-}
-
-// Splits a JS Date into the same local date/time string shapes the
-// date/time inputs use, so a "now" (or "now + N hours") default can be
-// dropped straight into form state - used to pre-fill new event/item
-// start+end fields instead of leaving them blank.
-function splitLocalDateTime(d: Date) {
-  const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate()
-  ).padStart(2, "0")}`;
-  const time = `${String(d.getHours()).padStart(2, "0")}:${String(
-    d.getMinutes()
-  ).padStart(2, "0")}`;
-  return { date, time };
 }
 
 function nowPlusHours(hours: number) {
@@ -583,43 +516,6 @@ function minutesToTime(mins: number) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-// The duration-dial pair for CreateEventWizard's End field: how many
-// minutes apart two date+time pairs are, and the reverse - a date+time
-// this many minutes after another - so dragging the dial can round-trip
-// through form.end_date/end_time without the caller doing its own day-
-// rollover math.
-function minutesBetweenDateTime(
-  startDate: string,
-  startTime: string,
-  endDate: string,
-  endTime: string
-) {
-  const startMin = timeToMinutes(startTime) ?? 0;
-  const endMin = timeToMinutes(endTime) ?? startMin;
-  const dayDelta = Math.round(
-    (new Date(`${endDate}T00:00:00Z`).getTime() -
-      new Date(`${startDate}T00:00:00Z`).getTime()) /
-      86400000
-  );
-  return dayDelta * 24 * 60 + (endMin - startMin);
-}
-
-function addMinutesToDateTime(dateStr: string, timeStr: string, minutesToAdd: number) {
-  const base = (timeToMinutes(timeStr) ?? 0) + minutesToAdd;
-  const dayDelta = Math.floor(base / (24 * 60));
-  const clockMinutes = ((base % (24 * 60)) + 24 * 60) % (24 * 60);
-  return { date: addDaysStr(dateStr, dayDelta), time: minutesToTime(clockMinutes) };
-}
-
-function formatDuration(minutes: number) {
-  const mins = Math.max(0, Math.round(minutes));
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  if (h === 0) return `${m}min`;
-  if (m === 0) return `${h}h`;
-  return `${h}h ${m}m`;
-}
-
 const DAY_START_HOUR = 6;
 const DAY_END_HOUR = 22;
 const HOUR_HEIGHT = 56;
@@ -693,16 +589,10 @@ function ScheduleManager({
 }) {
   const api = useApi();
   const { user } = useAuth();
+  const { lists, load: loadLists } = useScheduleLists(canPickAthletes);
+  const { athletes, modules, katas, venues, squads, groups, types: eventTypes } = lists;
   const [events, setEvents] = useState<Event[] | null>(null);
   const [offline, setOffline] = useState(false);
-  const [athletes, setAthletes] = useState<Person[]>([]);
-  const [modules, setModules] = useState<TrainingModule[]>([]);
-  const [katas, setKatas] = useState<Kata[]>([]);
-  const [venues, setVenues] = useState<Venue[]>([]);
-  const [squads, setSquads] = useState<AthleteGroup[]>([]);
-  const [groups, setGroups] = useState<AthleteGroup[]>([]);
-  const [clubs, setClubs] = useState<Club[]>([]);
-  const [eventTypes, setEventTypes] = useState<EventTypeRow[]>([]);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [typeFilters, setTypeFilters] = useState<Set<string>>(new Set());
@@ -720,8 +610,8 @@ function ScheduleManager({
   const [captureEvent, setCaptureEvent] = useState<Event | null>(null);
   const [galleryEvent, setGalleryEvent] = useState<Event | null>(null);
   const [galleryRefreshKey, setGalleryRefreshKey] = useState(0);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [formAthleteIds, setFormAthleteIds] = useState<number[]>([]);
+  // The event that the form for a new one starts as a copy of.
+  const [copied, setCopied] = useState<NewEvent | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "day" | "week" | "month">(
     "list"
   );
@@ -1026,48 +916,7 @@ function ScheduleManager({
       })
       .finally(() => clearTimeout(slow));
 
-    if (canPickAthletes) {
-      api
-        .get<{ athletes: Person[] }>("/athletes")
-        .then((res) => setAthletes(res.athletes))
-        .catch(() => setAthletes([]));
-    }
-
-    api
-      .get<{ modules: TrainingModule[] }>("/training-modules")
-      .then((res) => setModules(res.modules))
-      .catch(() => setModules([]));
-
-    api
-      .get<{ katas: Kata[] }>("/katas")
-      .then((res) => setKatas(res.katas))
-      .catch(() => setKatas([]));
-
-    api
-      .get<{ venues: Venue[] }>("/venues")
-      .then((res) => setVenues(res.venues))
-      .catch(() => setVenues([]));
-
-    if (canPickAthletes) {
-      api
-        .get<{ squads: AthleteGroup[] }>("/squads")
-        .then((res) => setSquads(res.squads))
-        .catch(() => setSquads([]));
-      api
-        .get<{ groups: AthleteGroup[] }>("/groups")
-        .then((res) => setGroups(res.groups))
-        .catch(() => setGroups([]));
-      api
-        .get<{ clubs: Club[] }>("/admin/clubs")
-        .then((res) => setClubs(res.clubs))
-        .catch(() => setClubs([]));
-    }
-
-    api
-      .get<{ types: EventTypeRow[] }>("/event-types")
-      .then((res) => setEventTypes(res.types))
-      .catch(() => setEventTypes([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    loadLists();
   }
 
   // Every change made on this page, as opposed to a list from the server.
@@ -1077,90 +926,18 @@ function ScheduleManager({
   }
 
   function openCreate() {
-    const start = splitLocalDateTime(new Date());
-    setForm({
-      ...EMPTY_FORM,
-      club_id: clubs[0]?.id ?? null,
-      start_date: start.date,
-      start_time: start.time,
-      // Ends default to exactly the start (a point-in-time event) rather
-      // than an arbitrary +2h span - CreateEventWizard's datetime stage
-      // keeps them mirrored to start_date/start_time as the user edits
-      // those, until the user diverges the end fields themselves.
-      end_date: start.date,
-      end_time: start.time,
-    });
-    setFormAthleteIds([]);
+    setCopied(null);
     setDrawer("create");
   }
 
-  async function createEvent() {
-    if (!form.title.trim() || !form.start_date || !form.end_date) return;
-
-    const payload: Record<string, unknown> = {
-      ...form,
-      start_time: form.start_time || null,
-      end_time: form.end_time || null,
-      training_module_id:
-        form.event_type === "training" ? form.training_module_id : null,
-      kata_id: form.event_type === "kata_performance" ? form.kata_id : null,
-      athlete_ids: canPickAthletes ? formAthleteIds : undefined,
-    };
-    if (form.repeat_freq !== "none") {
-      payload.repeat = {
-        freq: form.repeat_freq,
-        interval: form.repeat_interval || 1,
-        weekdays:
-          form.repeat_freq === "weekly"
-            ? form.repeat_weekdays.length > 0
-              ? form.repeat_weekdays
-              : [weekdayOf(form.start_date)]
-            : undefined,
-        day_of_month:
-          form.repeat_freq === "monthly"
-            ? form.repeat_day_of_month || dayOfMonthOf(form.start_date)
-            : undefined,
-        end:
-          form.repeat_end_type === "count"
-            ? { type: "count", count: form.repeat_count || 1 }
-            : { type: "until", date: form.repeat_until },
-      };
-    }
-
-    const res = await api.post<{ event?: Event; events?: Event[] }>(
-      "/events",
-      payload
-    );
-    const created = res.events ?? (res.event ? [res.event] : []);
+  function showAdded(created: Event[]) {
     changeEvents((prev) => [...prev, ...created]);
     setDrawer("closed");
+    loadLists(["recent"]);
   }
 
-  function duplicateEvent(event: Event, athleteIds: number[]) {
-    setForm({
-      title: event.title,
-      event_type: event.event_type,
-      club_id: event.club_id,
-      start_date: toDateInput(event.start_date),
-      end_date: toDateInput(event.end_date),
-      start_time: toTimeInput(event.start_time),
-      end_time: toTimeInput(event.end_time),
-      daily_times: event.daily_times,
-      location: event.location ?? "",
-      venue_id: event.venue_id,
-      notes: event.notes ?? "",
-      training_module_id: event.training_module_id,
-      kata_id: event.kata_id,
-      icon: event.icon ?? "",
-      repeat_freq: "none",
-      repeat_interval: 1,
-      repeat_weekdays: [],
-      repeat_day_of_month: null,
-      repeat_end_type: "until",
-      repeat_until: "",
-      repeat_count: 4,
-    });
-    setFormAthleteIds(athleteIds);
+  function duplicateEvent(event: Event, athlete_ids: number[]) {
+    setCopied(copyOf({ ...event, athlete_ids }));
     setDrawer("create");
   }
 
@@ -1756,28 +1533,21 @@ function ScheduleManager({
       <Drawer
         open={drawer === "create"}
         onClose={() => setDrawer("closed")}
-        title="New event"
+        title="Add to schedule"
       >
         {drawer === "create" && (
-          <CreateEventWizard
-            form={form}
-            setForm={setForm}
-            formAthleteIds={formAthleteIds}
-            setFormAthleteIds={setFormAthleteIds}
-            onSubmit={createEvent}
-            onSwitchToProgramEnroll={() => {
+          <AddToSchedule<Event>
+            lists={lists}
+            onRetry={() => loadLists()}
+            isStaff={canPickAthletes}
+            start={copied}
+            day={viewMode === "day" ? focusedDate : undefined}
+            likelyClubId={events?.find((e) => e.club_id != null)?.club_id}
+            onProgramme={() => {
               setDrawer("closed");
               setProgramEnrollOpen(true);
             }}
-            clubs={clubs}
-            eventTypes={eventTypes}
-            modules={modules}
-            katas={katas}
-            venues={venues}
-            squads={squads}
-            groups={groups}
-            athletes={athletes}
-            canPickAthletes={canPickAthletes}
+            onAdded={showAdded}
           />
         )}
       </Drawer>
@@ -1799,12 +1569,6 @@ function ScheduleManager({
             squads={squads}
             groups={groups}
             eventTypes={eventTypes}
-            hasSeries={
-              editing.recurrence_id != null &&
-              (events ?? []).filter(
-                (e) => e.recurrence_id === editing.recurrence_id
-              ).length > 1
-            }
             onUpdated={updateEventInList}
             onDeleted={() => deleteEvent(editing.id)}
             onDeletedSeries={() => deleteEventSeries(editing)}
@@ -1866,633 +1630,6 @@ function ScheduleManager({
   );
 }
 
-type CreateStage =
-  | "type"
-  | "details"
-  | "datetime"
-  | "repeat"
-  | "location"
-  | "athletes";
-
-const CREATE_STAGE_LABELS: Record<CreateStage, string> = {
-  type: "Type",
-  details: "Details",
-  datetime: "Date & time",
-  repeat: "Repeat",
-  location: "Location",
-  athletes: "Athletes",
-};
-
-// canPickAthletes is false for a plain athlete creating their own event -
-// the backend already self-assigns them regardless of what athlete_ids
-// carries (resolveAthleteIds in events.js always resolves an athlete
-// caller to just [user.athlete_id]), so asking them to pick athletes
-// would be pointless; the wizard skips that stage entirely rather than
-// showing a picker whose answer is ignored.
-function createStagesFor(canPickAthletes: boolean): CreateStage[] {
-  const stages: CreateStage[] = ["type", "details", "datetime", "repeat", "location"];
-  if (canPickAthletes) stages.push("athletes");
-  return stages;
-}
-
-// Creating a new event walks through a step-by-step wizard rather than one
-// long scrolling form (editing an existing event stays EventDetail's flat
-// form below, unchanged - a wizard's one-screen-at-a-time flow fits "start
-// from nothing" much better than "look at everything already filled in and
-// tweak one field"). Type comes first as a full-page tile grid (mirrors the
-// header's own type-filter tiles, just single-select and auto-advancing on
-// tap instead of toggling a filter set) since it decides what the rest of
-// the wizard even asks: a training event's Details stage gets a training-
-// module picker, a kata_performance event's gets a kata picker (auto-
-// filling the title), everything else's Details stage is just the title.
-// Both pickers are skippable by design - SingleSelectPicker already allows
-// leaving nothing selected, and Next doesn't require a choice there.
-function CreateEventWizard({
-  form,
-  setForm,
-  formAthleteIds,
-  setFormAthleteIds,
-  onSubmit,
-  onSwitchToProgramEnroll,
-  clubs,
-  eventTypes,
-  modules,
-  katas,
-  venues,
-  squads,
-  groups,
-  athletes,
-  canPickAthletes,
-}: {
-  form: typeof EMPTY_FORM;
-  setForm: Dispatch<SetStateAction<typeof EMPTY_FORM>>;
-  formAthleteIds: number[];
-  setFormAthleteIds: Dispatch<SetStateAction<number[]>>;
-  onSubmit: () => Promise<void>;
-  onSwitchToProgramEnroll: () => void;
-  clubs: Club[];
-  eventTypes: EventTypeRow[];
-  modules: TrainingModule[];
-  katas: Kata[];
-  venues: Venue[];
-  squads: AthleteGroup[];
-  groups: AthleteGroup[];
-  athletes: Person[];
-  canPickAthletes: boolean;
-}) {
-  const stages = createStagesFor(canPickAthletes);
-  const [stageIndex, setStageIndex] = useState(0);
-  const stage = stages[stageIndex];
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  // The duration dial only makes sense for a same-day, has-a-start-time
-  // event - a duplicated multi-day event (or one with no start time set
-  // yet) opens straight into the exact End date/time fields instead.
-  const [customEndOpen, setCustomEndOpen] = useState(
-    form.start_date !== form.end_date || !form.start_time
-  );
-
-  async function handleCreate() {
-    setSubmitError(null);
-    setSubmitting(true);
-    try {
-      await onSubmit();
-    } catch (err) {
-      setSubmitError(
-        err instanceof ApiError ? err.message : "Something went wrong"
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  function goBack() {
-    setStageIndex((s) => Math.max(0, s - 1));
-  }
-  function goNext() {
-    setStageIndex((s) => Math.min(stages.length - 1, s + 1));
-  }
-
-  const canProceed =
-    stage === "details"
-      ? form.title.trim() !== ""
-      : stage === "datetime"
-        ? !!form.start_date && !!form.end_date
-        : stage === "repeat"
-          ? form.repeat_freq === "none" ||
-            form.repeat_end_type !== "until" ||
-            !!form.repeat_until
-          : true;
-
-  const typesForClub = eventTypes.filter((t) => t.club_id === form.club_id);
-  // Training-flavored types (standard "Training"/"Training camp" plus any
-  // custom type a club named similarly) are pulled out of the otherwise
-  // alphabetical order and grouped as a contiguous block at the end of
-  // the grid, immediately followed by the "Training
-  // programme" tile below - so everything training-related reads as one
-  // cluster instead of being scattered by alphabetical label order.
-  const isTrainingType = (t: EventTypeRow) =>
-    /training/i.test(t.key) || /training/i.test(t.label);
-  const typesForClubOrdered = [
-    ...typesForClub.filter((t) => !isTrainingType(t)),
-    ...typesForClub.filter(isTrainingType),
-  ];
-
-  return (
-    <div className="flex flex-col gap-4">
-      <span className="text-sm font-medium text-stone-600">
-        {CREATE_STAGE_LABELS[stage]} · {stageIndex + 1} of {stages.length}
-      </span>
-
-      {stage === "type" && (
-        <>
-          {clubs.length > 1 && (
-            <Field label="Club">
-              <select
-                value={form.club_id ?? ""}
-                onChange={(e) => {
-                  const newClubId = e.target.value ? Number(e.target.value) : null;
-                  const firstType = eventTypes.find((t) => t.club_id === newClubId);
-                  setForm({
-                    ...form,
-                    club_id: newClubId,
-                    event_type: firstType?.key ?? form.event_type,
-                  });
-                }}
-                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-              >
-                {clubs.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          <div className="grid grid-cols-3 gap-3">
-            {typesForClubOrdered.map((t) => {
-              const selected = form.event_type === t.key;
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => {
-                    setForm({ ...form, event_type: t.key });
-                    goNext();
-                  }}
-                  className={`flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl p-2 text-center shadow-card ${
-                    selected ? "ring-2 ring-red-600" : ""
-                  }`}
-                  style={{ backgroundColor: t.bg_color, color: inkOn(t.bg_color) }}
-                >
-                  <span
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
-                    style={{ backgroundColor: "rgba(255,255,255,0.2)" }}
-                  >
-                    <TypeIcon icon={t.icon} iconUrl={t.icon_url} size={20} />
-                  </span>
-                  <span className="text-sm font-semibold">{t.label}</span>
-                </button>
-              );
-            })}
-            {/* Not a real event type (no key/row in nk_event_types) - a
-                shortcut into the separate bulk-enroll flow, styled and
-                sized identically to the type tiles above and placed right
-                after the training-cluster group so it reads as part of
-                that same "training" cluster rather than a stray action. */}
-            <button
-              type="button"
-              onClick={onSwitchToProgramEnroll}
-              className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl p-2 text-center shadow-card"
-              style={{ backgroundColor: "#0d9488", color: inkOn("#0d9488") }}
-            >
-              <span
-                className="flex h-9 w-9 items-center justify-center rounded-full text-lg"
-                style={{ backgroundColor: "rgba(255,255,255,0.2)" }}
-              >
-                <TypeIcon icon="📋" size={20} />
-              </span>
-              <span className="text-sm font-semibold">
-                Training programme
-              </span>
-            </button>
-          </div>
-          {typesForClub.length === 0 && (
-            <div className="flex flex-col gap-2">
-              <p className="px-1 py-2 text-sm text-stone-600">
-                No schedule types to choose from yet.
-              </p>
-              <button
-                type="button"
-                onClick={goNext}
-                className="min-h-[44px] rounded-full bg-red-600 font-medium text-white"
-              >
-                Next →
-              </button>
-            </div>
-          )}
-        </>
-      )}
-
-      {stage === "details" && (
-        <>
-          <Field label="Title">
-            <input
-              required
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <Field label="Icon (optional)">
-            <input
-              value={form.icon}
-              onChange={(e) => setForm({ ...form, icon: e.target.value })}
-              placeholder={inheritedIcon(
-                eventTypes,
-                modules,
-                form.club_id,
-                form.event_type,
-                form.training_module_id
-              )}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          {form.event_type === "training" && (
-            <SingleSelectPicker
-              label="Training session"
-              placeholder="Search training sessions..."
-              options={modules.map((m) => ({ id: m.id, label: m.title }))}
-              selectedId={form.training_module_id}
-              onSelect={(id) => setForm({ ...form, training_module_id: id })}
-            />
-          )}
-          {form.event_type === "kata_performance" && (
-            <SingleSelectPicker
-              label="Kata"
-              placeholder="Search katas..."
-              options={katas.map((k) => ({ id: k.id, label: kataLabel(k) }))}
-              selectedId={form.kata_id}
-              onSelect={(id) =>
-                setForm({
-                  ...form,
-                  kata_id: id,
-                  title: id ? katas.find((k) => k.id === id)?.name ?? form.title : form.title,
-                })
-              }
-            />
-          )}
-        </>
-      )}
-
-      {stage === "datetime" && (
-        <>
-          <DateTimeField
-            label="Start"
-            date={form.start_date}
-            time={form.start_time}
-            onDateChange={(v) => {
-              // End stays mirrored to Start as long as it hasn't been
-              // deliberately diverged - lets most events (which start and
-              // end the same day) skip touching the End field entirely.
-              const endLinked = form.end_date === form.start_date;
-              setForm({
-                ...form,
-                start_date: v,
-                end_date: endLinked ? v : form.end_date,
-              });
-            }}
-            onTimeChange={(v) => {
-              const endLinked = form.end_time === form.start_time;
-              setForm({
-                ...form,
-                start_time: v,
-                end_time: endLinked ? v : form.end_time,
-              });
-            }}
-          />
-
-          {!customEndOpen ? (
-            <div className="flex flex-col items-center gap-3 rounded-2xl bg-stone-50 p-4">
-              <span className="text-3xl font-bold text-stone-900">
-                {formatDuration(
-                  minutesBetweenDateTime(
-                    form.start_date,
-                    form.start_time,
-                    form.end_date,
-                    form.end_time
-                  )
-                )}
-              </span>
-              <span className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-stone-900 shadow-sm">
-                <Icon name="stopwatch" size={18} className="text-stone-600" />
-                Ends {form.end_time || "—"}
-              </span>
-              <DurationDial
-                minutes={Math.max(
-                  0,
-                  minutesBetweenDateTime(
-                    form.start_date,
-                    form.start_time,
-                    form.end_date,
-                    form.end_time
-                  )
-                )}
-                onChange={(mins) => {
-                  const next = addMinutesToDateTime(form.start_date, form.start_time, mins);
-                  setForm({ ...form, end_date: next.date, end_time: next.time });
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => setCustomEndOpen(true)}
-                className="text-sm font-medium text-red-700"
-              >
-                Set an exact end date & time instead
-              </button>
-            </div>
-          ) : (
-            <>
-              <DateTimeField
-                label="End"
-                date={form.end_date}
-                time={form.end_time}
-                onDateChange={(v) => setForm({ ...form, end_date: v })}
-                onTimeChange={(v) => setForm({ ...form, end_time: v })}
-              />
-              {form.start_time && (
-                <button
-                  type="button"
-                  onClick={() => setCustomEndOpen(false)}
-                  className="text-sm font-medium text-red-700"
-                >
-                  Use the duration dial instead
-                </button>
-              )}
-            </>
-          )}
-
-          {form.start_date && form.end_date && form.start_date !== form.end_date && (
-            <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm text-stone-900">
-              <input
-                type="checkbox"
-                checked={form.daily_times}
-                onChange={(e) =>
-                  setForm({ ...form, daily_times: e.target.checked })
-                }
-              />
-              Same start/end time every day (instead of one continuous span)
-            </label>
-          )}
-        </>
-      )}
-
-      {stage === "repeat" && (
-        <>
-          <Field label="Repeats">
-            <select
-              value={form.repeat_freq}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  repeat_freq: e.target.value,
-                  repeat_weekdays: [],
-                  repeat_day_of_month: null,
-                })
-              }
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            >
-              <option value="none">Does not repeat</option>
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-              <option value="monthly">Monthly</option>
-            </select>
-          </Field>
-
-          {form.repeat_freq === "weekly" && (
-            <>
-              <Field label="Every">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={1}
-                    max={52}
-                    value={form.repeat_interval}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        repeat_interval: Number(e.target.value) || 1,
-                      })
-                    }
-                    className="min-h-[44px] w-20 rounded-xl border border-stone-300 px-3"
-                  />
-                  <span className="text-sm text-stone-600">
-                    {form.repeat_interval === 1 ? "week" : "weeks"}
-                  </span>
-                </div>
-              </Field>
-              <div className="flex flex-col gap-1">
-                <span className="text-sm font-medium text-stone-600">
-                  Repeat on
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  {WEEKDAY_LABELS.map((label, day) => {
-                    const active =
-                      form.repeat_weekdays.length > 0
-                        ? form.repeat_weekdays.includes(day)
-                        : form.start_date && weekdayOf(form.start_date) === day;
-                    return (
-                      <button
-                        key={day}
-                        type="button"
-                        onClick={() => {
-                          const base =
-                            form.repeat_weekdays.length > 0
-                              ? form.repeat_weekdays
-                              : form.start_date
-                                ? [weekdayOf(form.start_date)]
-                                : [];
-                          const next = base.includes(day)
-                            ? base.filter((d) => d !== day)
-                            : [...base, day];
-                          setForm({ ...form, repeat_weekdays: next });
-                        }}
-                        className={`min-h-[36px] min-w-[44px] rounded-xl border px-2 text-sm ${
-                          active
-                            ? "border-green-200 bg-green-50 text-green-800"
-                            : "border-stone-300"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
-          )}
-
-          {form.repeat_freq === "monthly" && (
-            <Field label="On day of month">
-              <input
-                type="number"
-                min={1}
-                max={31}
-                placeholder={
-                  form.start_date ? String(dayOfMonthOf(form.start_date)) : "1"
-                }
-                value={form.repeat_day_of_month ?? ""}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    repeat_day_of_month: e.target.value
-                      ? Number(e.target.value)
-                      : null,
-                  })
-                }
-                className="min-h-[44px] w-20 rounded-xl border border-stone-300 px-3"
-              />
-            </Field>
-          )}
-
-          {form.repeat_freq !== "none" && (
-            <>
-              <Field label="Ends">
-                <select
-                  value={form.repeat_end_type}
-                  onChange={(e) =>
-                    setForm({ ...form, repeat_end_type: e.target.value })
-                  }
-                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-                >
-                  <option value="until">On a date</option>
-                  <option value="count">After a number of times</option>
-                </select>
-              </Field>
-              {form.repeat_end_type === "until" ? (
-                <Field label="Repeat until">
-                  <input
-                    required
-                    type="date"
-                    value={form.repeat_until}
-                    onChange={(e) =>
-                      setForm({ ...form, repeat_until: e.target.value })
-                    }
-                    className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-                  />
-                </Field>
-              ) : (
-                <Field label="How many times">
-                  <input
-                    required
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={form.repeat_count}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        repeat_count: Number(e.target.value) || 1,
-                      })
-                    }
-                    className="min-h-[44px] w-20 rounded-xl border border-stone-300 px-3"
-                  />
-                </Field>
-              )}
-            </>
-          )}
-        </>
-      )}
-
-      {stage === "location" && (
-        <>
-          <Field label="Location">
-            <input
-              value={form.location}
-              onChange={(e) => setForm({ ...form, location: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <SingleSelectPicker
-            label="Venue"
-            placeholder="Search venues..."
-            options={venues.map((v) => ({ id: v.id, label: venueLabel(v) }))}
-            selectedId={form.venue_id}
-            onSelect={(id) => setForm({ ...form, venue_id: id })}
-          />
-          <Field label="Notes">
-            <textarea
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              className="rounded-xl border border-stone-300 px-3 py-2"
-            />
-          </Field>
-        </>
-      )}
-
-      {stage === "athletes" && (
-        <>
-          <GroupQuickAdd
-            squads={squads}
-            groups={groups}
-            onAddAthletes={(ids) =>
-              setFormAthleteIds((prev) => [
-                ...prev,
-                ...ids.filter((id) => !prev.includes(id)),
-              ])
-            }
-          />
-          <AthletePicker
-            ids={formAthleteIds}
-            options={athletes}
-            onAdd={(id) => setFormAthleteIds((prev) => [...prev, id])}
-            onRemove={(id) =>
-              setFormAthleteIds((prev) => prev.filter((i) => i !== id))
-            }
-          />
-        </>
-      )}
-
-      {stage !== "type" && (
-        <div className="flex flex-col gap-2">
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={goBack}
-              disabled={submitting}
-              className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium text-stone-900 disabled:opacity-50"
-            >
-              ← Back
-            </button>
-            {stageIndex < stages.length - 1 ? (
-              <button
-                type="button"
-                onClick={goNext}
-                disabled={!canProceed}
-                className="min-h-[44px] flex-1 rounded-full bg-red-600 font-medium text-white disabled:opacity-50"
-              >
-                Next →
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleCreate}
-                disabled={!canProceed || submitting}
-                className="min-h-[44px] flex-1 rounded-full bg-red-600 font-medium text-white disabled:opacity-50"
-              >
-                {submitting ? "Creating..." : "Create"}
-              </button>
-            )}
-          </div>
-          {submitError && (
-            <p className="text-sm text-red-700">{submitError}</p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
 // Fields it makes sense to apply to every occurrence in a series at once
 // when the "whole series" edit scope is chosen (EventDetail's updateEvent
 // below) - start_date/end_date are deliberately excluded since each
@@ -2522,7 +1659,6 @@ function EventDetail({
   squads,
   groups,
   eventTypes,
-  hasSeries,
   onUpdated,
   onDeleted,
   onDeletedSeries,
@@ -2537,7 +1673,6 @@ function EventDetail({
   squads: AthleteGroup[];
   groups: AthleteGroup[];
   eventTypes: EventTypeRow[];
-  hasSeries: boolean;
   onUpdated: (event: EventChange) => void;
   onDeleted: () => void;
   onDeletedSeries: () => void;
@@ -2548,6 +1683,8 @@ function EventDetail({
   const [event, setEvent] = useState<Event | null>(null);
   const [athleteIds, setAthleteIds] = useState<number[]>([]);
   const [items, setItems] = useState<EventItem[] | null>(null);
+  // Also when the others of its series are later than what the list shows.
+  const [hasSeries, setHasSeries] = useState(false);
   const [failed, setFailed] = useState(false);
   const [gone, setGone] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -2586,13 +1723,17 @@ function EventDetail({
   function load() {
     setFailed(false);
     api
-      .get<{ event: Event; athletes: Person[]; items: EventItem[] }>(
-        `/events/${eventId}`
-      )
+      .get<{
+        event: Event;
+        athletes: Person[];
+        items: EventItem[];
+        in_series: boolean;
+      }>(`/events/${eventId}`)
       .then((res) => {
         setEvent(res.event);
         setAthleteIds(res.athletes.map((a) => a.id));
         setItems(res.items);
+        setHasSeries(res.in_series);
       })
       .catch((err) => {
         if (err instanceof ApiError && err.status === 404) setGone(true);
@@ -2648,10 +1789,26 @@ function EventDetail({
     onUpdated(updated);
   }
 
-  const register = useSavedList(athleteIds, async (ids) => {
+  function updateWhen(when: When) {
+    const { start_date, end_date } = when;
+    const times = {
+      start_time: when.start_time || null,
+      end_time: when.end_time || null,
+      daily_times: when.daily_times,
+    };
+    if (editScope !== "series") return updateEvent({ start_date, end_date, ...times });
+    // The times are the whole series', the day is this one's own.
+    const was = whenOf(event!);
+    if (start_date !== was.start_date || end_date !== was.end_date) {
+      updateEvent({ start_date, end_date });
+    }
+    return updateEvent(times);
+  }
+
+  async function saveAthletes(ids: number[]) {
     await api.put(`/events/${eventId}/athletes`, { athlete_ids: ids });
     setAthleteIds(ids);
-  });
+  }
 
   // An athlete has one mark per event, so when it's the viewer's own, their
   // row in the list behind this shows it too.
@@ -2780,91 +1937,18 @@ function EventDetail({
                 ))}
             </select>
           </Field>
-          <Field label="Icon (optional)">
-            <input
-              key={event.icon ?? ""}
-              defaultValue={event.icon ?? ""}
-              onBlur={(e) => {
-                if (e.target.value !== (event.icon ?? "")) {
-                  updateEvent({ icon: e.target.value });
-                }
-              }}
-              placeholder={inheritedIcon(
-                eventTypes,
-                modules,
-                event.club_id,
-                event.event_type,
-                event.training_module_id
-              )}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <DateTimeRangeField
-            startDate={toDateInput(event.start_date)}
-            startTime={toTimeInput(event.start_time)}
-            endDate={toDateInput(event.end_date)}
-            endTime={toTimeInput(event.end_time)}
-            onStartDateChange={(v) => updateEvent({ start_date: v })}
-            onStartTimeChange={(v) => updateEvent({ start_time: v || null })}
-            onEndDateChange={(v) => updateEvent({ end_date: v })}
-            onEndTimeChange={(v) => updateEvent({ end_time: v || null })}
-          />
-          {toDateInput(event.start_date) !== toDateInput(event.end_date) && (
-            <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm text-stone-900">
-              <input
-                type="checkbox"
-                checked={event.daily_times}
-                onChange={(e) => updateEvent({ daily_times: e.target.checked })}
-              />
-              Same start/end time every day (instead of one continuous span)
-            </label>
-          )}
-          <Field label="Location">
-            <input
-              defaultValue={event.location ?? ""}
-              onBlur={(e) => {
-                if (e.target.value !== (event.location ?? "")) {
-                  updateEvent({ location: e.target.value });
-                }
-              }}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <SingleSelectPicker
-            label="Venue"
-            placeholder="Search venues..."
-            options={venues.map((v) => ({ id: v.id, label: venueLabel(v) }))}
-            selectedId={event.venue_id}
-            onSelect={(id) => updateEvent({ venue_id: id })}
-          />
-          <Field label="Notes">
-            <textarea
-              defaultValue={event.notes ?? ""}
-              onBlur={(e) => {
-                if (e.target.value !== (event.notes ?? "")) {
-                  updateEvent({ notes: e.target.value });
-                }
-              }}
-              className="rounded-xl border border-stone-300 px-3 py-2"
-            />
-          </Field>
-
           {event.event_type === "training" && (
-            <SingleSelectPicker
-              label="Training session"
-              placeholder="Search training sessions..."
-              options={modules.map((m) => ({ id: m.id, label: m.title }))}
-              selectedId={event.training_module_id}
-              onSelect={(id) => updateEvent({ training_module_id: id })}
+            <SessionPicker
+              modules={modules}
+              id={event.training_module_id}
+              onChange={(id) => updateEvent({ training_module_id: id })}
             />
           )}
           {event.event_type === "kata_performance" && (
-            <SingleSelectPicker
-              label="Kata"
-              placeholder="Search katas..."
-              options={katas.map((k) => ({ id: k.id, label: kataLabel(k) }))}
-              selectedId={event.kata_id}
-              onSelect={(id) =>
+            <KataPicker
+              katas={katas}
+              id={event.kata_id}
+              onChange={(id) =>
                 updateEvent({
                   kata_id: id,
                   ...(id ? { title: katas.find((k) => k.id === id)?.name } : {}),
@@ -2872,31 +1956,57 @@ function EventDetail({
               }
             />
           )}
-
+          <WhenField value={whenOf(event)} onChange={updateWhen} />
+          <WhereField
+            venues={venues}
+            venueId={event.venue_id}
+            location={event.location ?? ""}
+            onChange={({ venue_id, location }) =>
+              updateEvent({ venue_id, location: location || null })
+            }
+          />
           {canPickAthletes && (
-            <>
-              <GroupQuickAdd
-                squads={squads}
-                groups={groups}
-                onAddAthletes={(ids) =>
-                  register.change([...new Set([...register.ids, ...ids])])
-                }
-              />
-              <AthletePicker
-                ids={register.ids}
-                options={allAthletes}
-                onAdd={(id) => register.change([...register.ids, id])}
-                onRemove={(id) =>
-                  register.change(register.ids.filter((i) => i !== id))
-                }
-              />
-              {register.error && (
-                <p role="alert" className="text-sm text-red-700">
-                  {register.error}
-                </p>
-              )}
-            </>
+            <WhoField
+              athletes={allAthletes}
+              groups={[...squads, ...groups]}
+              ids={athleteIds}
+              onChange={saveAthletes}
+            />
           )}
+
+          <MoreOptions startOpen={!!(event.notes || event.icon)}>
+            <Field label="Notes">
+              <textarea
+                rows={3}
+                defaultValue={event.notes ?? ""}
+                onBlur={(e) => {
+                  if (e.target.value !== (event.notes ?? "")) {
+                    updateEvent({ notes: e.target.value });
+                  }
+                }}
+                className="rounded-xl border border-stone-300 px-3 py-2"
+              />
+            </Field>
+            <Field label="Icon">
+              <input
+                key={event.icon ?? ""}
+                defaultValue={event.icon ?? ""}
+                onBlur={(e) => {
+                  if (e.target.value !== (event.icon ?? "")) {
+                    updateEvent({ icon: e.target.value });
+                  }
+                }}
+                placeholder={inheritedIcon(
+                  eventTypes,
+                  modules,
+                  event.club_id,
+                  event.event_type,
+                  event.training_module_id
+                )}
+                className="min-h-[44px] w-24 rounded-xl border border-stone-300 px-3"
+              />
+            </Field>
+          </MoreOptions>
 
           <button
             type="button"
@@ -3057,153 +2167,6 @@ function EventDetail({
         eventType={event.event_type}
         clubId={event.club_id}
       />
-    </div>
-  );
-}
-
-function AthletePicker({
-  ids,
-  options,
-  onAdd,
-  onRemove,
-}: {
-  ids: number[];
-  options: Person[];
-  onAdd: (id: number) => void;
-  onRemove: (id: number) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const results = options.filter((o) =>
-    `${o.first_name} ${o.last_name}`.toLowerCase().includes(q)
-  );
-
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">
-        Athletes ({ids.length})
-      </span>
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search athletes..."
-        className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-      />
-      <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-        {results.map((o) => {
-          const added = ids.includes(o.id);
-          return (
-            <button
-              key={o.id}
-              type="button"
-              onClick={() => (added ? onRemove(o.id) : onAdd(o.id))}
-              className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3 text-left ${
-                added
-                  ? "border-green-200 bg-green-50 text-green-800"
-                  : "border-stone-200"
-              }`}
-            >
-              <span>
-                {o.first_name} {o.last_name}
-              </span>
-              <span className="text-sm">{added ? "✓ Added" : "+ Add"}</span>
-            </button>
-          );
-        })}
-        {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// A quick shortcut above the plain athlete search picker: tapping a squad
-// or group chip bulk-adds every athlete in it (never removes - the
-// AthletePicker below still handles individual add/remove/undo).
-function GroupQuickAdd({
-  squads,
-  groups,
-  onAddAthletes,
-}: {
-  squads: AthleteGroup[];
-  groups: AthleteGroup[];
-  onAddAthletes: (athleteIds: number[]) => void;
-}) {
-  if (squads.length === 0 && groups.length === 0) return null;
-
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">
-        Add a whole squad or group
-      </span>
-      <div className="flex flex-wrap gap-2">
-        {[...squads, ...groups].map((g) => (
-          <button
-            key={g.id}
-            type="button"
-            onClick={() => onAddAthletes(g.athlete_ids)}
-            className="min-h-[36px] rounded-full border border-stone-300 px-3 text-sm font-medium text-stone-900"
-          >
-            + {g.name} ({g.club_name})
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function SingleSelectPicker({
-  label,
-  placeholder,
-  options,
-  selectedId,
-  onSelect,
-}: {
-  label: string;
-  placeholder: string;
-  options: { id: number; label: string }[];
-  selectedId: number | null;
-  onSelect: (id: number | null) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-  const results = options.filter((o) => o.label.toLowerCase().includes(q));
-
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">{label}</span>
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={placeholder}
-        className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-      />
-      <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-        {results.map((o) => {
-          const selected = selectedId === o.id;
-          return (
-            <button
-              key={o.id}
-              type="button"
-              onClick={() => onSelect(selected ? null : o.id)}
-              className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3 text-left ${
-                selected
-                  ? "border-green-200 bg-green-50 text-green-800"
-                  : "border-stone-200"
-              }`}
-            >
-              <span>{o.label}</span>
-              <span className="text-sm">
-                {selected ? "✓ Selected" : "+ Select"}
-              </span>
-            </button>
-          );
-        })}
-        {results.length === 0 && (
-          <p className="px-1 py-2 text-sm text-stone-600">No matches.</p>
-        )}
-      </div>
     </div>
   );
 }
@@ -3728,23 +2691,6 @@ function DayView({
   );
 }
 
-function weekdayOf(dateStr: string) {
-  return new Date(`${dateStr}T00:00:00Z`).getUTCDay();
-}
-
-function dayOfMonthOf(dateStr: string) {
-  return new Date(`${dateStr}T00:00:00Z`).getUTCDate();
-}
-
-function kataLabel(k: Kata) {
-  const label = k.wkf_number != null ? `${k.wkf_number}. ${k.name}` : k.name;
-  return k.style ? `${label} (${k.style})` : label;
-}
-
-function venueLabel(v: Venue) {
-  return v.club_name ? `${v.name} (${v.club_name})` : v.name;
-}
-
 // The "Record result" quick composer for a competition-type event, opened
 // automatically right after its List view row is swiped left to "✓
 // Done" (see the List view's leftOptions above). Deliberately
@@ -3899,8 +2845,7 @@ interface ProgramSummary {
 }
 
 // Browse existing training programmes and enroll straight from Schedule's
-// own "+" (reached via the Type stage's "Enroll in a training programme
-// instead" link in CreateEventWizard above), instead of needing to go to
+// own "+" ("Start a training programme"), instead of needing to go to
 // the separate Training page first. Deliberately just the enroll step
 // (browse -> pick a start date -> optionally pick athletes) - creating or
 // editing a programme's own weekly pattern still only happens on the
@@ -4758,7 +3703,7 @@ function ItemsSection({
   const exerciseOptions = modules.flatMap((m) =>
     m.items
       .filter((mi) => mi.item_type === "exercise")
-      .map((mi) => ({ id: mi.id, label: `${itemSummary(mi)} (${m.title})` }))
+      .map((mi) => ({ id: mi.id, name: `${itemSummary(mi)} (${m.title})` }))
   );
 
   const exerciseById = (id: number | null) =>
@@ -5166,12 +4111,10 @@ function ItemsSection({
                     onChange={(notes) => updateItem(item.id, { notes })}
                   />
                   {item.item_type === "training" && (
-                    <SingleSelectPicker
-                      label="Training session"
-                      placeholder="Search training sessions..."
-                      options={modules.map((m) => ({ id: m.id, label: m.title }))}
-                      selectedId={item.training_module_id}
-                      onSelect={(id) =>
+                    <SessionPicker
+                      modules={modules}
+                      id={item.training_module_id}
+                      onChange={(id) =>
                         updateItem(item.id, {
                           training_module_id: id,
                           training_module_item_id: id
@@ -5182,21 +4125,20 @@ function ItemsSection({
                     />
                   )}
                   {item.item_type === "training" && (
-                    <SingleSelectPicker
+                    <Picker
                       label="Exercise"
-                      placeholder="Search exercises..."
+                      what="exercises"
+                      single
                       options={exerciseOptions}
-                      selectedId={item.training_module_item_id}
-                      onSelect={(id) => updateItem(item.id, pickExercise(id))}
+                      picked={item.training_module_item_id ? [item.training_module_item_id] : []}
+                      onChange={([id = null]) => updateItem(item.id, pickExercise(id))}
                     />
                   )}
                   {item.item_type === "kata_performance" && (
-                    <SingleSelectPicker
-                      label="Kata"
-                      placeholder="Search katas..."
-                      options={katas.map((k) => ({ id: k.id, label: kataLabel(k) }))}
-                      selectedId={item.kata_id}
-                      onSelect={(id) =>
+                    <KataPicker
+                      katas={katas}
+                      id={item.kata_id}
+                      onChange={(id) =>
                         updateItem(item.id, {
                           kata_id: id,
                           ...(id
@@ -5328,12 +4270,10 @@ function ItemsSection({
           />
 
           {addForm.item_type === "training" && (
-            <SingleSelectPicker
-              label="Training session"
-              placeholder="Search training sessions..."
-              options={modules.map((m) => ({ id: m.id, label: m.title }))}
-              selectedId={addForm.training_module_id}
-              onSelect={(id) =>
+            <SessionPicker
+              modules={modules}
+              id={addForm.training_module_id}
+              onChange={(id) =>
                 setAddForm({
                   ...addForm,
                   training_module_id: id,
@@ -5345,21 +4285,20 @@ function ItemsSection({
             />
           )}
           {addForm.item_type === "training" && (
-            <SingleSelectPicker
+            <Picker
               label="Exercise"
-              placeholder="Search exercises..."
+              what="exercises"
+              single
               options={exerciseOptions}
-              selectedId={addForm.training_module_item_id}
-              onSelect={(id) => setAddForm({ ...addForm, ...pickExercise(id) })}
+              picked={addForm.training_module_item_id ? [addForm.training_module_item_id] : []}
+              onChange={([id = null]) => setAddForm({ ...addForm, ...pickExercise(id) })}
             />
           )}
           {addForm.item_type === "kata_performance" && (
-            <SingleSelectPicker
-              label="Kata"
-              placeholder="Search katas..."
-              options={katas.map((k) => ({ id: k.id, label: kataLabel(k) }))}
-              selectedId={addForm.kata_id}
-              onSelect={(id) =>
+            <KataPicker
+              katas={katas}
+              id={addForm.kata_id}
+              onChange={(id) =>
                 setAddForm({
                   ...addForm,
                   kata_id: id,

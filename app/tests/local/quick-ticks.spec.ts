@@ -64,6 +64,7 @@ test("everyone ticked for a class is saved, a whole group too", async ({ page })
   const eventId = await app.createEvent("Kihon class", id.Ada);
   await open(page, "/", /Kihon class/);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: /^Athletes \(/ }).click();
   await page.getByRole("button", { name: /^\+ Juniors/ }).click();
   await row(page, "Ben").click();
   await expect

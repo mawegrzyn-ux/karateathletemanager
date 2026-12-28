@@ -1470,6 +1470,19 @@ const migrations = [
        OR bool_and(COALESCE(s.status, 'pending') = 'completed')
      ON CONFLICT (event_id, athlete_id)
        DO UPDATE SET status = EXCLUDED.status WHERE mark.status = 'pending'`,
+
+  // The schedule types a club wants to see first when something is added to
+  // the schedule. The rest are behind "More types".
+  `ALTER TABLE nk_event_types ADD COLUMN IF NOT EXISTS show_first BOOLEAN NOT NULL DEFAULT FALSE`,
+  `UPDATE nk_event_types SET show_first = true
+   WHERE is_standard AND key IN ('training', 'competition', 'grading')`,
+
+  // Who added an event and how it repeats, so that the same thing can be
+  // added again. Not known for the events from before.
+  `ALTER TABLE nk_events
+     ADD COLUMN IF NOT EXISTS created_by_user_id INTEGER REFERENCES nk_users(id) ON DELETE SET NULL,
+     ADD COLUMN IF NOT EXISTS repeat_rule JSONB`,
+  `CREATE INDEX IF NOT EXISTS nk_events_created_by_idx ON nk_events (created_by_user_id)`,
 ];
 
 // Runs each entry once per database, in its own transaction, and notes it in

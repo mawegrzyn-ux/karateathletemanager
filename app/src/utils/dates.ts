@@ -83,3 +83,49 @@ export function dateLabel(dateStr: string) {
     timeZone: "UTC",
   });
 }
+
+// The day and time of a moment on this phone, as date and time boxes want it.
+export function splitLocalDateTime(d: Date) {
+  const time = `${String(d.getHours()).padStart(2, "0")}:${String(
+    d.getMinutes()
+  ).padStart(2, "0")}`;
+  return { date: dayOf(d), time };
+}
+
+const DAY_MINUTES = 24 * 60;
+
+function timeToMinutes(time: string) {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+}
+
+export function minutesBetween(
+  startDate: string,
+  startTime: string,
+  endDate: string,
+  endTime: string
+) {
+  const days = Math.round(
+    (Date.parse(`${endDate}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) /
+      (DAY_MINUTES * 60000)
+  );
+  return days * DAY_MINUTES + timeToMinutes(endTime) - timeToMinutes(startTime);
+}
+
+export function addMinutes(date: string, time: string, minutes: number) {
+  const total = timeToMinutes(time) + minutes;
+  const clock = ((total % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+  return {
+    date: addDaysStr(date, Math.floor(total / DAY_MINUTES)),
+    time: `${String(Math.floor(clock / 60)).padStart(2, "0")}:${String(
+      clock % 60
+    ).padStart(2, "0")}`,
+  };
+}
+
+export function formatDuration(minutes: number) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
