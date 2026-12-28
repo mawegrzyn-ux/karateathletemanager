@@ -197,3 +197,33 @@ export function BesidePhoto({
     </div>
   );
 }
+
+// What a form has that is seldom needed, behind one line at its end. Open from
+// the start when something is in it already.
+export function MoreOptions({
+  startOpen = false,
+  children,
+}: {
+  startOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <div className="border-t border-stone-200">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-[44px] w-full items-center justify-between text-left font-medium text-stone-900"
+      >
+        More options
+        <Icon
+          name="chevron"
+          size={20}
+          className={`text-stone-600 ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      {open && <div className="flex flex-col gap-4 pb-2 pt-2">{children}</div>}
+    </div>
+  );
+}

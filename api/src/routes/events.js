@@ -202,6 +202,12 @@ function resolveOccurrenceDates(itemDate, repeat) {
   return dates;
 }
 
+// How something repeats, without when it ends: that is another day the next
+// time it's added.
+function repeatRule({ freq, interval, weekdays, day_of_month }) {
+  return { freq, interval, weekdays, day_of_month };
+}
+
 async function getEventDateRange(eventId) {
   const { rows } = await pool.query(
     `SELECT start_date, end_date FROM nk_events WHERE id = $1`,
@@ -576,6 +582,40 @@ router.get(
   })
 );
 
+// What this person last added themselves, each with who it was for: the form
+// for a new event offers to add it again, and fills in the usual length and
+// place from it. A series counts as one, by its first event. As an athlete
+// (a guardian too) it's only what that athlete is in.
+router.get(
+  "/recent",
+  asyncHandler(async (req, res) => {
+    const asAthlete = req.user.role === "athlete";
+    const { rows } = await pool.query(
+      `WITH mine AS (
+         SELECT e.*,
+           COALESCE(e.recurrence_id::text, e.id::text) AS series
+         FROM nk_events e
+         WHERE e.created_by_user_id = $1
+           AND ($2::int IS NULL OR EXISTS (
+             SELECT 1 FROM nk_event_athletes ea
+             WHERE ea.event_id = e.id AND ea.athlete_id = $2
+           ))
+       ), numbered AS (
+         SELECT mine.*,
+           ROW_NUMBER() OVER (PARTITION BY series ORDER BY start_date, id) AS n,
+           MAX(start_date) OVER (PARTITION BY series) AS last_date
+         FROM mine
+       )
+       SELECT ${EVENT_FIELDS}, repeat_rule, last_date,
+         ARRAY(SELECT athlete_id FROM nk_event_athletes WHERE event_id = numbered.id) AS athlete_ids
+       FROM numbered WHERE n = 1
+       ORDER BY created_at DESC, id DESC LIMIT 20`,
+      [req.user.id, asAthlete ? req.user.athlete_id ?? 0 : null]
+    );
+    res.json({ events: rows });
+  })
+);
+
 router.post(
   "/",
   asyncHandler(async (req, res) => {
@@ -664,8 +704,8 @@ router.post(
         const { rows } = await client.query(
           `INSERT INTO nk_events
              (title, event_type, club_id, start_date, end_date, start_time, end_time, daily_times, location,
-              venue_id, kata_id, notes, training_module_id, recurrence_id, icon)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+              venue_id, kata_id, notes, training_module_id, recurrence_id, icon, created_by_user_id, repeat_rule)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
            RETURNING ${EVENT_FIELDS}`,
           [
             title,
@@ -683,6 +723,8 @@ router.post(
             event_type === "training" ? training_module_id ?? null : null,
             recurrenceId,
             icon || null,
+            req.user.id,
+            repeat ? JSON.stringify(repeatRule(repeat)) : null,
           ]
         );
         const event = rows[0];
@@ -768,7 +810,13 @@ router.get(
       athletes
     );
 
-    res.json({ event, athletes, items: itemsWithStatus });
+    // Whether a change can be for the whole series.
+    const { rows: others } = await pool.query(
+      `SELECT 1 FROM nk_events WHERE recurrence_id = $1 AND id <> $2 LIMIT 1`,
+      [rows[0].recurrence_id, req.params.id]
+    );
+
+    res.json({ event, athletes, items: itemsWithStatus, in_series: others.length > 0 });
   })
 );
 

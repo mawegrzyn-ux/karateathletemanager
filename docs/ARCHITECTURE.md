@@ -1060,15 +1060,12 @@ coach-run attendance) — this is personal athlete itinerary planning.
   club's venues to choose from, wouldn't see where it is. `nk_events`
   gained a nullable `venue_id`
   FK (`ON DELETE SET NULL`) *alongside* the pre-existing free-text
-  `location` column, not replacing it — `Schedule.tsx`'s create form and
-  `EventDetail` edit mode show a `SingleSelectPicker` for venue right
-  under the plain Location input; the read-only view prefers the linked
-  venue's name/address when set, falling back to the free-text location.
-  The athlete picker in both the create form and `EventDetail` gains a
-  `GroupQuickAdd` row above it — one chip per visible squad/group,
-  labeled with its club name; tapping a chip bulk-adds every athlete in
-  it (never removes) to the selection, leaving the existing
-  add/remove/search picker underneath for fine-tuning.
+  `location` column, not replacing it. On screen they are one field,
+  "Where" (`WhereField`): a saved venue is picked, any other place is
+  typed, and choosing the one clears the other. The read-only view prefers
+  the linked venue's name/address when set, falling back to the free-text
+  location. Above the athletes stands one chip per visible squad/group
+  (`WhoField`), with its club's name when there are several clubs.
 - **Venue contact info + free address lookup.** `nk_venues` gained
   `contact_name`/`contact_phone`/`contact_email` — a single on-site
   contact per venue (a facility manager, front desk, etc.), not a list,
@@ -1450,12 +1447,12 @@ coach-run attendance) — this is personal athlete itinerary planning.
   `type_` selects are populated from the same `eventTypes` list, filtered
   to the relevant `club_id`. A `kata_performance` event gets the same
   treatment a `kata_performance` item already had: `nk_events.kata_id`
-  (mirrors `training_module_id`) plus a Kata `SingleSelectPicker` in both
-  the create form and `EventDetail` edit mode that auto-fills the
-  (still-editable) title.
+  (mirrors `training_module_id`) plus a Kata picker in both the create
+  form and `EventDetail` edit mode that auto-fills the (still-editable)
+  title.
 - **Per-club custom + standard schedule types**: `nk_event_types`
   (`club_id` FK→`nk_clubs` `ON DELETE CASCADE`, `key`, `label`, `icon`,
-  `bg_color`, `is_standard`, `UNIQUE(club_id, key)`) replaces the old
+  `bg_color`, `is_standard`, `show_first`, `UNIQUE(club_id, key)`) replaces the old
   hardcoded type enum entirely — every club gets its own editable list,
   seeded with 11 standard types (competition, squad_session, training,
   travel, time_off, seminar, training_camp, grading, rest, other,
@@ -1463,7 +1460,10 @@ coach-run attendance) — this is personal athlete itinerary planning.
   every existing club) and going forward (`seedStandardEventTypes` util,
   called from `POST /admin/clubs` right after a new club is created).
   Standard rows can't be deleted (`DELETE /api/event-types/:id` 400s) but
-  their `label`/`icon`/`bg_color` are freely editable; custom rows
+  their `label`/`icon`/`bg_color` are freely editable, and so is
+  `show_first`: the types that stand first when something is added to the
+  schedule (four at most, `MAX_SHOWN_FIRST`; training, competition and
+  grading to begin with); custom rows
   (`is_standard: false`) support full CRUD, gated by `isClubAdmin`
   (`POST`/`PATCH`/`DELETE`) — `GET` is open to any authenticated user
   since athletes need it to render their own schedule's colors/icons.
@@ -1543,21 +1543,20 @@ coach-run attendance) — this is personal athlete itinerary planning.
   weekly produces a new 2-day event every week, anchored to
   `start_date`). `POST /api/events` returns `{ events: [...] }` (array)
   when `repeat` is present, `{ event }` otherwise — same response-shape
-  split `POST /api/events/:id/items` already used. The "New event" form
-  in `Schedule.tsx` grew the identical "Repeats" control the itinerary
-  add-item form has.
+  split `POST /api/events/:id/items` already used. The rule is kept on
+  every row (`nk_events.repeat_rule`), for adding the same thing again.
 - **Copy and delete, for both events and itinerary items**: "copy" is
   client-side only (no dedicated endpoint) — a "Copy or repeat"
   button in `EventDetail`'s edit mode (matching the itinerary item one
-  that already existed) pre-fills the "New event" form with the source
+  that already existed) pre-fills the form for a new one with the source
   event's fields *and* its athlete roster, reusing the ordinary create
   flow once the user reviews and submits. Deleting a single occurrence
   already worked (`DELETE /api/events/:id`); events gained the
   itinerary-item-style series delete too — `DELETE /api/events/:id/series`
   removes every event sharing that `recurrence_id` — surfaced as a
-  "Delete series" button in `EventDetail`, shown only when the currently-
-  loaded event list has more than one event with the same
-  `recurrence_id`.
+  "Delete series" button in `EventDetail`, shown only when `GET
+  /api/events/:id` says `in_series` (there is another one with the same
+  `recurrence_id`, on the loaded part of the schedule or not).
 - **Editing a recurring event asks which scope first**: tapping the ✏️
   edit toggle in `EventDetail` on an event with `hasSeries` true opens a
   `Modal` ("This event only" / "The whole series") before entering edit
@@ -1575,31 +1574,6 @@ coach-run attendance) — this is personal athlete itinerary planning.
   own detail view from whichever returned row matches `eventId` and pushes
   every other returned event through the same `onUpdated` callback the
   single-event path uses, so the outer list reflects all of them.
-- **New Event's Type stage is the wizard's only entry point** — the old
-  "+" → choice-sheet (New event / Training programme) → Type grid detour
-  is gone; the floating "+" opens straight onto the Type grid (still
-  stage 1 of the wizard). The grid also reorders and gains a tile of its
-  own for the bulk-enroll flow: `isTrainingType` (matches "training"
-  case-insensitively against a type's `key` or `label`, so it also picks
-  up any custom club type named similarly, not just the two standard
-  `training`/`training_camp` ones) pulls every training-flavored type out
-  of the otherwise alphabetical order and groups them as a contiguous
-  block at the end of the grid, and an "Training programme" tile
-  (`onSwitchToProgramEnroll` closes the wizard drawer and opens
-  `EnrollInProgramDrawer`, same destination the old choice sheet's second
-  option led to) renders right after that block, styled identically to
-  the real type tiles even though it isn't backed by an `nk_event_types`
-  row - so training-related choices read as one visual cluster.
-- **New Event's End date/time defaults to the Start, not +2h**, and stays
-  mirrored to Start as the user edits Start — `onDateChange`/
-  `onTimeChange` on the Start `DateTimeField` in `CreateEventWizard` only
-  carry the End field along if it still equals the old Start value (i.e.
-  hasn't been deliberately diverged yet), so a typical same-day event
-  never requires touching the End field at all. `DateTimeRangeField`/
-  `DateTimeField`'s time inputs (`ui.tsx`) also gained `step={900}`
-  (15-minute increments), which is enough for a native `<input
-  type="time">` to round the mobile wheel/scroll picker to quarter-hours
-  instead of exact minutes.
 - **The datetime stage's End field is a drag-around duration dial by
   default**, not a second date+time picker: `DurationDial` (`ui.tsx`) is
   a generic, label-less drag-the-ring control that a caller wraps with
@@ -1616,18 +1590,10 @@ coach-run attendance) — this is personal athlete itinerary planning.
   wash out to black) and the brighter current-lap arc draws on top of
   it, so the boundary between dark and bright always marks exactly where
   the head is even after several laps' worth of visual overlap.
-  `CreateEventWizard` renders `formatDuration(...)` ("27min" / "1h" /
-  "1h 30m") and "Ends {time}" above it, and
-  `minutesBetweenDateTime`/`addMinutesToDateTime` (`Schedule.tsx`,
-  day-rollover-aware, so a multi-lap duration correctly rolls
-  `end_date` forward one or more days) convert between the dial's plain
-  minutes and `form.end_date`/`end_time` so dragging the dial round-trips
-  through the same form state the rest of the wizard uses. A "Set an
-  exact end date & time instead" link swaps in the raw End
-  `DateTimeField` for anything still easier to type than spin (a
-  multi-day event, or no `start_time` set yet) - `customEndOpen` opens
-  there by default in exactly those two cases, otherwise defaults to the
-  dial.
+  `WhenField` writes `formatDuration(...)` ("1 h 30 min") in its middle and
+  turns the minutes into an end (`minutesBetween`/`addMinutes`,
+  `utils/dates.ts`), after midnight too. For several days there is a last
+  day to choose instead of the dial.
 - **Itinerary items are bound by their event's date range**: `POST
   /api/events/:id/items` and `PATCH /api/events/:id/items/:itemId`
   reject (400) an `item_date` — or, for a repeat, any generated
@@ -1663,22 +1629,11 @@ coach-run attendance) — this is personal athlete itinerary planning.
   without switching between separate screens. Where a field only has a
   time (no separate date, e.g. an itinerary item's "End time") it stays a
   plain time `<input>`.
-- **Combined start/end date+time picker**: `DateTimeRangeField`
-  (`components/ui.tsx`) is the paired-range sibling of `DateTimeField`,
-  used everywhere an event's start *and* end (each its own date+time) are
-  edited together (event create/edit). It renders two trigger fields
-  (Start, End), each still showing its own value at a glance, but both
-  open the *same* `Modal` — a two-column grid with Start's Date+Time on
-  the left and End's Date+Time on the right (a vertical divider between
-  them), then one Done button — so setting the whole range doesn't mean
-  closing one picker and reopening another the way two separate
-  `DateTimeField`s would.
-  Neither component wraps itself in `Field` (which renders a
-  `<label>`): nesting the Modal's own buttons inside the same `<label>`
-  as a trigger button caused the browser's implicit label-click-
-  forwarding to *also* re-fire the trigger's click on every tap inside
-  the modal (reopening it immediately after "Done"), so both render
-  their own label `<span>`s instead.
+- **An event's start and end**: `WhenField` (`components/WhenField.tsx`),
+  for a new event and for changing one. One field, and one `Modal` with date,
+  times, length, "All day" and "Several days". It keeps a draft while it's
+  open and gives it once, when it closes. For a whole series the times go to
+  all of it and the day only to this one (`updateWhen` in `EventDetail`).
 - **List view: search, type filter, hide-completed, and multi-day events
   on every spanned day**: the header's search icon opens a slide-down
   search row (see above) driving `query`, and the filter icon opens a
@@ -1750,13 +1705,10 @@ coach-run attendance) — this is personal athlete itinerary planning.
   goes through: true for a same-day event with both times set, or for a
   multi-day one when `daily_times` is on and the date falls in its
   range.
-- **New event/item forms pre-fill Start with now, End with now + 2h**
-  (`splitLocalDateTime`/`nowPlusHours` in `Schedule.tsx`) instead of
-  leaving the date/time fields blank — both the "New event" drawer and
-  an itinerary item's "+ Add itinerary item" form (the latter's date
-  clamped into the parent event's `start_date`/`end_date` range if "now"
-  falls outside it). Duplicating an existing event/item still copies its
-  original date/time instead, unaffected by this default.
+- **A new itinerary item starts now and ends in 2 hours**
+  (`splitLocalDateTime`/`nowPlusHours`), its date clamped into the
+  event's own days, instead of leaving the boxes blank. Copying one
+  copies its date and time.
 - **Deep swipe left → record a competition result / add a post.**
   `SwipeableRow`'s existing swipe-to-complete/fail gesture
   (`SWIPE_THRESHOLD = 64`) gained a second, larger threshold on the same
@@ -1951,48 +1903,34 @@ coach-run attendance) — this is personal athlete itinerary planning.
   is deliberately left alone - ticking on every scroll pixel would be
   a constant buzz rather than useful feedback; only these discrete,
   boundary-crossing moments get one.
-- **Creating a new event is a step-by-step wizard; editing one stays the
-  existing flat `EventDetail` form, unchanged.** `CreateEventWizard`
-  (`Schedule.tsx`) replaces the old single scrolling "New event" form,
-  walking through `createStagesFor(canPickAthletes)`: Type → Details →
-  Date & time → Repeat → Location → (Athletes, only if `canPickAthletes`).
-  Every stage reuses the exact same fields/components the flat form
-  already had (`DateTimeField`, `SingleSelectPicker`, `AthletePicker`,
-  the weekday-chip repeat UI, etc.) - this is a reorganization into
-  screens, not new field logic.
-  - **Type** is a full-page tile grid (`grid-cols-3`, `aspect-square`,
-    each type's own `bg_color`/`icon` — visually identical to the
-    header's own type-filter tiles, just single-select instead of
-    toggling a filter `Set`) rather than a `<select>`. Tapping a tile
-    both sets `form.event_type` and auto-advances to the next stage in
-    one tap - a full-page picker screen felt wrong to also require a
-    separate "Next" tap once you've already made the one choice it
-    exists for. If the current club has no event types to show (e.g. a
-    plain athlete, whose `openCreate` never gets a real `club_id` since
-    `canPickAthletes` gates the `/admin/clubs` fetch entirely), the tile
-    grid is simply empty - a plain "Next →" button still appears so this
-    never becomes a hard dead-end; the wizard proceeds with whatever
-    `event_type` the form already defaults to ("training").
-  - **Details** is title + optional icon override, plus a stage-specific
-    picker for exactly two types: a training event gets a `training`
-    module `SingleSelectPicker`, a `kata_performance` event gets a kata
-    one (still auto-filling the title from the chosen kata's name, same
-    as the flat form always did). Both pickers are freely skippable -
-    `SingleSelectPicker` already allows leaving nothing selected, and
-    advancing past this stage only requires a non-empty title.
-  - **Athletes** is dropped from the stage list entirely (not just
-    hidden) when `canPickAthletes` is false - a plain athlete creating
-    their own event was never going to have their picks matter anyway:
-    `resolveAthleteIds` in `events.js` always resolves an athlete caller
-    straight to `[user.athlete_id]`, ignoring whatever `athlete_ids` the
-    request carries. Asking would just be a step with no effect.
-  - Per-stage "Next" is disabled until that stage's own minimum is met
-    (a title on Details; both dates on Date & time; either "Does not
-    repeat" or a valid end condition on Repeat) - Location and the final
-    Athletes stage have nothing required, so their "Next"/"Create" is
-    always enabled. `createEvent` itself dropped its `FormEvent`
-    parameter (no more single `<form onSubmit>` spanning every stage) -
-    it's called directly from whichever stage happens to be last.
+- **Adding to the schedule: what it is, then one screen**
+  (`app/src/components/AddToSchedule.tsx`, in the drawer the "+" opens).
+  - `TypeChooser` shows the club's `show_first` types and puts the others
+    behind "More types", in the same place. Above them stands "Again": the
+    last two different things this account added (`GET /api/events/recent`,
+    from `nk_events.created_by_user_id`; a series counts once). Below them
+    is the way to a training programme. An athlete or guardian has no club
+    to choose, and gets the standard types as the club of their events has
+    them (`typesToChooseFrom`).
+  - `EventForm` is the rest, filled in where that's safe (`newEvent`): the
+    type's name as the title until somebody types one or picks a session or
+    kata; the next half hour, for as long as the last one of its type; the
+    place of the last one, or the club's only hall, but not for what takes
+    place somewhere else every time (`NO_USUAL_PLACE`). Who it's for is
+    never filled in: a wrong guess lands on people's schedules.
+  - `again` sets the same thing on the first such weekday after the last of
+    its series, with the same repeat rule.
+  - The fields are their own components, for wherever else they're needed:
+    `WhenField` (date, time and length in one pop-up; the end moves along
+    with the start), `RepeatField` (the usual answers first, and it says how
+    many times that is), `WhereField` and `WhoField` (a whole squad or group
+    with one tap, a second tap takes it off again). `EventDetail`'s edit
+    form has the same ones in the same order, except for the repeats.
+  - `utils/repeat.ts` counts the days the same way as
+    `resolveOccurrenceDates` in `events.js`. Change both or neither:
+    `add-to-schedule.spec.ts` compares them.
+  - What the form chooses from is loaded by `useScheduleLists`, and a list
+    that doesn't load is said, not shown as empty.
 
 Self-service email/password registration, gated by admin approval — not
 third-party OAuth.

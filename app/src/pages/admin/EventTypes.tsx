@@ -27,6 +27,7 @@ interface EventType {
   icon_url: string | null;
   bg_color: string;
   is_standard: boolean;
+  show_first: boolean;
   created_at: string;
 }
 
@@ -218,6 +219,7 @@ export default function EventTypes() {
               <TypeIcon icon={t.icon} iconUrl={t.icon_url} size={20} />
             </span>
             <span className="flex-1 font-medium">{t.label}</span>
+            {t.show_first && <Badge>First</Badge>}
             {t.is_standard && <Badge>Standard</Badge>}
           </button>
         ))}
@@ -329,6 +331,21 @@ export default function EventTypes() {
               onChange={(url) => updateType(editing.id, { icon_url: url })}
               onError={showToast}
             />
+            <label className="flex min-h-[44px] items-center gap-3">
+              <input
+                type="checkbox"
+                checked={editing.show_first}
+                onChange={(e) => updateType(editing.id, { show_first: e.target.checked })}
+                className="h-5 w-5 shrink-0 accent-red-600"
+              />
+              <span className="flex flex-col">
+                <span className="font-medium text-stone-900">Show first</span>
+                <span className="text-sm text-stone-600">
+                  Up to four types come first when something is added to the
+                  schedule. The rest are under “More types”.
+                </span>
+              </span>
+            </label>
             {!editing.is_standard && (
               <DeleteButton
                 onClick={() => deleteType(editing.id)}

@@ -89,6 +89,10 @@ type Step = (page: Page) => Promise<unknown>;
 const press = (name: string | RegExp): Step => (page) =>
   page.getByRole("button", { name }).first().click();
 
+const pressAll = (...names: (string | RegExp)[]): Step => async (page) => {
+  for (const name of names) await press(name)(page);
+};
+
 const SCREENS: Record<string, [string, string, Step?][]> = {
   "mia@example.com": [
     ["the schedule", "/"],
@@ -103,7 +107,10 @@ const SCREENS: Record<string, [string, string, Step?][]> = {
     ["the grades", "/grades"],
   ],
   "admin@example.com": [
-    ["a new event", "/", press("Add")],
+    ["the types to add", "/", pressAll("Add", "More types")],
+    ["a new event", "/", pressAll("Add", /^Training$/, "More options")],
+    ["when it is", "/", pressAll("Add", /^Training$/, /^When/)],
+    ["how often", "/", pressAll("Add", /^Training$/, /^Repeats/, /^Other/)],
     ["an athlete", "/athletes", press(/Mia Test/)],
     ["a club", "/admin/clubs", press(/Test club/)],
     ["training", "/admin/training-modules"],

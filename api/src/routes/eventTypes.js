@@ -6,8 +6,10 @@ const { isClubAdmin } = require("../utils/permissions");
 
 const router = Router();
 
-const FIELDS = `id, club_id, key, label, icon, icon_url, bg_color, is_standard, created_at`;
+const FIELDS = `id, club_id, key, label, icon, icon_url, bg_color, is_standard, show_first, created_at`;
 const KEY_RE = /^[a-z0-9_]+$/;
+// More would be the long list again that they are there to shorten.
+const MAX_SHOWN_FIRST = 4;
 
 router.use(authorize());
 
@@ -89,6 +91,24 @@ router.patch(
     }
 
     const body = req.body ?? {};
+    if ("show_first" in body && typeof body.show_first !== "boolean") {
+      return res
+        .status(400)
+        .json({ error: { message: "show_first must be true or false" } });
+    }
+    if (body.show_first) {
+      const { rows: shown } = await pool.query(
+        `SELECT 1 FROM nk_event_types WHERE club_id = $1 AND show_first AND id <> $2`,
+        [existingRows[0].club_id, req.params.id]
+      );
+      if (shown.length >= MAX_SHOWN_FIRST) {
+        return res.status(400).json({
+          error: {
+            message: `Only ${MAX_SHOWN_FIRST} types can come first. Take one of the others off.`,
+          },
+        });
+      }
+    }
     // key and is_standard are immutable after creation - only label/icon/
     // icon_url/bg_color can be restyled, matching the same presence-based
     // dynamic SET clause every other PATCH in the app uses.
@@ -97,6 +117,7 @@ router.patch(
       icon: body.icon,
       icon_url: body.icon_url,
       bg_color: body.bg_color,
+      show_first: body.show_first,
     };
     const setClauses = [];
     const values = [];

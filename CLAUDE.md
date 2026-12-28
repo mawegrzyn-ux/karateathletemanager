@@ -105,6 +105,9 @@ picked or pressed has an edge. All of it is in
 - What waits for an answer stands at the top (a club's pending members), and
   isn't there when nothing waits.
 - `BesidePhoto` puts a person's photo beside their name, not above it.
+- What is seldom needed goes under `MoreOptions`, at the end.
+- A new record starts with what is usually right, filled in from the last one
+  like it. Who it's for is never guessed.
 
 `app/tests/local/short-forms.spec.ts` keeps the club and athlete forms at
 about two screens.
@@ -198,6 +201,10 @@ a `<select>` dropdown and not a separate "current members" list:
   replaces the selection rather than adding to it, and the list closes
   again. Never use a `<select>`
   dropdown for this kind of assignment, single- or multi-select.
+- `orType` also takes what isn't in the list, like a hall nobody saved.
+- Who something is for is `WhoField`: whole squads and groups as chips, and
+  the athletes' `Picker` under them. Where it is, is `WhereField`
+  (`AddToSchedule.tsx`). Never a second box for a typed place.
 
 ## UI convention: list filter search
 
@@ -374,14 +381,13 @@ shares the item's own date), leave it as a plain time `<input>` —
 `DateTimeField` is for pairs, not a blanket replacement for every date or
 time input.
 
-Where a record has a *start and end* date+time together (an event's
-start/end), use `DateTimeRangeField` instead — same idea, but its two
-trigger fields (Start, End) share one `Modal` showing both pairs side by
-side as two columns (Start's Date+Time, then End's Date+Time, separated
-by a vertical divider, then one Done button), so setting the whole range
-doesn't mean closing one picker and reopening another.
+Where a record has a *start and end* (an event), use `WhenField`
+(`app/src/components/WhenField.tsx`) instead: one field that says "Tue 29 Dec
+· 18:00" and "1 h 30 min, ends 19:30". It opens one `Modal` with the date,
+both times, the length as a dial, "All day" and "Several days". The length
+stays when the start moves, and closing it saves everything at once.
 
-Don't wrap `DateTimeField`/`DateTimeRangeField` themselves in `Field` (or
+Don't wrap `DateTimeField`/`WhenField` themselves in `Field` (or
 any other `<label>` wrapper): a `<label>` containing more than one
 interactive control has a tendency to re-fire its implicit
 click-forwarding onto the *first* control inside it whenever another
