@@ -93,20 +93,20 @@ export default function TrainingModuleTypes() {
   return (
     <div className="flex flex-col gap-3 p-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Training types</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Training labels</h1>
         <AddButton onClick={openCreate} />
       </div>
 
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search training types..."
+        placeholder="Search training labels..."
         className="min-h-[44px] rounded-xl border border-stone-300 px-3"
       />
 
       <div className="flex flex-col gap-2">
         <ListStatus
-          what="training types"
+          what="training labels"
           loading={!types}
           failed={failed}
           onRetry={load}
@@ -135,7 +135,7 @@ export default function TrainingModuleTypes() {
       <Drawer
         open={drawer === "create"}
         onClose={() => setDrawer("closed")}
-        title="New training type"
+        title="New training label"
       >
         <form onSubmit={createType} className="flex flex-col gap-4">
           <Field label="Name">

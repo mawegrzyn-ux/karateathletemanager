@@ -250,7 +250,7 @@ funnel-icon button in the header (next to `AddButton`, badge showing the
 active-filter count) that opens a `Drawer` ("Filter <list>"):
 
 - Any view-option checkboxes first (Schedule: "Hide done"; Training
-  modules: "Show archived", "Group by type") — plain `<label>` rows with
+  modules: "Show archived", "Group by label") — plain `<label>` rows with
   a checkbox, `bg-stone-50` background.
 - A "Clear type filters" button, shown only once at least one type is
   selected.
@@ -261,7 +261,7 @@ active-filter count) that opens a `Drawer` ("Filter <list>"):
   whichever reads better for the list's type names. Either way, the
   selected tile fills with the type's own `bg_color` and its icon circle
   turns translucent white; an unselected tile stays plain white.
-- Grouping toggles (e.g. "Group by type") aren't filters themselves —
+- Grouping toggles (e.g. "Group by label") aren't filters themselves —
   they don't count toward the header badge, only view options and type
   selections do — but they belong in the same drawer since they're still
   "how do I want to look at this list" controls. When grouping is on, the
@@ -343,6 +343,7 @@ the server's messages. What's in the code or the database keeps its name.
 | --- | --- |
 | schedule ("Google Calendar" only for Google's) | calendar |
 | schedule type | event type, "Sched. type" |
+| label (of a training session or programme; optional) | training type |
 | training session, exercise, rest | module, activity, item |
 | training programme; add someone to it, move, remove | program; enrol, shift, unlink |
 | done, missed, not marked | completed, failed, pending |

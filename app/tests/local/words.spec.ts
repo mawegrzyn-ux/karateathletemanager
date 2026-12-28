@@ -12,7 +12,7 @@ const SRC = fileURLToPath(new URL("../../src", import.meta.url));
 const AMERICAN =
   /\b(colors?|enroll\w*|programs?|(kilo|centi)?meters?|cancel(ed|ing)|favorites?|centers?|license[ds]?|gray|(?!(re)?siz|priz)\w+iz(e[sd]?|ing|ations?))\b/i;
 const OTHER_NAMES =
-  /\b(playback|itinerary|modules?|activit(y|ies)|occurrences?|recurring|regenerate|generat(e|ing)|revoke|acting as|failed to|hide completed)\b/i;
+  /\b(playback|itinerary|modules?|activit(y|ies)|occurrences?|recurring|regenerate|generat(e|ing)|revoke|acting as|failed to|hide completed|training types?)\b/i;
 
 // What people read: text between tags, the texts a component is given, and
 // any other string that starts like a sentence. Code (class names, paths,

@@ -635,7 +635,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   its row, and "Add to schedule" at the foot of its drawer. Both open the
   same form as the schedule's own "+" (`EventForm`), as a training with this
   session in it. Swiping the row to the left does the same.
-- **Training module types.** A shared, admin-managed lookup
+- **Training module types**, "labels" on screen. A shared, admin-managed lookup
   (`nk_training_module_types`: `id`, `name`, `icon`, `bg_color`) — same
   shape as `nk_event_types` (icon + color, see below) — for tagging a
   module with a category (Cardio, Strength, Plyometrics, Explosive,
@@ -646,10 +646,11 @@ coach-run attendance) — this is personal athlete itinerary planning.
   `GET` open to any authenticated user, `POST`/`PATCH`/`DELETE` admin-
   only (no natural per-record scoping like clubs have, matching
   `karateStyles.js`/`katas.js`). `admin/TrainingModuleTypes.tsx` is a
-  list+drawer (`/admin/training-module-types`,
-  admin-only, "Manage training types" tile in `More.tsx`'s Admin
-  section alongside Katas/Karate styles). A module can
-  have one type, under "More options"; `TrainingModuleView`
+  list+drawer (`/admin/training-module-types`, admin-only). Labels are an
+  extra: `LabelField` offers them under "More options" of a session or
+  programme, with "Change the labels" for an admin. The "Training labels" tile
+  in `More.tsx` is only there once a session or programme has one (`in_use`),
+  and the filter only offers those in use. `TrainingModuleView`
   (the shared read-only view) renders it as a small badge above the
   explanation, and the admin list row shows it as a `Badge` next to the
   title.
@@ -818,9 +819,9 @@ coach-run attendance) — this is personal athlete itinerary planning.
   A funnel-icon button next to `AddButton` opens a "Filter training
   modules" `Drawer` — mirrors Schedule's own type-filter drawer: a "Show
   archived" checkbox (unioned with the archived-hides-by-default
-  behavior above, not just backend-side), a "Group by type" checkbox
+  behavior above, not just backend-side), a "Group by label" checkbox
   (view-only, doesn't count toward the header's active-filter badge), a
-  "Clear type filters" button once any are selected, and a `grid-cols-2`
+  "Clear label filters" button once any are selected, and a `grid-cols-2`
   of icon-left pills (icon in a small circle on the left, name text
   beside it, rather than Schedule's own vertical icon-over-label squares
   — reads better for module type names) built from
@@ -828,7 +829,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   type in/out of a multi-select filter set, filling with the type's own
   `bg_color` when selected (same as Schedule's tiles, now that module
   types carry a real color instead of a flat fallback). When grouping is
-  on, `filtered` modules are bucketed by `type_id` (an explicit "No type"
+  on, `filtered` modules are bucketed by `type_id` (an explicit "No label"
   bucket for `null`) into labeled sections instead of one flat list, each
   headed by an `<h2>` using the same classes as Schedule's own date-group
   headers (`text-sm font-semibold text-stone-600`) so the global `h2`
@@ -2889,11 +2890,8 @@ Google-Calendar-synced). Each athlete can still move or remove their own.
   and "Programmes" (this feature) — reached at two routes:
   `/admin/training-modules` (coach/admin, unchanged, defaults to
   Sessions) and a new `/training-programs` (any active user, defaults to
-  Programmes, and is the *only* tab shown at all for a plain athlete —
-  confirmed via research that athletes have no existing route into this
-  page, despite CLAUDE.md previously claiming otherwise; that claim
-  referenced an `App.tsx` `ATHLETE_TABS`/`DEFAULT_TABS` symbol that no
-  longer exists, since superseded by `navTabs.ts`'s `NAV_TAB_REGISTRY`).
+  Programmes, and is the *only* tab shown at all for a plain athlete). "More"
+  has one "Training" tile, which leads each of them to their own route.
 - **Schema** (`api/scripts/migrate.js`): `nk_training_programs` (title,
   explanation, `type_id` shared with `nk_training_module_types`, icon,
   `duration_weeks` 1-52); `nk_training_program_sessions` (`program_id`,
