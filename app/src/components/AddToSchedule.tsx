@@ -132,6 +132,15 @@ export function newEvent(
   return { ...event, title: usualTitle(event, lists) };
 }
 
+const ownClubs = (lists: ScheduleLists, isAdmin: boolean) =>
+  lists.clubs.filter((c) => c.is_mine || isAdmin);
+
+// The one they added something for last.
+export function usualClubId(lists: ScheduleLists, isAdmin: boolean) {
+  const clubs = ownClubs(lists, isAdmin);
+  return (clubs.find((c) => c.id === lists.recent[0]?.club_id) ?? clubs[0])?.id ?? null;
+}
+
 type Copied = Omit<RecentEvent, "id" | "repeat_rule" | "last_date">;
 
 export function whenOf(
@@ -289,9 +298,10 @@ function TypeChooser({
 }) {
   const { user } = useAuth();
   const { recent } = lists;
-  const clubs = lists.clubs.filter((c) => c.is_mine || user?.is_admin);
-  const [chosenClubId, setClubId] = useState(startClubId ?? recent[0]?.club_id);
-  const clubId = (clubs.find((c) => c.id === chosenClubId) ?? clubs[0])?.id ?? null;
+  const clubs = ownClubs(lists, !!user?.is_admin);
+  const [clubId, setClubId] = useState(
+    startClubId ?? usualClubId(lists, !!user?.is_admin)
+  );
   const [more, setMore] = useState(false);
 
   const types = typesToChooseFrom(lists.types, clubId, likelyClubId);

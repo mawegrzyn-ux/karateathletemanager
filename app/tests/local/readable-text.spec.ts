@@ -114,6 +114,8 @@ const SCREENS: Record<string, [string, string, Step?][]> = {
     ["an athlete", "/athletes", press(/Mia Test/)],
     ["a club", "/admin/clubs", press(/Test club/)],
     ["training", "/admin/training-modules"],
+    ["a new session", "/admin/training-modules", pressAll("Add", "More options")],
+    ["an exercise", "/admin/training-modules", pressAll("Open Kihon", /^Oi-zuki/)],
     ["the menu", "/menu-settings"],
     ["More", "/more"],
   ],

@@ -55,27 +55,46 @@ async function openSession(page: Page, title: string) {
   await page.getByRole("button", { name: `Open ${title}` }).click();
 }
 
-// Back to the list, from an exercise or from the list of them.
 async function closeSession(page: Page) {
   const close = page.getByRole("button", { name: "Close" });
-  await expect(async () => {
-    if (await close.isVisible()) await close.click();
-    await expect(close).toBeHidden({ timeout: 500 });
-  }).toPass();
+  await close.click();
+  await expect(close).toBeHidden();
 }
 
-// Through every step there is, and into and out of every field.
-async function lookAround(page: Page) {
-  const next = page.getByRole("button", { name: "Next" });
-  for (;;) {
-    for (const field of await page.locator("input:visible, [contenteditable]").all()) {
+// Opens the row of an exercise, and closes it again.
+const row = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+const tap = (page: Page, name: string) => row(page, name).click();
+
+// Writes them the way a coach does: a line, Enter, the next line.
+async function write(page: Page, ...lines: string[]) {
+  const box = page.getByLabel("Add an exercise");
+  await box.click();
+  for (const line of lines) {
+    await page.keyboard.type(line);
+    await page.keyboard.press("Enter");
+  }
+  await expect(box).toHaveValue("");
+}
+
+async function remove(page: Page, name: string) {
+  await tap(page, name);
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).last().click();
+}
+
+// Opens each of them, and goes into and out of every field.
+async function lookAround(page: Page, ...exercises: string[]) {
+  for (const exercise of exercises) {
+    await tap(page, exercise);
+    for (const field of await page
+      .locator(".fixed input:visible, .fixed [contenteditable]")
+      .all()) {
       await field.focus();
       await field.blur();
     }
-    if (!(await next.isVisible()) || (await next.isDisabled())) break;
-    await next.click();
+    await tap(page, exercise);
   }
-  await page.getByRole("button", { name: "Done" }).click();
 }
 
 async function drag(page: Page, row: string, onto: string) {
@@ -99,38 +118,35 @@ test("a changed exercise shows on the athlete's event, picture and all", async (
   await app.createEvent("Kihon class", mia, 0, { training_module_id: session });
   await app.createEvent("Last class", mia, -1, { training_module_id: session });
   await app.createAccount("mia@example.com", [mia]);
-  const next = page.getByRole("button", { name: "Next" });
 
   await app.logIn(page, "admin@example.com");
   await openSession(page, "Kihon");
-  await page.getByRole("button", { name: "Oi-zuki — 3 × 10", exact: true }).click();
-  await next.click();
-  await next.click();
+  await tap(page, "Oi-zuki 3 × 10");
   await page.getByLabel("Reps").fill("12");
   let save = saved(page);
   await page.getByLabel("Sets").click();
   await save;
 
-  // The editor asks for sets and reps here: it shows the time as well, and
-  // leaves it alone when the name changes.
-  await page.getByRole("button", { name: "Done" }).click();
-  await page
-    .getByRole("button", { name: "Stance hold — 3 × 30 s", exact: true })
-    .click();
+  // The time stays when the name changes.
+  await tap(page, "Stance hold 3 × 30 s");
   await page.getByLabel("Name").fill("Low stance");
   save = saved(page);
-  await next.click();
+  await page.getByLabel("Seconds").click();
   await save;
-  await next.click();
-  await expect(page.getByLabel("Duration (seconds)")).toHaveValue("30");
-  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByLabel("Seconds")).toHaveValue("30");
 
-  // A rest has a note, too.
-  await page.getByRole("button", { name: "Rest 1 min", exact: true }).click();
-  await page.getByLabel("Duration (seconds)").fill("90");
-  save = saved(page);
-  await page.getByRole("button", { name: "Done" }).click();
+  // 90 seconds or a minute and a half: a coach writes either. This rest has a
+  // note, too.
+  await tap(page, "Rest 1 min");
+  await expect(page.getByLabel("Minutes")).toHaveValue("1");
+  await page.getByLabel("Minutes").fill("");
+  await page.getByLabel("Seconds").fill("90");
+  save = page.waitForResponse(
+    async (res) => res.request().postDataJSON()?.duration_seconds === 90
+  );
+  await page.getByLabel("Seconds").blur();
   await save;
+  await expect(row(page, "Rest 1 min 30 s")).toBeVisible();
   const [, hold, rest] = await exercisesOf(session);
   expect(hold).toMatchObject({ ...HOLD, name: "Low stance", reps: null });
   expect(rest).toMatchObject({ ...REST, duration_seconds: 90 });
@@ -138,8 +154,8 @@ test("a changed exercise shows on the athlete's event, picture and all", async (
   const athlete = await (await browser.newContext()).newPage();
   await app.logIn(athlete, "mia@example.com");
   await athlete.getByRole("button", { name: "Kihon class" }).click();
-  for (const row of ["Oi-zuki 3 × 12", "Low stance 3 × 30 s", "Rest 1 min 30 s"]) {
-    await expect(athlete.getByRole("button", { name: row, exact: true })).toBeVisible();
+  for (const name of ["Oi-zuki 3 × 12", "Low stance 3 × 30 s", "Rest 1 min 30 s"]) {
+    await expect(row(athlete, name)).toBeVisible();
   }
   await athlete.getByRole("button", { name: /Start session|Continue|Review session/ }).click();
   await expect(athlete.getByRole("heading", { name: "Oi-zuki" })).toBeVisible();
@@ -176,9 +192,8 @@ test("an exercise that has just been added is the same one from then on", async 
     await held;
     await route.fulfill({ response });
   });
-  await page.getByRole("button", { name: "+ Add exercise" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByLabel("Name").fill("Mae-geri");
+  await write(page, "Mae-geri");
+  await tap(page, "Mae-geri");
   await page.locator("[contenteditable]").click();
   await page.keyboard.type("Knee first");
   await page.getByLabel("Name").click();
@@ -186,9 +201,7 @@ test("an exercise that has just been added is the same one from then on", async 
   // Closed and opened again in the meantime, too.
   await closeSession(page);
   await page.getByRole("button", { name: "Open Kicks" }).click();
-  await page.getByRole("button", { name: "Mae-geri", exact: true }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
+  await tap(page, "Mae-geri");
   await page.getByLabel("Sets").fill("4");
   await page.getByLabel("Sets").blur();
 
@@ -207,13 +220,6 @@ test("new exercises arrive once and in order over a bad connection", async ({
   const session = await app.createSession("Far away", [PUNCH]);
   await app.logIn(page, "admin@example.com");
   await openSession(page, "Far away");
-  const add = async (name: string) => {
-    await page.getByRole("button", { name: "+ Add exercise" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Name").fill(name);
-    await page.getByRole("button", { name: "Done" }).click();
-  };
-
   // The server gets these, but its answers are lost.
   let lost = true;
   await page.route("**/items/*", async (route) => {
@@ -221,16 +227,14 @@ test("new exercises arrive once and in order over a bad connection", async ({
     await route.fetch();
     await route.abort();
   });
-  await add("Mae-geri");
+  await write(page, "Mae-geri");
   await expect(page.getByText("Something went wrong")).toBeVisible();
   lost = false;
   // These don't get anywhere.
   await context.setOffline(true);
-  for (const name of ["Yoko-geri", "Ushiro-geri", "Ura-mawashi-geri"]) {
-    await add(name);
-  }
+  await write(page, "Yoko-geri", "Ushiro-geri", "Ura-mawashi-geri");
   await context.setOffline(false);
-  await add("Mawashi-geri");
+  await write(page, "Mawashi-geri");
 
   const names = async () =>
     (await exercisesOf(session)).map((e: { name: string }) => e.name);
@@ -264,9 +268,9 @@ test("what failed is sent again as it is by then", async ({ page }) => {
       json: { error: { message: "Internal server error" } },
     })
   );
-  await page.getByRole("button", { name: "Oi-zuki — 3 × 10", exact: true }).click();
+  await tap(page, "Oi-zuki 3 × 10");
   await page.getByLabel("Name").fill("Gyaku-zuki");
-  await page.getByRole("button", { name: "Done" }).click();
+  await tap(page, "Oi-zuki 3 × 10");
   await expect(page.getByText("Internal server error")).toBeVisible();
   await page.unroute("**/items/*");
   await setTitle("Hiccup");
@@ -322,11 +326,11 @@ test("the last change counts, also when an earlier one arrives after it", async 
   };
 
   let release = await holdUp("**/items/*");
-  await page.getByRole("button", { name: "Oi-zuki — 3 × 10", exact: true }).click();
+  await tap(page, "Oi-zuki 3 × 10");
   await page.getByLabel("Name").fill("Gyaku-zuki");
   await page.getByLabel("Name").blur();
   await page.getByLabel("Name").fill("Uraken");
-  await page.getByRole("button", { name: "Done" }).click();
+  await tap(page, "Gyaku-zuki 3 × 10");
   await expect.poll(names).toEqual(["Uraken", "Stance hold", null]);
   await release();
   expect(await names()).toEqual(["Uraken", "Stance hold", null]);
@@ -342,33 +346,39 @@ test("the last change counts, also when an earlier one arrives after it", async 
   // brings the first along too, in case it got lost.
   const releaseSecond = await holdUp("**/items/*");
   release = await holdUp("**/items/*"); // the newest route gets the first one
-  for (let i = 0; i < 2; i++) {
-    await page.getByRole("button", { name: "+ Add exercise" }).click();
-    await page.getByRole("button", { name: "Done" }).click();
-  }
+  await write(page, "Mae-geri", "Yoko-geri");
   const removed = page.waitForResponse(
     (response) => response.request().method() === "DELETE"
   );
-  await page.getByRole("button", { name: /^Remove Untitled/ }).first().click();
+  await remove(page, "Mae-geri");
   await removed;
   await release();
   expect(await names()).toEqual(["Stance hold", null, "Uraken"]);
   await releaseSecond();
-  expect(await names()).toEqual(["Stance hold", null, "Uraken", null]);
+  expect(await names()).toEqual(["Stance hold", null, "Uraken", "Yoko-geri"]);
 });
 
-test("an exercise that was a rest for a moment keeps its name", async ({ page }) => {
+test("someone who counts something else for a moment gets the amount back", async ({
+  page,
+}) => {
   const session = await app.createSession("Mis-tap", [PUNCH]);
   await app.logIn(page, "admin@example.com");
   await openSession(page, "Mis-tap");
-  await page.getByRole("button", { name: "Oi-zuki — 3 × 10", exact: true }).click();
-  await page.getByRole("button", { name: "Back" }).click();
-  const type = async () => (await exercisesOf(session))[0].item_type;
-  await page.getByLabel("Type").selectOption("rest");
-  await expect.poll(type).toBe("rest");
-  await page.getByLabel("Type").selectOption("exercise");
-  await expect.poll(type).toBe("exercise");
-  expect((await exercisesOf(session))[0]).toMatchObject(PUNCH);
+  await tap(page, "Oi-zuki 3 × 10");
+  const count = (what: string) =>
+    page.getByRole("button", { name: what, exact: true }).click();
+  await count("Time");
+  await page.getByLabel("Minutes").fill("2");
+  await page.getByLabel("Minutes").blur();
+  await expect(row(page, "Oi-zuki 3 × 2 min")).toBeVisible();
+  await expect
+    .poll(async () => (await exercisesOf(session))[0])
+    .toMatchObject({ sets: 3, reps: null, duration_seconds: 120 });
+  await count("Reps");
+  await expect(page.getByLabel("Reps")).toHaveValue("10");
+  await expect
+    .poll(async () => (await exercisesOf(session))[0])
+    .toMatchObject({ ...PUNCH, duration_seconds: null });
 });
 
 test("a coach saves what they change, and nothing else", async ({ page }) => {
@@ -390,13 +400,13 @@ test("a coach saves what they change, and nothing else", async ({ page }) => {
   });
 
   // Looking through all of it changes nothing.
-  await page.getByRole("button", { name: "Oi-zuki — 3 × 10", exact: true }).click();
-  await lookAround(page);
+  await page.getByRole("button", { name: "More options" }).click();
+  await lookAround(page, "Oi-zuki 3 × 10", "Stance hold 3 × 30 s", "Rest 1 min");
   expect(sent).toEqual([]);
 
-  await page.getByRole("button", { name: "Oi-zuki — 3 × 10", exact: true }).click();
+  await tap(page, "Oi-zuki 3 × 10");
   await page.getByLabel("Name").fill("Oi-zuki chudan");
-  await page.getByRole("button", { name: "Done" }).click();
+  await tap(page, "Oi-zuki 3 × 10");
   await drag(page, "Rest 1 min", "Oi-zuki chudan — 3 × 10");
   await expect.poll(async () => (await exercisesOf(session))[0].id).toBe(rest.id);
   await page.getByLabel("Title").fill("One coach");
@@ -422,14 +432,10 @@ test("a coach saves what they change, and nothing else", async ({ page }) => {
 
   // An exercise the other coach has taken out can't be changed any more.
   await app.api.admin.del(`${path}/items/${hold.id}`);
-  await page
-    .getByRole("button", { name: "Remove Oi-zuki chudan — 3 × 10" })
-    .click();
-  await page
-    .getByRole("button", { name: "Stance hold — 3 × 30 s", exact: true })
-    .click();
+  await remove(page, "Oi-zuki chudan 3 × 10");
+  await tap(page, "Stance hold 3 × 30 s");
   await page.getByLabel("Name").fill("Low stance");
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByLabel("Name").blur();
   await expect(
     page.getByText("This exercise is no longer in the session")
   ).toBeVisible();
@@ -451,10 +457,7 @@ test("a picture goes to the exercise it was picked for", async ({ page }) => {
     await route.fulfill({ status: 201, json: { url: PICTURE } });
   });
   async function pickPictureFor(exercise: string) {
-    await page.getByRole("button", { name: exercise, exact: true }).click();
-    for (let i = 0; i < 3; i++) {
-      await page.getByRole("button", { name: "Next" }).click();
-    }
+    await tap(page, exercise);
     const upload = page.waitForRequest("**/api/uploads");
     await page.locator('input[type="file"][accept*="image"]').last().setInputFiles({
       name: "picture.gif",
@@ -462,7 +465,7 @@ test("a picture goes to the exercise it was picked for", async ({ page }) => {
       buffer: Buffer.from(PICTURE.split(",")[1], "base64"),
     });
     await upload;
-    await page.getByRole("button", { name: "Done" }).click();
+    await tap(page, exercise);
   }
   const pictures = async () =>
     (await exercisesOf(session)).map((e: Record<string, unknown>) => [
@@ -471,21 +474,19 @@ test("a picture goes to the exercise it was picked for", async ({ page }) => {
     ]);
 
   // The coach goes on with other things while it is on its way.
-  await pickPictureFor("Oi-zuki — 3 × 10");
-  await page.getByRole("button", { name: "Oi-zuki — 3 × 10", exact: true }).click();
+  await pickPictureFor("Oi-zuki 3 × 10");
+  await tap(page, "Oi-zuki 3 × 10");
   await page.getByLabel("Name").fill("Oi-zuki chudan");
-  await page.getByRole("button", { name: "Done" }).click();
+  await tap(page, "Oi-zuki 3 × 10");
   await drag(page, "Stance hold — 3 × 30 s", "Oi-zuki chudan — 3 × 10");
   answer();
   await expect
     .poll(pictures)
     .toEqual([["Stance hold", null], ["Oi-zuki chudan", PICTURE]]);
-  await expect(
-    page.getByRole("button", { name: "Oi-zuki chudan — 3 × 10", exact: true })
-  ).toBeVisible();
+  await expect(row(page, "Oi-zuki chudan 3 × 10")).toBeVisible();
 
   // Or is done with the session.
-  await pickPictureFor("Stance hold — 3 × 30 s");
+  await pickPictureFor("Stance hold 3 × 30 s");
   await closeSession(page);
   answer();
   await expect
@@ -498,9 +499,7 @@ test("an amount that can't be saved says why and goes back", async ({ page }) =>
   await app.logIn(page, "admin@example.com");
   await openSession(page, "Amounts");
   const sent = changesFrom(page);
-  await page.getByRole("button", { name: "Oi-zuki — 3 × 10", exact: true }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
+  await tap(page, "Oi-zuki 3 × 10");
   const sets = page.getByLabel("Sets");
   for (const amount of ["60", "2.5", "0"]) {
     await sets.fill(amount);
@@ -525,22 +524,16 @@ test("changes made without a connection arrive with the next one", async ({
   await openSession(page, "Basement dojo");
 
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Oi-zuki — 3 × 10", exact: true }).click();
+  await tap(page, "Oi-zuki 3 × 10");
   await page.getByLabel("Name").fill("Oi-zuki chudan");
-  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByLabel("Name").blur();
   await expect(page.getByText("Something went wrong")).toBeVisible();
-  await page.getByRole("button", { name: "Next" }).click();
   await page.getByLabel("Reps").fill("12");
-  await page.getByRole("button", { name: "Done" }).click();
+  await tap(page, "Oi-zuki chudan 3 × 10");
   // One that stays, and one that is taken out again.
-  for (const name of ["Mae-geri", "Ushiro-geri"]) {
-    await page.getByRole("button", { name: "+ Add exercise" }).click();
-    await page.getByRole("button", { name: "Next" }).click();
-    await page.getByLabel("Name").fill(name);
-    await page.getByRole("button", { name: "Done" }).click();
-  }
+  await write(page, "Mae-geri", "Ushiro-geri");
   await drag(page, "Mae-geri", "Stance hold — 3 × 30 s");
-  await page.getByRole("button", { name: "Remove Ushiro-geri" }).click();
+  await remove(page, "Ushiro-geri");
   await context.setOffline(false);
   await page.getByLabel("Title").fill("Upstairs");
   await page.getByLabel("Title").blur();

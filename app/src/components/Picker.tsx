@@ -28,6 +28,7 @@ export function Picker({
   onChange,
   single = false,
   orType = false,
+  startOpen = false,
   beside,
 }: {
   label: string;
@@ -40,6 +41,8 @@ export function Picker({
   single?: boolean;
   // What isn't in the list can be typed, like a hall that nobody saved.
   orType?: boolean;
+  // For one that somebody has just asked for.
+  startOpen?: boolean;
   // A second control on the row of someone picked.
   beside?: (id: number) => ReactNode;
 }) {
@@ -52,7 +55,7 @@ export function Picker({
   const list = useRef<HTMLDivElement>(null);
   // While it's open: who was picked when it opened. They stand first, and
   // stay there, so that no row moves under a finger.
-  const [firstUp, setFirstUp] = useState<number[] | null>(null);
+  const [firstUp, setFirstUp] = useState<number[] | null>(startOpen ? saved : null);
   const [query, setQuery] = useState("");
   const open = firstUp !== null;
 
