@@ -29,7 +29,7 @@ test("no page is wider than a narrow phone", async ({ page }) => {
 
   await page.goto(`${app.url}/profile`);
   await page.getByRole("button", { name: "Edit profile" }).click();
-  await page.getByRole("button", { name: "Generate link" }).click();
+  await page.getByRole("button", { name: "Create link" }).click();
   await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
   await fits("editing the profile, with a link to copy");
 });

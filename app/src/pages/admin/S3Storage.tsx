@@ -86,7 +86,7 @@ export default function S3Storage() {
       showToast("S3 settings saved");
       refresh();
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : "Failed to save settings");
+      showToast(err instanceof ApiError ? err.message : "Couldn't save the settings");
     } finally {
       setSaving(false);
     }

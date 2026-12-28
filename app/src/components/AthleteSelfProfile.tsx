@@ -109,7 +109,7 @@ export function Guardians({ athleteId }: { athleteId: number }) {
       action={
         !link.refused &&
         !link.token && (
-          <SectionButton onClick={link.generate}>Generate link</SectionButton>
+          <SectionButton onClick={link.generate}>Create link</SectionButton>
         )
       }
     >
@@ -127,8 +127,8 @@ export function Guardians({ athleteId }: { athleteId: number }) {
               <span className="min-w-0 break-words">{name}</span>
               <DeleteButton
                 onClick={() => unlink(g)}
-                itemLabel={name}
-                label="Unlink"
+                itemLabel={`${name} as guardian`}
+                label="Remove"
                 iconOnly
               />
             </div>

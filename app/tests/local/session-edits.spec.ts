@@ -176,7 +176,7 @@ test("an exercise that has just been added is the same one from then on", async 
     await held;
     await route.fulfill({ response });
   });
-  await page.getByRole("button", { name: "+ Add activity" }).click();
+  await page.getByRole("button", { name: "+ Add exercise" }).click();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByLabel("Name").fill("Mae-geri");
   await page.locator("[contenteditable]").click();
@@ -208,7 +208,7 @@ test("new exercises arrive once and in order over a bad connection", async ({
   await app.logIn(page, "admin@example.com");
   await openSession(page, "Far away");
   const add = async (name: string) => {
-    await page.getByRole("button", { name: "+ Add activity" }).click();
+    await page.getByRole("button", { name: "+ Add exercise" }).click();
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByLabel("Name").fill(name);
     await page.getByRole("button", { name: "Done" }).click();
@@ -343,7 +343,7 @@ test("the last change counts, also when an earlier one arrives after it", async 
   const releaseSecond = await holdUp("**/items/*");
   release = await holdUp("**/items/*"); // the newest route gets the first one
   for (let i = 0; i < 2; i++) {
-    await page.getByRole("button", { name: "+ Add activity" }).click();
+    await page.getByRole("button", { name: "+ Add exercise" }).click();
     await page.getByRole("button", { name: "Done" }).click();
   }
   const removed = page.waitForResponse(
@@ -534,7 +534,7 @@ test("changes made without a connection arrive with the next one", async ({
   await page.getByRole("button", { name: "Done" }).click();
   // One that stays, and one that is taken out again.
   for (const name of ["Mae-geri", "Ushiro-geri"]) {
-    await page.getByRole("button", { name: "+ Add activity" }).click();
+    await page.getByRole("button", { name: "+ Add exercise" }).click();
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByLabel("Name").fill(name);
     await page.getByRole("button", { name: "Done" }).click();

@@ -51,7 +51,7 @@ export default function AscendApiKey() {
       showToast("API key saved");
       refresh();
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : "Failed to save key");
+      showToast(err instanceof ApiError ? err.message : "Couldn't save the key");
     } finally {
       setSaving(false);
     }
@@ -95,11 +95,9 @@ export default function AscendApiKey() {
     <div className="flex flex-col gap-4 p-4">
       <h1 className="text-2xl font-bold tracking-tight">AscendAPI key</h1>
       <p className="text-sm text-stone-600">
-        AscendAPI's ExerciseDB will let Training modules pull real exercise
-        data (video/image, target muscles, equipment, instructions) instead
-        of typing/uploading everything by hand. Paste a RapidAPI key below -
-        it's saved on the server and takes effect immediately, no redeploy
-        needed.
+        AscendAPI's ExerciseDB has ready-made exercises (a video or picture,
+        the muscles, equipment and instructions) to use in a training session.
+        Paste a RapidAPI key below. It's saved on the server and works at once.
       </p>
 
       <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-card">

@@ -129,7 +129,7 @@ const AMOUNTS = {
   sets: { label: "Sets", max: MAX_SETS },
   reps: { label: "Reps", max: MAX_REPS },
   duration_seconds: { label: "Duration (seconds)", max: MAX_DURATION_SECONDS },
-  distance_meters: { label: "Distance (meters)", max: MAX_DISTANCE_METERS },
+  distance_meters: { label: "Distance (metres)", max: MAX_DISTANCE_METERS },
 };
 type Amount = keyof typeof AMOUNTS;
 const MEASURES: Record<DraftItem["mode"], Amount[]> = {
@@ -375,7 +375,7 @@ function ExerciseImportDrawer({
       });
       onClose();
     } catch (err) {
-      onError(err instanceof ApiError ? err.message : "Failed to import exercise");
+      onError(err instanceof ApiError ? err.message : "Couldn't import that exercise");
     } finally {
       setImportingId(null);
     }
@@ -737,7 +737,7 @@ function ActivitiesList({
 
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">Activities</span>
+      <span className="text-sm font-medium text-stone-600">Exercises &amp; rest</span>
       <div className="flex flex-col gap-2">
         {displayItems.map((item, i) => (
           <div
@@ -985,7 +985,7 @@ function CreateModuleWizard({
       <span className="text-sm font-medium text-stone-600">
         {onGeneralInfo
           ? "General info"
-          : `Activity ${itemIndex + 1} of ${items.length} · ${stageLabel(stage)}`}
+          : `${itemIndex + 1} of ${items.length} · ${stageLabel(stage)}`}
       </span>
 
       {onGeneralInfo ? (
@@ -1058,7 +1058,7 @@ function CreateModuleWizard({
               onClick={insertActivity}
               className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium text-stone-900"
             >
-              + Add activity
+              + Add exercise
             </button>
             <button
               type="button"
@@ -1067,7 +1067,7 @@ function CreateModuleWizard({
             >
               <span className="inline-flex items-center gap-2 align-middle">
                 <Icon name="trash" size={20} />
-                Remove activity
+                Remove
               </span>
             </button>
           </div>
@@ -1296,7 +1296,7 @@ function EditModuleWizard({
             onClick={insertActivity}
             className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
           >
-            + Add activity
+            + Add exercise
           </button>
         ) : (
           <div className="flex gap-2">
@@ -1547,7 +1547,7 @@ export default function TrainingModules({
   const header = (
     <div className="flex items-center justify-between">
       <h1 className="text-2xl font-bold tracking-tight">
-        {canEdit ? "Training" : "Training Programmes"}
+        {canEdit ? "Training" : "Training programmes"}
       </h1>
       {canEdit && (
         <div className="flex rounded-full bg-stone-100 p-1 text-sm font-medium">

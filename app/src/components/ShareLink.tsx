@@ -89,7 +89,7 @@ export function ShareLink({
             onClick={onRegenerate}
             className="min-h-[44px] font-medium text-stone-600"
           >
-            Regenerate
+            New link
           </button>
         )}
         <button
@@ -97,7 +97,7 @@ export function ShareLink({
           onClick={onRevoke}
           className="min-h-[44px] font-medium text-red-700"
         >
-          Revoke
+          Turn off
         </button>
       </div>
       {toast && <Toast message={toast} />}

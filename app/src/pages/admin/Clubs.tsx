@@ -496,7 +496,7 @@ export default function Clubs() {
             <ClubGradesSection clubId={editing.id} />
 
             <FormSection
-              title="Athletes' menu"
+              title="Athletes' tabs"
               action={
                 editing.forced_nav_tabs ? (
                   <SectionButton
@@ -562,7 +562,7 @@ function JoinLink({ clubId }: { clubId: number }) {
       onRetry={link.reload}
       action={
         !link.token && (
-          <SectionButton onClick={link.generate}>Generate link</SectionButton>
+          <SectionButton onClick={link.generate}>Create link</SectionButton>
         )
       }
     >
@@ -1046,7 +1046,7 @@ function GradeRankFields({
         </select>
       </Field>
       <Field label="Rank order">{rank}</Field>
-      <Field label="Belt color">
+      <Field label="Belt colour">
         <select
           value={belt}
           onChange={(e) => onChange({ belt_color: e.target.value })}

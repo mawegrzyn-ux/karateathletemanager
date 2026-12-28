@@ -1354,7 +1354,7 @@ function ScheduleManager({
               checked={hideCompleted}
               onChange={(e) => setHideCompleted(e.target.checked)}
             />
-            Hide completed
+            Hide done
           </label>
           {typeFilters.size > 0 && (
             <button
@@ -1491,11 +1491,11 @@ function ScheduleManager({
                       ]
                     : [addPostAction];
                   const captureAction = {
-                    label: "📷 Capture",
+                    label: "📷 Add photo",
                     onTrigger: () => setCaptureEvent(e),
                   };
                   const galleryAction = {
-                    label: "🖼 Gallery",
+                    label: "🖼 Photos",
                     onTrigger: () => setGalleryEvent(e),
                   };
                   return (
@@ -1988,7 +1988,7 @@ function CreateEventWizard({
   // Training-flavored types (standard "Training"/"Training camp" plus any
   // custom type a club named similarly) are pulled out of the otherwise
   // alphabetical order and grouped as a contiguous block at the end of
-  // the grid, immediately followed by the "Enroll in a training
+  // the grid, immediately followed by the "Training
   // programme" tile below - so everything training-related reads as one
   // cluster instead of being scattered by alphabetical label order.
   const isTrainingType = (t: EventTypeRow) =>
@@ -2073,14 +2073,14 @@ function CreateEventWizard({
                 <TypeIcon icon="📋" size={20} />
               </span>
               <span className="text-sm font-semibold">
-                Enroll in programme
+                Training programme
               </span>
             </button>
           </div>
           {typesForClub.length === 0 && (
             <div className="flex flex-col gap-2">
               <p className="px-1 py-2 text-sm text-stone-600">
-                No event types to choose from yet.
+                No schedule types to choose from yet.
               </p>
               <button
                 type="button"
@@ -2286,7 +2286,9 @@ function CreateEventWizard({
                     }
                     className="min-h-[44px] w-20 rounded-xl border border-stone-300 px-3"
                   />
-                  <span className="text-sm text-stone-600">week(s)</span>
+                  <span className="text-sm text-stone-600">
+                    {form.repeat_interval === 1 ? "week" : "weeks"}
+                  </span>
                 </div>
               </Field>
               <div className="flex flex-col gap-1">
@@ -2380,7 +2382,7 @@ function CreateEventWizard({
                   />
                 </Field>
               ) : (
-                <Field label="Number of occurrences">
+                <Field label="How many times">
                   <input
                     required
                     type="number"
@@ -2731,8 +2733,7 @@ function EventDetail({
       <Modal open={scopePromptOpen} onClose={() => setScopePromptOpen(false)}>
         <div className="flex flex-col gap-3 p-2">
           <p className="text-sm font-medium text-stone-900">
-            This event is part of a recurring series. What would you like to
-            edit?
+            This event repeats. What would you like to change?
           </p>
           <button
             type="button"
@@ -2902,21 +2903,23 @@ function EventDetail({
             onClick={() => onDuplicate(event, athleteIds)}
             className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
           >
-            Duplicate / repeat
+            Copy or repeat
           </button>
 
           {hasSeries && (
             <DeleteButton
               onClick={onDeletedSeries}
-              label="Delete series"
+              label="Delete the whole series"
               itemLabel={`the whole "${event.title}" series`}
             />
           )}
           <DeleteButton
             onClick={onDeleted}
-            label={event.recurrence_id ? "Delete this occurrence" : "Delete"}
+            label={event.recurrence_id ? "Delete only this one" : "Delete"}
             itemLabel={
-              event.recurrence_id ? `this occurrence of "${event.title}"` : event.title
+              event.recurrence_id
+                ? `"${event.title}" on ${dayMonthLabel(toDateInput(event.start_date))}`
+                : event.title
             }
           />
         </>
@@ -3834,7 +3837,7 @@ function RecordResultDrawer({
           <input
             value={place}
             onChange={(e) => setPlace(e.target.value)}
-            placeholder="e.g. 1st, Gold, Semifinal"
+            placeholder="e.g. 1st, Gold, Semi-final"
             className="min-h-[44px] rounded-xl border border-stone-300 px-3"
           />
         </Field>
@@ -3975,7 +3978,7 @@ function EnrollInProgramDrawer({
     <Drawer
       open={open}
       onClose={onClose}
-      title={selected ? selected.title : "Enroll in a programme"}
+      title={selected ? selected.title : "Add a training programme"}
     >
       {!selected ? (
         <div className="flex flex-col gap-3">
@@ -4397,14 +4400,14 @@ function GalleryDrawer({
   }
 
   return (
-    <Drawer open={event !== null} onClose={onClose} title="Gallery">
+    <Drawer open={event !== null} onClose={onClose} title="Photos & videos">
       {!media ? (
         <div className="flex justify-center p-8">
           <Spinner />
         </div>
       ) : media.length === 0 ? (
         <p className="px-1 py-2 text-sm text-stone-600">
-          Nothing captured for this event yet.
+          No photos or videos yet.
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
@@ -5209,7 +5212,7 @@ function ItemsSection({
                       onClick={() => duplicateItem(item)}
                       className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium text-stone-900"
                     >
-                      Duplicate / repeat
+                      Copy or repeat
                     </button>
                   </div>
                   {item.recurrence_id &&
@@ -5217,7 +5220,7 @@ function ItemsSection({
                       .length > 1 && (
                       <DeleteButton
                         onClick={() => deleteSeries(item)}
-                        label="Delete series"
+                        label="Delete the whole series"
                         itemLabel={`the whole "${item.title}" series (${
                           items.filter(
                             (i) => i.recurrence_id === item.recurrence_id
@@ -5227,10 +5230,10 @@ function ItemsSection({
                     )}
                   <DeleteButton
                     onClick={() => deleteItem(item.id)}
-                    label={item.recurrence_id ? "Delete this occurrence" : "Delete"}
+                    label={item.recurrence_id ? "Delete only this one" : "Delete"}
                     itemLabel={
                       item.recurrence_id
-                        ? `this occurrence of "${item.title}"`
+                        ? `"${item.title}" on ${dayMonthLabel(toDateInput(item.item_date))}`
                         : item.title
                     }
                   />
@@ -5403,7 +5406,9 @@ function ItemsSection({
                     }
                     className="min-h-[44px] w-20 rounded-xl border border-stone-300 px-3"
                   />
-                  <span className="text-sm text-stone-600">week(s)</span>
+                  <span className="text-sm text-stone-600">
+                    {addForm.repeat_interval === 1 ? "week" : "weeks"}
+                  </span>
                 </div>
               </Field>
               <div className="flex flex-col gap-1">
@@ -5501,7 +5506,7 @@ function ItemsSection({
                   />
                 </Field>
               ) : (
-                <Field label="Number of occurrences">
+                <Field label="How many times">
                   <input
                     required
                     type="number"

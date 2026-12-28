@@ -69,7 +69,7 @@ export function ResultFields({
           className="min-h-[44px] rounded-xl border border-stone-300 px-3"
         />
       </Field>
-      <Field label="Rounds completed">
+      <Field label="Rounds won">
         <input
           type="number"
           min={0}
@@ -78,11 +78,11 @@ export function ResultFields({
           className="min-h-[44px] rounded-xl border border-stone-300 px-3"
         />
       </Field>
-      <Field label="Final position">
+      <Field label="Place">
         <input
           value={form.final_position}
           onChange={(e) => setForm({ ...form, final_position: e.target.value })}
-          placeholder="e.g. 1st, Gold, Round of 16"
+          placeholder="e.g. 1st, Gold, Semi-final"
           className="min-h-[44px] rounded-xl border border-stone-300 px-3"
         />
       </Field>

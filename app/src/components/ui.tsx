@@ -1157,6 +1157,8 @@ export function DeleteButton({
   iconOnly?: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
+  // "Remove from my schedule" asks to remove, not to delete.
+  const [verb] = label.split(" ");
 
   return (
     <>
@@ -1175,7 +1177,7 @@ export function DeleteButton({
       <Modal open={confirming} onClose={() => setConfirming(false)}>
         <div className="flex flex-col gap-4 p-2">
           <p className="text-stone-900">
-            Delete {itemLabel ?? "this"}? This can't be undone.
+            {verb} {itemLabel ?? "this"}? This can't be undone.
           </p>
           <div className="flex gap-2">
             <button
@@ -1191,7 +1193,7 @@ export function DeleteButton({
               }}
               className="min-h-[44px] flex-1 rounded-full bg-red-600 font-medium text-white"
             >
-              Delete
+              {verb}
             </button>
           </div>
         </div>

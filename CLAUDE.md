@@ -146,7 +146,8 @@ live in.
 `DeleteButton` always confirms before deleting — it's self-contained, so
 this is automatic wherever you use the component: tapping it opens a
 `Modal` ("Delete {itemLabel}? This can't be undone.") with Cancel and
-Delete actions, and only the Delete tap calls your `onClick` handler.
+Delete actions, and only the Delete tap calls your `onClick` handler. A
+`label` such as "Remove from my schedule" makes it "Remove {itemLabel}?".
 Always pass `itemLabel` (the record's name) so the confirmation is
 specific. Never wire a delete straight to an icon tap, and never build a
 second confirmation mechanism — extend `DeleteButton` itself if the
@@ -238,7 +239,7 @@ by (Schedule's event types; Training modules' module types) adds a
 funnel-icon button in the header (next to `AddButton`, badge showing the
 active-filter count) that opens a `Drawer` ("Filter <list>"):
 
-- Any view-option checkboxes first (Schedule: "Hide completed"; Training
+- Any view-option checkboxes first (Schedule: "Hide done"; Training
   modules: "Show archived", "Group by type") — plain `<label>` rows with
   a checkbox, `bg-stone-50` background.
 - A "Clear type filters" button, shown only once at least one type is
@@ -275,7 +276,7 @@ per-page icon conventions) rather than sharing one component.
 
 Every type-with-icon-and-color library (Schedule's `admin/EventTypes.tsx`,
 Training modules' `admin/TrainingModuleTypes.tsx`) manages its own
-`bg_color` the same way: an "Icon" + "Color" field pair side by side
+`bg_color` the same way: an "Icon" + "Colour" field pair side by side
 (`grid-cols-2`) in both the create form and the edit drawer, `<input
 type="color">` for the color, and the list row itself shows the color as
 a filled circle behind the icon so admins can preview their choice
@@ -283,7 +284,7 @@ without leaving the list. This `bg_color` is what feeds both the filter
 tiles above and any per-row icon segment on the entity's own list (e.g.
 Training modules' row icon, below).
 
-Below that Icon/Color pair, a `MediaField` (`kind="image"`) lets an admin
+Below that Icon/Colour pair, a `MediaField` (`kind="image"`) lets an admin
 upload a real icon image instead of relying on an emoji glyph -
 `icon_url`, admin-swappable the same way `photo_url`/`video_url` are
 elsewhere, takes precedence over the plain-text `icon` column when set.
@@ -322,6 +323,29 @@ emoji. On a type's own colour set `color: inkOn(bg_color)`, on white
 
 `app/tests/local/readable-text.spec.ts` measures all of this on the main
 screens; add a new one to its list.
+
+## UI convention: words
+
+British spelling, plain words, and one word for one thing, on screen and in
+the server's messages. What's in the code or the database keeps its name.
+
+| Say | Not |
+| --- | --- |
+| schedule ("Google Calendar" only for Google's) | calendar |
+| schedule type | event type, "Sched. type" |
+| training session, exercise, rest | module, activity, item |
+| training programme; add someone to it, move, remove | program; enrol, shift, unlink |
+| done, missed, not marked | completed, failed, pending |
+| place, rounds won (a result) | final position, rounds completed |
+| create a link, new link, turn off | generate, regenerate, revoke |
+| repeats, only this one, the whole series | recurring, occurrence |
+| tabs | menu |
+| switch profile | acting as |
+| photos | gallery, capture |
+| "Couldn't save the post" | "Failed to save post" |
+
+`app/tests/local/words.spec.ts` reads every text in `app/src` for the words
+on the right that are always wrong; add a new one there and here.
 
 ## UI convention: nested line items in a drawer
 

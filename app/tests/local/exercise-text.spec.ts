@@ -235,10 +235,10 @@ test("a coach's notes keep their lines, and an exercise's its formatting", async
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = page.locator("[contenteditable]");
   await expect(editor.locator("b")).toHaveText("zenkutsu-dachi");
-  await page.getByRole("button", { name: "Duplicate / repeat" }).last().click();
+  await page.getByRole("button", { name: "Copy or repeat" }).last().click();
   await expect(editor.locator("b")).toHaveText("zenkutsu-dachi");
   await page.getByRole("button", { name: "Sparring" }).click();
-  await page.getByRole("button", { name: "Duplicate / repeat" }).last().click();
+  await page.getByRole("button", { name: "Copy or repeat" }).last().click();
   await expect(page.getByLabel("Notes").last()).toHaveValue(PLAIN_NOTE);
 });
 

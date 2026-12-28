@@ -4,7 +4,7 @@ import { Modal } from "./ui";
 // Press-and-hold/swipe-up on the bottom nav's Profile tab (App.tsx's
 // Shell) opens this instead of navigating - a quick way to switch
 // identities without leaving the current page first. Shares
-// useProfileSwitching with Profile.tsx's own "Acting as" widget so the
+// useProfileSwitching with Profile.tsx's own "Switch profile" widget so the
 // two can't drift on what counts as "this account actually has more
 // than one profile" or how each one is labeled.
 export function ProfileSwitchSheet({

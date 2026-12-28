@@ -78,11 +78,11 @@ function CreateDocumentForm({
         document = res.document;
       }
       if (document.status === "failed") {
-        onError(document.error_message ?? "Failed to process that document");
+        onError(document.error_message ?? "Couldn't read that document");
       }
       onCreated(document);
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Failed to add document");
+      onError(err instanceof Error ? err.message : "Couldn't add the document");
     } finally {
       setSubmitting(false);
     }

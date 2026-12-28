@@ -329,7 +329,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   is how "move this one occurrence" and "delete just this occurrence"
   work with no special-casing).
 - **Duplicating/repeating an existing item**: an already-created
-  itinerary item's expanded edit view has a "Duplicate / repeat" button
+  itinerary item's expanded edit view has a "Copy or repeat" button
   (`duplicateItem` in `ItemsSection`, `Schedule.tsx`) that copies its
   current fields (title, type, date, times, notes, training module/kata)
   into the same inline add-item form used for brand-new items, with
@@ -387,7 +387,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
     - A filter icon sits at the bar's trailing edge - also a hand-rolled
       inline SVG funnel (`polygon points="22 3 2 3 10 12.46 10 19 14 21
       14 12.46 22 3"`), since no matching emoji exists either. It opens a
-      `Drawer` with a "Hide completed" checkbox (`hideCompleted`, filters
+      `Drawer` with a "Hide done" checkbox (`hideCompleted`, filters
       out any event whose `my_status === "completed"` - a no-op for
       coach/admin views where `my_status` is always `null`) and the
       type-tile grid (`typeFilterOptions`/`typeFilters`); its badge count
@@ -1547,7 +1547,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   in `Schedule.tsx` grew the identical "Repeats" control the itinerary
   add-item form has.
 - **Copy and delete, for both events and itinerary items**: "copy" is
-  client-side only (no dedicated endpoint) — a "Duplicate / repeat"
+  client-side only (no dedicated endpoint) — a "Copy or repeat"
   button in `EventDetail`'s edit mode (matching the itinerary item one
   that already existed) pre-fills the "New event" form with the source
   event's fields *and* its athlete roster, reusing the ordinary create
@@ -1584,7 +1584,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   up any custom club type named similarly, not just the two standard
   `training`/`training_camp` ones) pulls every training-flavored type out
   of the otherwise alphabetical order and groups them as a contiguous
-  block at the end of the grid, and an "Enroll in programme" tile
+  block at the end of the grid, and an "Training programme" tile
   (`onSwitchToProgramEnroll` closes the wizard drawer and opens
   `EnrollInProgramDrawer`, same destination the old choice sheet's second
   option led to) renders right after that block, styled identically to
@@ -1682,7 +1682,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
 - **List view: search, type filter, hide-completed, and multi-day events
   on every spanned day**: the header's search icon opens a slide-down
   search row (see above) driving `query`, and the filter icon opens a
-  `Drawer` with a "Hide completed" checkbox (`hideCompleted`, filters
+  `Drawer` with a "Hide done" checkbox (`hideCompleted`, filters
   out any event whose `my_status === "completed"` — a no-op for
   coach/admin views, where `my_status` is always `null`; only meaningful
   for an athlete's own schedule) and a grid of type tiles (icon + label,
@@ -2082,8 +2082,8 @@ third-party OAuth.
   shallow tier and 🏆 Record result (competitions only) / 📝 Add post at
   the deep tier - restoring the original deep-swipe destination for
   those two actions rather than the "auto-open after Completed" side
-  effect the first pass used instead - and (right) a shallow 📷 Capture
-  action that opens `CaptureSheet` (see below) with a deep 🖼 Gallery
+  effect the first pass used instead - and (right) a shallow 📷 Add photo
+  action that opens `CaptureSheet` (see below) with a deep 🖼 Photos
   action that opens `GalleryDrawer` instead of a text-post composer.
 - **`MediaField` gained an `allowVideo` prop (image-kind only).** The
   action sheet gains a third "🎥 Record video" option (a hidden
@@ -2140,7 +2140,7 @@ third-party OAuth.
   stale until the next full list load.
 - **Swipe hint visual pass: header icon, bigger cycle arrows, edge
   alignment, deep-direction chevron.** Every option label is "EMOJI
-  text" (e.g. "🏆 Record result", "📷 Capture") - `splitLabel`
+  text" (e.g. "🏆 Record result", "📷 Add photo") - `splitLabel`
   (`Schedule.tsx`) pulls the emoji out to render as its own larger
   `text-2xl` "header" icon above the text line, rather than one inline
   emoji+text string, so a mid-drag glance reads icon-first; a label with
@@ -2150,7 +2150,7 @@ third-party OAuth.
   edge (`justify-end`/`items-end` on the left hint, mirrored
   `justify-start`/`items-start` on the right) instead of centering in
   the box, so it reads consistently at the boundary at any hint width -
-  this is also why the List view's shallow-right hint (📷 Capture, which
+  this is also why the List view's shallow-right hint (📷 Add photo, which
   now needs room for real text plus a chevron) grew from the bare
   `SWIPE_THRESHOLD` width to the same `CYCLE_HINT_WIDTH` the left side's
   cyclable hint uses, while `ItemsSection`'s plain single-icon ✗ (no
@@ -2429,7 +2429,7 @@ since many people register from the same link over time:
 - Surfaced as a "Join link" section in the club's detail drawer
   (`JoinLink` in `Clubs.tsx`, gated by the same `isClubAdmin` check
   used for `PendingMembers`), showing the full URL
-  (`${origin}/register?join=${token}`) with Copy/Regenerate/Revoke.
+  (`${origin}/register?join=${token}`) with Copy/New link/Turn off.
 - `Register.tsx` reads a `?join=` query param and, if present, resolves
   it via the public endpoint on mount. While resolving: a loading line;
   on success: the page is headed "Join {club}", says that the club
@@ -2528,7 +2528,7 @@ copy and share themselves, not an actual sent email.
   `admin/Referees.tsx` rather than three near-duplicates) near the bottom
   of each profile's edit drawer — "+ Invite" opens an email input + (for
   athlete/coach only; `showClubPicker={false}` for referees) a club
-  `Picker` when no invite is pending, or the link + Copy/Revoke once one exists. A 403
+  `Picker` when no invite is pending, or the link + Copy/Turn off once one exists. A 403
   from its initial `GET` (not a club admin of any relevant club) makes
   the whole section render nothing, rather than showing a control that
   would just fail — there's no separate client-side permission
@@ -2668,7 +2668,7 @@ that rests on it too.
 - The switcher's data/logic (`availableRoles`, `singleRoleMultiProfile`,
   `handleRoleClick`, the picker state) live in a shared
   `useProfileSwitching()` hook (`app/src/hooks/useProfileSwitching.ts`),
-  used by both `Profile.tsx`'s own "Acting as" widget and a second entry
+  used by both `Profile.tsx`'s own "Switch profile" widget and a second entry
   point: swiping up on the bottom nav's Profile tab
   (`ProfileSwitchSheet.tsx`, wired up in `Shell` in `App.tsx`) opens the
   same role-pills-or-picker UI in a `Modal` bottom sheet, for switching
@@ -3482,7 +3482,7 @@ hardcoded:
   it needs an explicit `null` ("reset to default") distinguishable from
   an omitted field, which the profile endpoint's `COALESCE`-based update
   can't express. Edited from `MenuSettings.tsx` (reachable via a
-  "Customize menu" tile in `More.tsx`), using the shared
+  "Choose tabs" tile in `More.tsx`), using the shared
   `NavTabsEditor` component: a "Your tabs" list with ▲/▼ (reorder) and ✕
   (remove) icon buttons, plus an "Add a tab" list of the remaining
   options — icon buttons rather than drag-and-drop, since this is a

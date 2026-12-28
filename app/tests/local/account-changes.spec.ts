@@ -137,7 +137,7 @@ test("someone left with no profile gets back in when invited again", async ({
   await page.getByPlaceholder("Paste link or code").fill(await link());
   await page.getByRole("button", { name: "Link", exact: true }).click();
   await expect(page.getByText("Linked to Sana Test.")).toBeVisible();
-  await expect(page.getByText("Acting as")).toHaveCount(0);
+  await expect(page.getByText("Switch profile")).toHaveCount(0);
   await page.getByRole("link", { name: "Back to app" }).click();
   await expect(page.getByText("Class for Sana")).toBeVisible();
 });
@@ -157,7 +157,7 @@ test("a coach who links their children can switch to them at once", async ({
       .fill(`${app.url}/register?guardian=${body.guardian_invite_token}`);
     await page.getByRole("button", { name: "Link", exact: true }).click();
     await expect(
-      page.getByText(`Linked to ${name} Test. Switch to it from "Acting as"`)
+      page.getByText(`Linked to ${name} Test. Switch to it at the top`)
     ).toBeVisible();
     await expect(page.getByText(`${name} Test (Guardian)`)).toBeVisible();
   }
@@ -220,11 +220,13 @@ test("removing a guardian takes the link off the screen too", async ({ page }) =
   const link = page.locator(`input[value$="${body.guardian_invite_token}"]`);
   await expect(link).toBeVisible();
 
-  await page.getByRole("button", { name: "Unlink" }).click();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Remove" }).click();
+  // Only the link goes, not the person.
+  await expect(page.getByText(/^Remove .+ as guardian\?/)).toBeVisible();
+  await page.getByText("Remove", { exact: true }).click();
   await expect(page.getByText("pias-parent@example.com")).toHaveCount(0);
   await expect(link).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Generate link" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create link" })).toBeVisible();
 });
 
 async function openAsCoach(page: Page, name: string, email: string) {

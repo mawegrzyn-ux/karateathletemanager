@@ -69,7 +69,7 @@ export default function Profile() {
 
         {canSwitch && (
           <div className="flex flex-col gap-2 rounded-2xl bg-white p-3 shadow-card">
-            <span className="text-sm font-medium text-stone-900">Acting as</span>
+            <span className="text-sm font-medium text-stone-900">Switch profile</span>
             <div className="flex flex-col gap-2">
               {switchTargets.map((target) => (
                 <button
@@ -117,7 +117,7 @@ export default function Profile() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <h2 className="font-semibold">Account</h2>
             <MediaField
-              label="Avatar"
+              label="Photo"
               kind="image"
               value={user?.photo_url ?? ""}
               onChange={(url) => updateProfile({ photo_url: url })}
@@ -242,7 +242,7 @@ function LinkGuardian({ canSwitch }: { canSwitch: boolean }) {
       {confirmed && (
         <p className="text-sm text-green-800">
           Linked to {confirmed.first_name} {confirmed.last_name}.
-          {canSwitch && ' Switch to it from "Acting as" above.'}
+          {canSwitch && ' Switch to it at the top of this page.'}
         </p>
       )}
     </div>
