@@ -1,12 +1,17 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
 import { ApiError, useApi } from "../../hooks/useApi";
 import { useSessionSaves, type ItemFields } from "../../hooks/useSessionSaves";
+import { useScheduleLists } from "../../hooks/useScheduleLists";
 import { useAuth } from "../../context/AuthContext";
+import {
+  EventForm,
+  StickyButton,
+  newEvent,
+  usualClubId,
+  type NewEvent,
+} from "../../components/AddToSchedule";
+import { ExerciseList } from "../../components/ExerciseList";
+import { MoreOptions } from "../../components/FormSection";
 import { Icon, inkOn, typeOptionLabel } from "../../components/Icon";
 import {
   Spinner,
@@ -14,30 +19,22 @@ import {
   AddButton,
   DeleteButton,
   Field,
-  MediaField,
   RichTextField,
   Toast,
   Badge,
   SwipeableRow,
   TypeIcon,
 } from "../../components/ui";
-import { ListStatus } from "../../components/ListStatus";
-import { todayStr } from "../../utils/dates";
+import { ListStatus, LoadFailed } from "../../components/ListStatus";
+import { readExercise } from "../../utils/exercises";
 import {
-  TrainingModuleView,
   itemSummary,
   moduleIcon,
   moduleIconUrl,
   type TrainingModule,
   type TrainingModuleItem,
-  type TrainingModuleItemType as ItemType,
 } from "../../components/TrainingModuleView";
 import TrainingProgrammesTab from "./TrainingProgrammes";
-
-const MAX_SETS = 50;
-const MAX_REPS = 1000;
-const MAX_DURATION_SECONDS = 6 * 60 * 60; // 6 hours
-const MAX_DISTANCE_METERS = 100000; // 100km
 
 // Filter/group choices survive a refresh (unlike the search box, which
 // resets) - a coach filtering down to their own club's types shouldn't
@@ -70,12 +67,6 @@ interface TrainingModuleType {
   bg_color: string;
 }
 
-interface AthleteOption {
-  id: number;
-  first_name: string;
-  last_name: string;
-}
-
 // Matches the funnel icon used for Schedule's own type-filter drawer, so
 // the two look like the same affordance even though each page keeps its
 // own small, single-use icon rather than sharing a component.
@@ -96,1349 +87,279 @@ function FilterIcon() {
   );
 }
 
-function TypeSelect({
-  types,
-  value,
-  onChange,
-}: {
-  types: TrainingModuleType[];
-  value: number | null;
-  onChange: (id: number | null) => void;
-}) {
-  return (
-    <Field label="Type">
-      <select
-        value={value ?? ""}
-        onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-        className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-      >
-        <option value="">No type</option>
-        {types.map((t) => (
-          <option key={t.id} value={t.id}>
-            {typeOptionLabel(t.icon, t.name)}
-          </option>
-        ))}
-      </select>
-    </Field>
-  );
-}
-
-// The amounts that say how much of an exercise to do, and which of them each
-// "Measured by" asks for.
-const AMOUNTS = {
-  sets: { label: "Sets", max: MAX_SETS },
-  reps: { label: "Reps", max: MAX_REPS },
-  duration_seconds: { label: "Duration (seconds)", max: MAX_DURATION_SECONDS },
-  distance_meters: { label: "Distance (metres)", max: MAX_DISTANCE_METERS },
-};
-type Amount = keyof typeof AMOUNTS;
-const MEASURES: Record<DraftItem["mode"], Amount[]> = {
-  reps: ["sets", "reps"],
-  time: ["duration_seconds"],
-  distance: ["distance_meters"],
-};
-
-const DRAFT_FIELDS = [
-  "explanation",
-  "video_url",
-  "image_url",
-  "sets",
-  "reps",
-  "duration_seconds",
-  "distance_meters",
-] as const;
-type DraftField = (typeof DRAFT_FIELDS)[number];
-
-interface DraftItem {
-  // Below zero for one that was added here (useSessionSaves).
-  id: number;
-  item_type: ItemType;
-  name: string;
-  explanation: string;
-  video_url: string;
-  image_url: string;
-  mode: "reps" | "time" | "distance";
-  sets: string;
-  reps: string;
-  duration_seconds: string;
-  distance_meters: string;
-  // The fields it was saved with. They stay in use, even one that its type
-  // and measure don't ask for (the time of "3 × 30 s", a note on a rest),
-  // until either of those is changed.
-  stored: DraftField[];
-}
-
-const EMPTY_FORM = {
+type Session = Pick<
+  TrainingModule,
+  "title" | "explanation" | "type_id" | "icon" | "items"
+>;
+const NEW_SESSION: Session = {
   title: "",
-  explanation: "",
-  type_id: null as number | null,
-  icon: "",
+  explanation: null,
+  type_id: null,
+  icon: null,
+  items: [],
 };
 
-const EMPTY_EXERCISE: DraftItem = {
-  id: 0,
-  item_type: "exercise",
-  name: "",
-  explanation: "",
-  video_url: "",
-  image_url: "",
-  mode: "reps",
-  sets: "",
-  reps: "",
-  duration_seconds: "",
-  distance_meters: "",
-  stored: [],
-};
+let lastNewId = 0;
 
-function toDraftItem(item: TrainingModuleItem): DraftItem {
-  const mode =
-    item.distance_meters != null
-      ? "distance"
-      : item.duration_seconds != null && item.sets == null
-      ? "time"
-      : "reps";
-  return {
-    id: item.id,
-    item_type: item.item_type,
-    name: item.name ?? "",
-    explanation: item.explanation ?? "",
-    video_url: item.video_url ?? "",
-    image_url: item.image_url ?? "",
-    mode,
-    sets: item.sets != null ? String(item.sets) : "",
-    reps: item.reps != null ? String(item.reps) : "",
-    duration_seconds:
-      item.duration_seconds != null ? String(item.duration_seconds) : "",
-    distance_meters:
-      item.distance_meters != null ? String(item.distance_meters) : "",
-    stored: DRAFT_FIELDS.filter((field) => item[field] != null),
-  };
-}
-
-function fieldsInUse(it: DraftItem): DraftField[] {
-  const asked: DraftField[] =
-    it.item_type === "rest"
-      ? ["duration_seconds"]
-      : ["explanation", "video_url", "image_url", ...MEASURES[it.mode]];
-  return DRAFT_FIELDS.filter((f) => asked.includes(f) || it.stored.includes(f));
-}
-
-function toApiItem(it: DraftItem): ItemFields {
-  const inUse = fieldsInUse(it);
-  const text = (field: DraftField) => (inUse.includes(field) && it[field]) || null;
-  const amount = (field: Amount) => {
-    const value = text(field);
-    return value ? Number(value) : null;
-  };
-  return {
-    item_type: it.item_type,
-    // A rest has none, on the server either. One that becomes an exercise
-    // again sends its name again.
-    name: it.item_type === "rest" ? null : it.name,
-    explanation: text("explanation"),
-    video_url: text("video_url"),
-    image_url: text("image_url"),
-    sets: amount("sets"),
-    reps: amount("reps"),
-    duration_seconds: amount("duration_seconds"),
-    distance_meters: amount("distance_meters"),
-  };
-}
-
-// Building or reviewing one exercise/rest item is broken into a handful of
-// small screens instead of one long form, so a coach on a phone only ever
-// sees a couple of fields at once: pick the type first (it decides what
-// the rest of the screens even are), then name/explanation, then how it's
-// measured, then the sets-or-duration values that choice implies, and
-// finally optional media - each its own screen. `rest` skips straight from
-// type to its one duration field, since it has no name/measure/media.
-const EXERCISE_STAGES = ["type", "name", "measure", "details", "media"] as const;
-const REST_STAGES = ["type", "details"] as const;
-type Stage = (typeof EXERCISE_STAGES)[number] | (typeof REST_STAGES)[number];
-
-function stagesFor(item: DraftItem): readonly Stage[] {
-  return item.item_type === "exercise" ? EXERCISE_STAGES : REST_STAGES;
-}
-
-function stageLabel(stage: Stage): string {
-  switch (stage) {
-    case "type":
-      return "Exercise or rest?";
-    case "name":
-      return "Name & explanation";
-    case "measure":
-      return "Measured by";
-    case "details":
-      return "Details";
-    case "media":
-      return "Media";
-  }
-}
-
-function stageValid(item: DraftItem, stage: Stage): boolean {
-  if (stage === "name") return item.item_type !== "exercise" || item.name.trim() !== "";
-  return true;
-}
-
-interface ExerciseSearchResult {
-  exerciseId: string;
-  name: string;
-  imageUrl: string | null;
-  bodyParts: string[];
-  equipments: string[];
-  exerciseType: string | null;
-}
-
-interface ExerciseImportFields {
-  name: string;
-  explanation: string;
-  video_url: string;
-  image_url: string;
-}
-
-// Search box + result list over AscendAPI's ExerciseDB (api/src/routes/
-// exerciseSearch.js) - picking a result fetches that exercise's detail
-// and hands name/explanation/video_url/image_url back via onImport,
-// pre-filling the rest of this item's fields instead of a coach typing/
-// uploading everything by hand. `name` fuzzy-matches by relevance
-// upstream (confirmed against a real key), not a strict substring.
-function ExerciseImportDrawer({
-  open,
-  onClose,
-  onImport,
-  onError,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onImport: (fields: ExerciseImportFields) => void;
-  onError: (message: string) => void;
-}) {
-  const api = useApi();
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<ExerciseSearchResult[] | null>(null);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [searching, setSearching] = useState(false);
-  const [importingId, setImportingId] = useState<string | null>(null);
-  const [notConfigured, setNotConfigured] = useState(false);
-
-  async function search(nextCursor?: string | null) {
-    setSearching(true);
-    if (!nextCursor) setNotConfigured(false);
-    try {
-      const params = new URLSearchParams();
-      if (query.trim()) params.set("name", query.trim());
-      if (nextCursor) params.set("cursor", nextCursor);
-      const res = await api.get<{
-        exercises: ExerciseSearchResult[];
-        nextCursor: string | null;
-        hasNextPage: boolean;
-      }>(`/exercise-search?${params.toString()}`);
-      setResults((prev) => (nextCursor && prev ? [...prev, ...res.exercises] : res.exercises));
-      setCursor(res.nextCursor);
-      setHasNextPage(res.hasNextPage);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 400) {
-        setNotConfigured(true);
-        setResults([]);
-      } else {
-        onError(err instanceof ApiError ? err.message : "Search failed");
-      }
-    } finally {
-      setSearching(false);
-    }
-  }
-
-  useEffect(() => {
-    if (open) {
-      setQuery("");
-      setResults(null);
-      search();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  async function importExercise(exerciseId: string) {
-    setImportingId(exerciseId);
-    try {
-      const detail = await api.get<{
-        name: string;
-        explanation: string | null;
-        video_url: string | null;
-        image_url: string | null;
-      }>(`/exercise-search/${encodeURIComponent(exerciseId)}`);
-      onImport({
-        name: detail.name,
-        explanation: detail.explanation ?? "",
-        video_url: detail.video_url ?? "",
-        image_url: detail.image_url ?? "",
-      });
-      onClose();
-    } catch (err) {
-      onError(err instanceof ApiError ? err.message : "Couldn't import that exercise");
-    } finally {
-      setImportingId(null);
-    }
-  }
-
-  return (
-    <Drawer open={open} onClose={onClose} title="Import from ExerciseDB">
-      <div className="flex flex-col gap-3">
-        <div className="flex gap-2">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && search()}
-            placeholder="Search exercises..."
-            className="min-h-[44px] flex-1 rounded-xl border border-stone-300 px-3"
-          />
-          <button
-            type="button"
-            onClick={() => search()}
-            disabled={searching}
-            className="min-h-[44px] rounded-xl border border-stone-300 px-4 text-sm font-medium disabled:opacity-50"
-          >
-            Search
-          </button>
-        </div>
-
-        {notConfigured && (
-          <p className="text-sm text-stone-600">
-            AscendAPI isn't configured yet - ask an admin to add a key under
-            More → Configuration → AscendAPI key.
-          </p>
-        )}
-
-        {results === null ? (
-          <div className="flex justify-center p-4">
-            <Spinner />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {results.map((r) => (
-              <button
-                key={r.exerciseId}
-                type="button"
-                disabled={importingId !== null}
-                onClick={() => importExercise(r.exerciseId)}
-                className="flex min-h-[44px] items-center gap-3 rounded-xl border border-stone-200 p-2 text-left disabled:opacity-50"
-              >
-                {r.imageUrl && (
-                  <img
-                    src={r.imageUrl}
-                    alt=""
-                    className="h-12 w-12 shrink-0 rounded-lg object-cover"
-                  />
-                )}
-                <span className="flex flex-1 flex-col">
-                  <span className="text-sm font-medium">{r.name}</span>
-                  <span className="text-sm text-stone-600">
-                    {[...r.bodyParts, ...r.equipments].join(" · ")}
-                  </span>
-                </span>
-                {importingId === r.exerciseId && <Spinner />}
-              </button>
-            ))}
-            {results.length === 0 && !notConfigured && (
-              <p className="px-1 py-2 text-sm text-stone-600">No exercises found.</p>
-            )}
-            {hasNextPage && (
-              <button
-                type="button"
-                onClick={() => search(cursor)}
-                disabled={searching}
-                className="min-h-[44px] rounded-xl border border-stone-300 text-sm font-medium disabled:opacity-50"
-              >
-                {searching ? "Loading..." : "Load more"}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-    </Drawer>
-  );
-}
-
-// The fields for a single stage of a single item - shared by the create
-// wizard (one stage of one item on screen at a time) and the edit-flow's
-// per-step editor (same stages, reached by expanding a step in the list).
-function ItemStageContent({
-  item,
-  stage,
-  onChange,
-  onError,
-}: {
-  item: DraftItem;
-  stage: Stage;
-  onChange: (patch: Partial<DraftItem>) => void;
-  onError: (message: string) => void;
-}) {
-  // Hoisted above the switch (never called conditionally) even though
-  // only the "name" case renders anything with it - the Rules of Hooks
-  // require every render of this component instance to call the same
-  // hooks in the same order, and `stage` (hence which case runs) can
-  // change across renders of the *same* instance in the edit-flow's
-  // per-step editor. importVersion forces the name/explanation inputs
-  // below to remount (picking up their new defaultValue) after an
-  // import, since they're otherwise uncontrolled - onChange updates
-  // `item.name`/`item.explanation` in the parent, but an uncontrolled
-  // input ignores a changed defaultValue on a normal re-render.
-  const [importOpen, setImportOpen] = useState(false);
-  const [importVersion, setImportVersion] = useState(0);
-
-  switch (stage) {
-    case "type":
-      return (
-        <Field label="Type">
-          <select
-            value={item.item_type}
-            onChange={(e) =>
-              onChange({ item_type: e.target.value as ItemType, stored: [] })
-            }
-            className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-          >
-            <option value="exercise">Exercise</option>
-            <option value="rest">Rest</option>
-          </select>
-        </Field>
-      );
-    case "name":
-      return (
-        <>
-          <Field label="Name">
-            <input
-              key={`name-${importVersion}`}
-              required
-              maxLength={200}
-              defaultValue={item.name}
-              onBlur={(e) => onChange({ name: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <button
-            type="button"
-            onClick={() => setImportOpen(true)}
-            className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-stone-300 text-sm font-medium text-stone-600"
-          >
-            <Icon name="search" size={18} />
-            Import from ExerciseDB
-          </button>
-          <RichTextField
-            key={`explanation-${importVersion}`}
-            label="Explanation"
-            value={item.explanation}
-            onChange={(html) => onChange({ explanation: html })}
-          />
-          <ExerciseImportDrawer
-            open={importOpen}
-            onClose={() => setImportOpen(false)}
-            onImport={(fields) => {
-              onChange(fields);
-              setImportVersion((v) => v + 1);
-            }}
-            onError={onError}
-          />
-        </>
-      );
-    case "measure":
-      return (
-        <Field label="Measured by">
-          <select
-            value={item.mode}
-            onChange={(e) =>
-              onChange({ mode: e.target.value as DraftItem["mode"], stored: [] })
-            }
-            className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-          >
-            <option value="reps">Sets &amp; reps</option>
-            <option value="time">Time</option>
-            <option value="distance">Distance</option>
-          </select>
-        </Field>
-      );
-    case "details": {
-      const inUse = fieldsInUse(item);
-      const amounts = (Object.keys(AMOUNTS) as Amount[]).filter((field) =>
-        inUse.includes(field)
-      );
-      return (
-        <>
-          <div className={`grid gap-2 ${amounts.length > 1 ? "grid-cols-2" : ""}`}>
-            {amounts.map((field) => (
-              <Field key={field} label={AMOUNTS[field].label}>
-                <input
-                  type="number"
-                  min={1}
-                  max={AMOUNTS[field].max}
-                  defaultValue={item[field]}
-                  onBlur={(e) => {
-                    const { label, max } = AMOUNTS[field];
-                    if (e.target.validity.valid) {
-                      onChange({ [field]: e.target.value });
-                    } else {
-                      onError(`${label} must be a whole number between 1 and ${max}`);
-                      e.target.value = item[field];
-                    }
-                  }}
-                  className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-                />
-              </Field>
-            ))}
-          </div>
-          {item.item_type === "rest" && inUse.includes("explanation") && (
-            <RichTextField
-              label="Explanation"
-              value={item.explanation}
-              onChange={(html) => onChange({ explanation: html })}
-            />
-          )}
-        </>
-      );
-    }
-    case "media":
-      return (
-        <>
-          <MediaField
-            label="Video"
-            kind="video"
-            value={item.video_url}
-            onChange={(url) => onChange({ video_url: url })}
-            onError={onError}
-          />
-          <MediaField
-            label="Image"
-            kind="image"
-            value={item.image_url}
-            onChange={(url) => onChange({ image_url: url })}
-            onError={onError}
-          />
-        </>
-      );
-  }
-}
-
-// Jumping into an *existing* activity from the list below skips straight
-// past the "type" stage to the name/description (or, for rest, the
-// duration) stage - the type was already chosen when the activity was
-// created, so re-asking it first is just an extra tap. A brand-new
-// activity (via "Add activity") still starts at stage 0, since its type
-// genuinely isn't decided yet.
-const EXISTING_ACTIVITY_STAGE_INDEX = 1;
-
-const LONG_PRESS_MS = 350;
-const MOVE_CANCEL_PX = 10;
-
-// The activities list shown on the general-info screen of both wizards -
-// lets you see every exercise/rest activity at a glance, jump straight
-// into one to edit it, drag ⠿ to reorder, and remove one without entering
-// it. Restores the at-a-glance overview that jumping straight into the
-// per-activity wizard on open doesn't otherwise provide.
-//
-// Dragging arms after a long press on the ⠿ handle specifically (not the
-// whole row - the row itself stays a plain tap target for "open this
-// activity"), matching the same long-press-then-pointer-drag pattern
-// already used for rescheduling a timed event in the Day view: a short
-// press-and-swipe (e.g. scrolling the drawer past this list) never starts
-// a drag, since the row doesn't listen to pointermove until the timer
-// fires, and moving too far before it fires cancels the pending arm.
-// Reordering happens locally (`displayItems`) as the drag crosses each
-// row-height boundary, purely for live visual feedback - the parent's
-// `onReorder` (which persists via PATCH in the edit wizard) only fires
-// once, on release, rather than once per boundary crossed.
-function ActivitiesList({
-  items,
-  onReorder,
-  onSelect,
-  onRemove,
-}: {
-  items: DraftItem[];
-  onReorder: (next: DraftItem[]) => void;
-  onSelect: (index: number) => void;
-  onRemove: (index: number) => void;
-}) {
-  const [displayItems, setDisplayItems] = useState(items);
-  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
-  const [dragOffset, setDragOffset] = useState(0);
-  const startYRef = useRef(0);
-  const rowHeightRef = useRef(60);
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pressStartRef = useRef<{ x: number; y: number } | null>(null);
-
-  useEffect(() => {
-    if (draggingIndex === null) setDisplayItems(items);
-  }, [items, draggingIndex]);
-
-  if (items.length === 0) return null;
-
-  function clearLongPressTimer() {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-  }
-
-  function handlePointerDown(
-    e: ReactPointerEvent,
-    index: number,
-    rowEl: HTMLElement | null
-  ) {
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    pressStartRef.current = { x: e.clientX, y: e.clientY };
-    if (rowEl) rowHeightRef.current = rowEl.offsetHeight + 8;
-    const startY = e.clientY;
-    clearLongPressTimer();
-    longPressTimerRef.current = setTimeout(() => {
-      startYRef.current = startY;
-      setDraggingIndex(index);
-      setDragOffset(0);
-    }, LONG_PRESS_MS);
-  }
-
-  function handlePointerMove(e: ReactPointerEvent) {
-    if (draggingIndex === null) {
-      if (pressStartRef.current) {
-        const dx = e.clientX - pressStartRef.current.x;
-        const dy = e.clientY - pressStartRef.current.y;
-        if (Math.hypot(dx, dy) > MOVE_CANCEL_PX) {
-          clearLongPressTimer();
-          pressStartRef.current = null;
-        }
-      }
-      return;
-    }
-    const delta = e.clientY - startYRef.current;
-    const steps = Math.round(delta / rowHeightRef.current);
-    if (steps === 0) {
-      setDragOffset(delta);
-      return;
-    }
-    const targetIndex = Math.max(
-      0,
-      Math.min(displayItems.length - 1, draggingIndex + steps)
-    );
-    if (targetIndex !== draggingIndex) {
-      const next = [...displayItems];
-      const [moved] = next.splice(draggingIndex, 1);
-      next.splice(targetIndex, 0, moved);
-      setDisplayItems(next);
-      setDraggingIndex(targetIndex);
-    }
-    startYRef.current = e.clientY;
-    setDragOffset(0);
-  }
-
-  function handlePointerUp() {
-    clearLongPressTimer();
-    pressStartRef.current = null;
-    if (draggingIndex !== null) onReorder(displayItems);
-    setDraggingIndex(null);
-    setDragOffset(0);
-  }
-
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-2">
-      <span className="text-sm font-medium text-stone-600">Exercises &amp; rest</span>
-      <div className="flex flex-col gap-2">
-        {displayItems.map((item, i) => (
-          <div
-            key={i}
-            className={`flex items-center gap-2 rounded-xl border bg-white px-3 py-2 ${
-              draggingIndex === i
-                ? "z-10 border-red-300 shadow-lg"
-                : "border-stone-200"
-            }`}
-            style={
-              draggingIndex === i
-                ? { transform: `translateY(${dragOffset}px)` }
-                : undefined
-            }
-          >
-            <button
-              type="button"
-              onClick={() => onSelect(i)}
-              className="min-h-[44px] flex-1 text-left font-medium"
-            >
-              {itemSummary(toApiItem(item))}
-            </button>
-            <span
-              onPointerDown={(e) =>
-                handlePointerDown(e, i, e.currentTarget.closest("div"))
-              }
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
-              aria-label={`Drag to reorder ${itemSummary(toApiItem(item))}`}
-              role="button"
-              style={{ touchAction: "none" }}
-              className="flex h-9 w-9 shrink-0 cursor-grab select-none items-center justify-center text-lg text-stone-600 active:cursor-grabbing"
-            >
-              ⠿
-            </span>
-            <button
-              type="button"
-              onClick={() => onRemove(i)}
-              aria-label={`Remove ${itemSummary(toApiItem(item))}`}
-              className="flex h-9 w-9 shrink-0 items-center justify-center text-red-700"
-            >
-              <Icon name="trash" size={20} />
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// Icon-only nav buttons shared by the create wizard and the edit-flow's
-// per-step editor - back/next/insert/remove/finish, matching the rest of
-// the app's emoji-icon conventions (🗑 for delete, ✓ for a done state).
-function IconBtn({
-  icon,
-  label,
-  onClick,
-  disabled,
-  tone = "neutral",
-}: {
-  icon: string;
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  tone?: "neutral" | "danger" | "primary";
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      className={`flex min-h-[44px] flex-1 items-center justify-center text-lg disabled:opacity-40 ${
-        tone === "primary"
-          ? "rounded-full bg-red-600 text-white"
-          : tone === "danger"
-          ? "rounded-xl border border-stone-300 text-red-700"
-          : "rounded-xl border border-stone-300 text-stone-900"
-      }`}
-    >
-      {icon}
-    </button>
-  );
-}
-
-// Building a new module is a step-by-step wizard rather than one long
-// scrolling form. General info (title/explanation/type) isn't counted as
-// a step - it's a screen of its own before step 1 - then each exercise/
-// rest item is its own step, itself broken into the stage screens above.
-// "Next" walks forward one stage at a time (crossing into the next item
-// once the current one's stages run out); "Insert" always appends a new
-// blank item and jumps straight to it, regardless of which stage of
-// which item you're currently on; "Remove" deletes the current item
-// outright; "Finish" submits everything gathered so far from any point.
-// Mounted only while the create drawer is open, so each open gets fresh
-// internal state for free.
-function CreateModuleWizard({
+// A new session is saved whole, with one button.
+function NewSession({
   types,
+  sessions,
   onCreated,
-  onToast,
+  onError,
 }: {
   types: TrainingModuleType[];
-  onCreated: (m: TrainingModule) => void;
-  onToast: (message: string) => void;
+  sessions: TrainingModule[];
+  onCreated: (session: TrainingModule) => void;
+  onError: (message: string) => void;
 }) {
   const api = useApi();
-  const [onGeneralInfo, setOnGeneralInfo] = useState(true);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [items, setItems] = useState<DraftItem[]>([]);
-  const [itemIndex, setItemIndex] = useState(0);
-  const [stageIndex, setStageIndex] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
-  const [activityError, setActivityError] = useState<string | null>(null);
+  const [session, setSession] = useState(NEW_SESSION);
+  const [typing, setTyping] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const currentItem = !onGeneralInfo ? items[itemIndex] ?? null : null;
-  const stages = currentItem ? stagesFor(currentItem) : [];
-  const stage = stages[stageIndex];
-
-  function updateCurrentItem(patch: Partial<DraftItem>) {
-    setItems((prev) =>
-      prev.map((it, i) => (i === itemIndex ? { ...it, ...patch } : it))
-    );
+  function change(fields: Partial<Session>) {
+    setError(null);
+    setSession((prev) => ({ ...prev, ...fields }));
   }
+  const setItems = (next: (items: TrainingModuleItem[]) => TrainingModuleItem[]) =>
+    setSession((prev) => ({ ...prev, items: next(prev.items) }));
 
-  function currentItemMinimallyValid() {
-    if (!currentItem) return true;
-    return currentItem.item_type === "rest" || currentItem.name.trim() !== "";
-  }
-
-  function goNext() {
-    setActivityError(null);
-    if (onGeneralInfo) {
-      if (!form.title.trim()) {
-        setActivityError("Title is required");
-        return;
-      }
-      if (items.length === 0) setItems([{ ...EMPTY_EXERCISE }]);
-      setOnGeneralInfo(false);
-      setItemIndex(0);
-      setStageIndex(0);
+  async function create() {
+    if (!session.title.trim()) {
+      setError("Give it a title.");
       return;
     }
-    if (!currentItem) return;
-    if (!stageValid(currentItem, stage)) {
-      setActivityError("Name is required");
-      return;
-    }
-    if (stageIndex < stages.length - 1) {
-      setStageIndex((s) => s + 1);
-    } else if (itemIndex < items.length - 1) {
-      setItemIndex((i) => i + 1);
-      setStageIndex(0);
-    }
-  }
-
-  function goBack() {
-    setActivityError(null);
-    if (onGeneralInfo) return;
-    if (stageIndex > 0) {
-      setStageIndex((s) => s - 1);
-    } else if (itemIndex > 0) {
-      setStageIndex(stagesFor(items[itemIndex - 1]).length - 1);
-      setItemIndex((i) => i - 1);
-    } else {
-      setOnGeneralInfo(true);
-    }
-  }
-
-  function insertActivity() {
-    if (!onGeneralInfo && !currentItemMinimallyValid()) {
-      setActivityError("Name is required");
-      return;
-    }
-    setActivityError(null);
-    setItemIndex(items.length);
-    setItems((prev) => [...prev, { ...EMPTY_EXERCISE }]);
-    setStageIndex(0);
-    setOnGeneralInfo(false);
-  }
-
-  function removeActivity() {
-    if (onGeneralInfo || !currentItem) return;
-    const next = items.filter((_, i) => i !== itemIndex);
-    setItems(next);
-    setStageIndex(0);
-    setActivityError(null);
-    if (next.length === 0) {
-      setOnGeneralInfo(true);
-      setItemIndex(0);
-    } else {
-      setItemIndex((i) => Math.min(i, next.length - 1));
-    }
-  }
-
-  async function finish() {
-    if (!onGeneralInfo && !currentItemMinimallyValid()) {
-      setActivityError("Name is required");
-      return;
-    }
-    setActivityError(null);
-    setSubmitting(true);
+    // Also what still stands in the box.
+    const left = typing.trim() ? [readExercise(typing)] : [];
+    setSaving(true);
     try {
-      const { module: created } = await api.post<{ module: TrainingModule }>(
+      const { module } = await api.post<{ module: TrainingModule }>(
         "/training-modules",
-        {
-          title: form.title,
-          explanation: form.explanation,
-          type_id: form.type_id,
-          icon: form.icon,
-          items: items.map(toApiItem),
-        }
+        { ...session, items: [...session.items, ...left] }
       );
-      onCreated(created);
+      onCreated(module);
     } catch (err) {
-      onToast(err instanceof ApiError ? err.message : "Something went wrong");
-    } finally {
-      setSubmitting(false);
+      setError(err instanceof ApiError ? err.message : "Something went wrong");
+      setSaving(false);
     }
-  }
-
-  const canGoNext =
-    onGeneralInfo || stageIndex < stages.length - 1 || itemIndex < items.length - 1;
-
-  function selectActivity(index: number) {
-    setActivityError(null);
-    setItemIndex(index);
-    setStageIndex(EXISTING_ACTIVITY_STAGE_INDEX);
-    setOnGeneralInfo(false);
-  }
-
-  function removeActivityAt(index: number) {
-    setItems((prev) => prev.filter((_, i) => i !== index));
   }
 
   return (
     <div className="flex flex-col gap-4">
-      {!onGeneralInfo && currentItem && (
-        <h2 className="text-lg font-bold tracking-tight">
-          {currentItem.item_type === "rest"
-            ? "Rest"
-            : currentItem.name.trim() || "New exercise"}
-        </h2>
-      )}
-      <span className="text-sm font-medium text-stone-600">
-        {onGeneralInfo
-          ? "General info"
-          : `${itemIndex + 1} of ${items.length} · ${stageLabel(stage)}`}
-      </span>
-
-      {onGeneralInfo ? (
-        <>
-          <Field label="Title">
-            <input
-              required
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <Field label="Explanation">
-            <textarea
-              value={form.explanation}
-              onChange={(e) => setForm({ ...form, explanation: e.target.value })}
-              className="rounded-xl border border-stone-300 px-3 py-2"
-            />
-          </Field>
-          <TypeSelect
-            types={types}
-            value={form.type_id}
-            onChange={(type_id) => setForm({ ...form, type_id })}
-          />
-          <Field label="Icon (optional)">
-            <input
-              value={form.icon}
-              onChange={(e) => setForm({ ...form, icon: e.target.value })}
-              placeholder={types.find((t) => t.id === form.type_id)?.icon ?? undefined}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-          <ActivitiesList
-            items={items}
-            onReorder={setItems}
-            onSelect={selectActivity}
-            onRemove={removeActivityAt}
-          />
-        </>
-      ) : (
-        currentItem && (
-          <ItemStageContent
-            key={`${itemIndex}-${stage}`}
-            item={currentItem}
-            stage={stage}
-            onChange={updateCurrentItem}
-            onError={onToast}
-          />
-        )
-      )}
-
-      {activityError && <p className="text-sm text-red-700">{activityError}</p>}
-
-      <div className="sticky bottom-0 -mx-4 mt-2 flex flex-col gap-2 border-t border-stone-200 bg-white px-4 pb-4 pt-3">
-        <div className="flex gap-2">
-          <IconBtn icon="←" label="Back" onClick={goBack} disabled={onGeneralInfo} />
-          <IconBtn icon="→" label="Next" onClick={goNext} disabled={!canGoNext} />
-          <IconBtn
-            icon="✓"
-            label={submitting ? "Saving" : "Finish"}
-            onClick={finish}
-            disabled={submitting}
-            tone="primary"
-          />
-        </div>
-        {!onGeneralInfo && (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={insertActivity}
-              className="min-h-[44px] flex-1 rounded-xl border border-stone-300 font-medium text-stone-900"
-            >
-              + Add exercise
-            </button>
-            <button
-              type="button"
-              onClick={removeActivity}
-              className="min-h-[44px] flex-1 rounded-xl border border-red-200 font-medium text-red-700"
-            >
-              <span className="inline-flex items-center gap-2 align-middle">
-                <Icon name="trash" size={20} />
-                Remove
-              </span>
-            </button>
-          </div>
-        )}
-      </div>
+      <Title
+        value={session.title}
+        onChange={(e) => change({ title: e.target.value })}
+      />
+      <ExerciseList
+        items={session.items}
+        sessions={sessions}
+        typing={typing}
+        onTyping={setTyping}
+        onAdd={(added) =>
+          setItems((items) => [
+            ...items,
+            ...added.map((item) => ({ ...item, id: --lastNewId, position: 0 })),
+          ])
+        }
+        onChange={(id, fields) =>
+          setItems((items) =>
+            items.map((it) => (it.id === id ? { ...it, ...fields } : it))
+          )
+        }
+        onRemove={(id) => setItems((items) => items.filter((it) => it.id !== id))}
+        onOrder={(ids) =>
+          setItems((items) => [...items].sort(byIds(ids)))
+        }
+        onError={onError}
+      />
+      <SeldomNeeded session={session} types={types} onChange={change} />
+      <StickyButton onClick={create} disabled={saving} error={error}>
+        {saving ? "Saving..." : "Save session"}
+      </StickyButton>
     </div>
   );
 }
 
-let lastNewId = 0;
+const byIds = (ids: number[]) => (a: { id: number }, b: { id: number }) =>
+  ids.indexOf(a.id) - ids.indexOf(b.id);
 
-// Editing an existing module always jumps into the same stage-by-stage
-// wizard the create flow uses, rather than a page where every item is
-// open at once (or sortable) alongside general info - mixing "edit a
-// field" with "reorder everything" on one screen was confusing. Each
-// field auto-saves via PATCH as soon as it's touched (no Finish/submit
-// step - "Finish" here just closes back to the module, since there's
-// nothing left to commit), matching the auto-save convention used
-// everywhere else editing an existing record.
-function EditModuleWizard({
-  module,
+// One that exists saves each change as it is made.
+function EditSession({
+  session,
   types,
+  sessions,
   saves,
+  onSchedule,
   onDelete,
-  onGeneralInfo,
-  setOnGeneralInfo,
   onError,
 }: {
-  module: TrainingModule;
+  session: TrainingModule;
   types: TrainingModuleType[];
+  sessions: TrainingModule[];
   saves: ReturnType<typeof useSessionSaves>;
+  onSchedule: () => void;
   onDelete: () => void;
-  onGeneralInfo: boolean;
-  setOnGeneralInfo: (v: boolean) => void;
   onError: (message: string) => void;
 }) {
-  const [items, setItems] = useState<DraftItem[]>(() =>
-    module.items.map(toDraftItem)
-  );
-  const newestItems = useRef(items);
-  const [itemIndex, setItemIndex] = useState(0);
-  const [stageIndex, setStageIndex] = useState(0);
+  const [typing, setTyping] = useState("");
+  // As it is by the time that something is done: an upload can end when the
+  // coach is already busy with something else.
+  const now = useRef({ session, typing });
+  now.current = { session, typing };
 
-  const currentItem = !onGeneralInfo ? items[itemIndex] ?? null : null;
-  const stages = currentItem ? stagesFor(currentItem) : [];
-  const stage = stages[stageIndex];
-
-  function show(next: DraftItem[]) {
-    newestItems.current = next;
-    setItems(next);
+  function addItems(added: ItemFields[]) {
+    for (const item of added) saves.addItem(session.id, --lastNewId, item);
   }
 
-  // Changes go by an exercise's id and into the newest list: an upload can end
-  // when the coach is already busy with something else.
-  function updateItem(id: number, patch: Partial<DraftItem>) {
-    const before = newestItems.current.find((it) => it.id === id);
-    if (!before) return;
-    const after = { ...before, ...patch };
-    show(newestItems.current.map((it) => (it.id === id ? after : it)));
-    const [old, now] = [toApiItem(before), toApiItem(after)];
-    const changed = Object.entries(now).filter(
-      ([field, value]) => value !== old[field as keyof ItemFields]
+  function changeItem(id: number, change: Partial<ItemFields>) {
+    const item = now.current.session.items.find((it) => it.id === id);
+    if (!item) return; // it was removed
+    const changed = Object.entries(change).filter(
+      ([field, value]) => value !== item[field as keyof ItemFields]
     );
     if (changed.length > 0) {
-      saves.saveItem(module.id, id, Object.fromEntries(changed));
+      saves.saveItem(session.id, id, Object.fromEntries(changed));
     }
   }
 
-  function reorderItems(next: DraftItem[]) {
-    const ids = next.map((it) => it.id);
-    if (newestItems.current.every((it, i) => it.id === ids[i])) return;
-    show(
-      [...newestItems.current].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
-    );
-    saves.orderItems(module.id, ids);
-  }
-
-  function goNext() {
-    if (onGeneralInfo) {
-      setOnGeneralInfo(false);
-      setItemIndex(0);
-      setStageIndex(0);
-      return;
-    }
-    if (!currentItem) return;
-    if (stageIndex < stages.length - 1) {
-      setStageIndex((s) => s + 1);
-    } else if (itemIndex < items.length - 1) {
-      setItemIndex((i) => i + 1);
-      setStageIndex(0);
-    }
-  }
-
-  function goBack() {
-    if (onGeneralInfo) return;
-    if (stageIndex > 0) {
-      setStageIndex((s) => s - 1);
-    } else if (itemIndex > 0) {
-      setStageIndex(stagesFor(items[itemIndex - 1]).length - 1);
-      setItemIndex((i) => i - 1);
-    } else {
-      setOnGeneralInfo(true);
-    }
-  }
-
-  function insertActivity() {
-    const added = { ...EMPTY_EXERCISE, id: --lastNewId };
-    show([...newestItems.current, added]);
-    setItemIndex(items.length);
-    setStageIndex(0);
-    setOnGeneralInfo(false);
-    saves.addItem(module.id, added.id, toApiItem(added));
-  }
-
-  const canGoNext =
-    onGeneralInfo || stageIndex < stages.length - 1 || itemIndex < items.length - 1;
-
-  function selectActivity(index: number) {
-    setItemIndex(index);
-    setStageIndex(EXISTING_ACTIVITY_STAGE_INDEX);
-    setOnGeneralInfo(false);
-  }
-
-  function removeActivityAt(index: number) {
-    const { id } = items[index];
-    show(newestItems.current.filter((it) => it.id !== id));
-    saves.removeItem(module.id, id);
-  }
+  // Someone who closes this has added what they wrote.
+  useEffect(
+    () => () => {
+      const { typing } = now.current;
+      if (typing.trim()) addItems([readExercise(typing)]);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex flex-1 flex-col gap-4 overflow-y-auto">
-        {!onGeneralInfo && currentItem && (
-          <div className="flex flex-col gap-0.5">
-            <h2 className="text-lg font-bold tracking-tight">
-              {currentItem.item_type === "rest"
-                ? "Rest"
-                : currentItem.name.trim() || "New exercise"}{" "}
-              <span className="text-base font-normal text-stone-600">
-                ({items.length})
-              </span>
-            </h2>
-            <span className="text-sm text-stone-600">
-              {stageIndex + 1} of {stages.length}
-            </span>
-          </div>
-        )}
-        {onGeneralInfo && (
-          <span className="text-sm font-medium text-stone-600">General info</span>
-        )}
-
-        {onGeneralInfo ? (
-          <>
-            <Field label="Title">
-              <input
-                required
-                maxLength={200}
-                defaultValue={module.title}
-                onBlur={(e) => {
-                  if (!e.target.value.trim()) {
-                    e.target.value = module.title;
-                    onError("Title is required");
-                  } else if (e.target.value !== module.title) {
-                    saves.saveFields(module.id, { title: e.target.value });
-                  }
-                }}
-                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-              />
-            </Field>
-            <Field label="Explanation">
-              <textarea
-                defaultValue={module.explanation ?? ""}
-                onBlur={(e) => {
-                  if (e.target.value !== (module.explanation ?? "")) {
-                    saves.saveFields(module.id, { explanation: e.target.value });
-                  }
-                }}
-                className="rounded-xl border border-stone-300 px-3 py-2"
-              />
-            </Field>
-            <TypeSelect
-              types={types}
-              value={module.type_id}
-              onChange={(type_id) => saves.saveFields(module.id, { type_id })}
-            />
-            <Field label="Icon (optional)">
-              <input
-                key={module.icon ?? ""}
-                defaultValue={module.icon ?? ""}
-                onBlur={(e) => {
-                  if (e.target.value !== (module.icon ?? "")) {
-                    saves.saveFields(module.id, { icon: e.target.value || null });
-                  }
-                }}
-                placeholder={
-                  types.find((t) => t.id === module.type_id)?.icon ?? undefined
-                }
-                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-              />
-            </Field>
-            <ActivitiesList
-              items={items}
-              onReorder={reorderItems}
-              onSelect={selectActivity}
-              onRemove={removeActivityAt}
-            />
-            <DeleteButton onClick={onDelete} itemLabel={module.title} />
-          </>
-        ) : (
-          currentItem && (
-            <ItemStageContent
-              key={`${currentItem.id}-${stage}`}
-              item={currentItem}
-              stage={stage}
-              onChange={(patch) => updateItem(currentItem.id, patch)}
-              onError={onError}
-            />
-          )
-        )}
-      </div>
-
-      <div className="-mx-4 mt-2 flex flex-col gap-2 border-t border-stone-200 bg-white px-4 pt-3">
-        {onGeneralInfo ? (
-          <button
-            type="button"
-            onClick={insertActivity}
-            className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
-          >
-            + Add exercise
-          </button>
-        ) : (
-          <div className="flex gap-2">
-            <IconBtn icon="←" label="Back" onClick={goBack} />
-            <IconBtn icon="→" label="Next" onClick={goNext} disabled={!canGoNext} />
-            <IconBtn
-              icon="✓"
-              label="Done"
-              onClick={() => setOnGeneralInfo(true)}
-              tone="primary"
-            />
-          </div>
-        )}
-      </div>
+    <div className="flex flex-col gap-4">
+      <Title
+        defaultValue={session.title}
+        onBlur={(e) => {
+          if (!e.target.value.trim()) {
+            e.target.value = session.title;
+            onError("Title is required");
+          } else if (e.target.value !== session.title) {
+            saves.saveFields(session.id, { title: e.target.value });
+          }
+        }}
+      />
+      <ExerciseList
+        items={session.items}
+        sessions={sessions.filter((s) => s.id !== session.id)}
+        typing={typing}
+        onTyping={setTyping}
+        onAdd={addItems}
+        onChange={changeItem}
+        onRemove={(id) => saves.removeItem(session.id, id)}
+        onOrder={(ids) => saves.orderItems(session.id, ids)}
+        onError={onError}
+      />
+      <SeldomNeeded
+        session={session}
+        types={types}
+        onChange={(fields) => saves.saveFields(session.id, fields)}
+      />
+      <DeleteButton onClick={onDelete} itemLabel={session.title} />
+      {!session.archived && (
+        <StickyButton onClick={onSchedule}>Add to schedule</StickyButton>
+      )}
     </div>
   );
 }
 
-// Opened by a session row's swipe-left "📅 Schedule" action (see ModuleRow
-// below) - a trimmed-down alternative to the full Schedule "New Event"
-// wizard, since the session itself is already fixed by which row was
-// swiped. Same search-based multi-select shape as TrainingProgrammes.tsx's
-// coach/admin athlete picker (CLAUDE.md's membership-picker convention),
-// just scoped to a single POST /events call instead of an enrollment.
-function ScheduleSessionDrawer({
-  module,
-  athletes,
-  onClose,
-  onScheduled,
-}: {
-  module: TrainingModule | null;
-  athletes: AthleteOption[];
-  onClose: () => void;
-  onScheduled: () => void;
-}) {
-  const api = useApi();
-  const [date, setDate] = useState(todayStr());
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setDate(todayStr());
-    setQuery("");
-    setSelected(new Set());
-    setError(null);
-  }, [module?.id]);
-
-  function toggle(id: number) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  const filteredAthletes = athletes.filter((a) =>
-    `${a.first_name} ${a.last_name}`.toLowerCase().includes(query.trim().toLowerCase())
-  );
-
-  async function submit() {
-    if (!module || selected.size === 0 || submitting) return;
-    setSubmitting(true);
-    setError(null);
-    try {
-      await api.post("/events", {
-        title: module.title,
-        event_type: "training",
-        start_date: date,
-        end_date: date,
-        training_module_id: module.id,
-        athlete_ids: [...selected],
-      });
-      onScheduled();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
+function Title(props: InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <Drawer
-      open={module !== null}
-      onClose={onClose}
-      title={module ? `Schedule "${module.title}"` : ""}
-    >
-      <div className="flex flex-col gap-4">
-        <Field label="Date">
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-          />
-        </Field>
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search athletes..."
+    <Field label="Title">
+      <input
+        maxLength={200}
+        {...props}
+        className="min-h-[44px] rounded-xl border border-stone-300 px-3"
+      />
+    </Field>
+  );
+}
+
+function SeldomNeeded({
+  session,
+  types,
+  onChange,
+}: {
+  session: Session;
+  types: TrainingModuleType[];
+  onChange: (fields: Partial<Session>) => void;
+}) {
+  return (
+    <MoreOptions startOpen={!!session.explanation}>
+      <RichTextField
+        label="Explanation"
+        value={session.explanation}
+        onChange={(html) => onChange({ explanation: html || null })}
+      />
+      <Field label="Type">
+        <select
+          value={session.type_id ?? ""}
+          onChange={(e) => onChange({ type_id: Number(e.target.value) || null })}
           className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-        />
-        <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
-          {filteredAthletes.map((a) => {
-            const isSelected = selected.has(a.id);
-            return (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => toggle(a.id)}
-                className="flex min-h-[44px] items-center justify-between rounded-xl bg-stone-50 px-3 text-left text-sm"
-              >
-                <span>
-                  {a.first_name} {a.last_name}
-                </span>
-                <span className={isSelected ? "font-medium text-green-800" : "text-stone-600"}>
-                  {isSelected ? "✓ Added" : "+ Add"}
-                </span>
-              </button>
-            );
-          })}
-          {filteredAthletes.length === 0 && (
-            <p className="px-1 py-2 text-sm text-stone-600">No athletes found.</p>
-          )}
-        </div>
-        {error && <p className="text-sm text-red-700">{error}</p>}
-        <button
-          type="button"
-          onClick={submit}
-          disabled={selected.size === 0 || submitting}
-          className="min-h-[44px] rounded-xl bg-red-600 font-medium text-white disabled:opacity-50"
         >
-          {submitting ? (
-            <Spinner />
-          ) : (
-            `Schedule${selected.size > 0 ? ` for ${selected.size} athlete${selected.size === 1 ? "" : "s"}` : ""}`
-          )}
-        </button>
-      </div>
-    </Drawer>
+          <option value="">No type</option>
+          {types.map((t) => (
+            <option key={t.id} value={t.id}>
+              {typeOptionLabel(t.icon, t.name)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Icon">
+        <input
+          defaultValue={session.icon ?? ""}
+          onBlur={(e) => {
+            const icon = e.target.value.trim() || null;
+            if (icon !== session.icon) onChange({ icon });
+          }}
+          placeholder={types.find((t) => t.id === session.type_id)?.icon ?? undefined}
+          className="min-h-[44px] w-24 rounded-xl border border-stone-300 px-3"
+        />
+      </Field>
+    </MoreOptions>
+  );
+}
+
+// The same form as on the schedule, for one of the club's trainings with this
+// session in it.
+function ScheduleSession({
+  session,
+  onAdded,
+}: {
+  session: TrainingModule;
+  onAdded: () => void;
+}) {
+  const { user } = useAuth();
+  const { lists, load } = useScheduleLists(true);
+  const [changed, setChanged] = useState<NewEvent | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => load(), []);
+
+  if (lists.failed) return <LoadFailed what="types and athletes" onRetry={load} />;
+  if (lists.loading) return <Spinner />;
+  // Until something is changed, it's filled in from what has loaded by then.
+  const event = changed ?? {
+    ...newEvent("training", usualClubId(lists, !!user?.is_admin), lists, {
+      training_module_id: session.id,
+    }),
+    title: session.title,
+  };
+  return (
+    <EventForm
+      event={event}
+      onChange={setChanged}
+      lists={lists}
+      isStaff
+      onAdded={onAdded}
+    />
   );
 }
 
@@ -1471,10 +392,8 @@ export default function TrainingModules({
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   // The id of the session that is open.
   const [drawer, setDrawer] = useState<"closed" | "create" | number>("closed");
-  const [editGeneralInfo, setEditGeneralInfo] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
-  const [athletes, setAthletes] = useState<AthleteOption[]>([]);
-  const [schedulingModule, setSchedulingModule] = useState<TrainingModule | null>(null);
+  const [scheduling, setScheduling] = useState<TrainingModule | null>(null);
 
   const saves = useSessionSaves(setModules, showError);
 
@@ -1484,12 +403,6 @@ export default function TrainingModules({
       .get<{ types: TrainingModuleType[] }>("/training-module-types")
       .then((res) => setTypes(res.types))
       .catch(() => {});
-    if (canEdit) {
-      api
-        .get<{ athletes: AthleteOption[] }>("/athletes")
-        .then((res) => setAthletes(res.athletes))
-        .catch(() => {});
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1519,10 +432,6 @@ export default function TrainingModules({
       .get<{ modules: TrainingModule[] }>("/training-modules")
       .then((res) => setModules(res.modules))
       .catch(() => setFailed(true));
-  }
-
-  function openCreate() {
-    setDrawer("create");
   }
 
   function handleCreated(created: TrainingModule) {
@@ -1650,32 +559,38 @@ export default function TrainingModules({
           m.archived ? "bg-stone-100" : "bg-white"
         } ${showIcon ? "-ml-3 rounded-sm pl-5 pr-4" : "rounded-2xl px-4"}`}
       >
-        <span className="pr-8 font-medium">{m.title}</span>
+        <span className="pr-10 font-medium">{m.title}</span>
         <div className="flex flex-wrap items-center gap-2">
           {m.type_name && <Badge>{m.type_name}</Badge>}
           {m.archived && <Badge>Archived</Badge>}
         </div>
         {m.items.length > 0 && (
-          <span className="text-sm text-stone-600">
+          <span className="line-clamp-2 pr-10 text-sm text-stone-600">
             {m.items.map(itemSummary).join(", ")}
           </span>
         )}
-        {m.archived && (
+        <button
+          onClick={() => setDrawer(m.id)}
+          aria-label={`Open ${m.title}`}
+          className="absolute inset-0 text-left"
+        />
+        {m.archived ? (
           <div
             aria-hidden
             className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center text-stone-600"
           >
             <Icon name="box" size={20} />
           </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setScheduling(m)}
+            aria-label={`Add ${m.title} to schedule`}
+            className="absolute right-0 top-0 z-10 flex h-12 w-12 items-center justify-center text-red-700"
+          >
+            <Icon name="calendar" size={22} />
+          </button>
         )}
-        <button
-          onClick={() => {
-            setEditGeneralInfo(true);
-            setDrawer(m.id);
-          }}
-          aria-label={`Open ${m.title}`}
-          className="absolute inset-0 text-left"
-        />
       </div>
     );
 
@@ -1702,18 +617,13 @@ export default function TrainingModules({
       </div>
     );
 
-    // Swipe left to quickly schedule this session onto the calendar
-    // (opens ScheduleSessionDrawer); swipe right past the deep threshold
-    // to archive/unarchive - a deliberate deep swipe since it's a status
-    // change, not a light action, even though it's non-destructive and
-    // needs no confirmation. This is the only way to archive/unarchive a
-    // module now - the row used to also have a tap-to-archive 📦/📤 icon
-    // in the corner, but that was redundant with the swipe, so it's gone;
-    // the 📦 still shown in that corner (above, in `content`) is now
-    // purely a status indicator on an archived row, not a control.
+    // Swipe left as a shortcut for the button that adds it to the schedule.
+    // Swipe right, all the way, to archive or unarchive: the only way to, and
+    // a deliberate one, but nothing is lost, so it doesn't ask. The box in the
+    // corner of an archived row only says that it is.
     return (
       <SwipeableRow
-        leftOptions={[{ label: "📅 Schedule", onTrigger: () => setSchedulingModule(m) }]}
+        leftOptions={[{ label: "📅 Schedule", onTrigger: () => setScheduling(m) }]}
         deepRightAction={{
           label: m.archived ? "📤 Unarchive" : "📦 Archive",
           onTrigger: () => saves.saveFields(m.id, { archived: !m.archived }),
@@ -1743,7 +653,7 @@ export default function TrainingModules({
               </span>
             )}
           </button>
-          {canEdit && <AddButton onClick={openCreate} />}
+          <AddButton onClick={() => setDrawer("create")} />
         </div>
       </div>
 
@@ -1767,7 +677,7 @@ export default function TrainingModules({
             setQuery("");
             setTypeFilters(new Set());
           }}
-          canAdd={canEdit}
+          canAdd
         />
         {groupedModules
           ? groupedModules.map((group) => (
@@ -1860,57 +770,59 @@ export default function TrainingModules({
         </div>
       </Drawer>
 
-      {canEdit && (
-        <Drawer
-          open={drawer === "create"}
-          onClose={() => setDrawer("closed")}
-          title="New training session"
-        >
-          {drawer === "create" && (
-            <CreateModuleWizard
-              types={types}
-              onCreated={handleCreated}
-              onToast={showToast}
-            />
-          )}
-        </Drawer>
-      )}
-
       <Drawer
-        open={editing !== null}
-        onClose={() =>
-          editGeneralInfo ? setDrawer("closed") : setEditGeneralInfo(true)
-        }
-        title={editing?.title ?? ""}
+        open={drawer === "create"}
+        onClose={() => setDrawer("closed")}
+        title="New training session"
       >
-        {editing && canEdit && (
-          <EditModuleWizard
-            key={editing.id}
-            module={editing}
+        {drawer === "create" && (
+          <NewSession
             types={types}
-            saves={saves}
-            onDelete={() => deleteModule(editing.id)}
-            onGeneralInfo={editGeneralInfo}
-            setOnGeneralInfo={setEditGeneralInfo}
+            sessions={modules ?? []}
+            onCreated={handleCreated}
             onError={showToast}
           />
         )}
-        {editing && !canEdit && (
-          <div className="flex flex-col gap-4">
-            <TrainingModuleView module={editing} />
-          </div>
+      </Drawer>
+
+      <Drawer
+        open={editing !== null}
+        onClose={() => setDrawer("closed")}
+        title={editing?.title ?? ""}
+      >
+        {editing && (
+          <EditSession
+            key={editing.id}
+            session={editing}
+            types={types}
+            sessions={modules ?? []}
+            saves={saves}
+            onSchedule={() => {
+              setDrawer("closed");
+              setScheduling(editing);
+            }}
+            onDelete={() => deleteModule(editing.id)}
+            onError={showToast}
+          />
         )}
       </Drawer>
 
-      <ScheduleSessionDrawer
-        module={schedulingModule}
-        athletes={athletes}
-        onClose={() => setSchedulingModule(null)}
-        onScheduled={() => {
-          showToast("Scheduled");
-          setSchedulingModule(null);
-        }}
-      />
+      <Drawer
+        open={scheduling !== null}
+        onClose={() => setScheduling(null)}
+        title="Add to schedule"
+      >
+        {scheduling && (
+          <ScheduleSession
+            key={scheduling.id}
+            session={scheduling}
+            onAdded={() => {
+              setScheduling(null);
+              showToast("It's on the schedule.");
+            }}
+          />
+        )}
+      </Drawer>
 
       {toast && <Toast message={toast} />}
     </div>

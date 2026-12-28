@@ -2,6 +2,7 @@ const { Router } = require("express");
 const authorize = require("../middleware/authorize");
 const asyncHandler = require("../utils/asyncHandler");
 const {
+  getAscendApiKey,
   ascendApiRequest,
   normalizeExerciseListItem,
   normalizeExerciseDetail,
@@ -11,6 +12,15 @@ const router = Router();
 router.use(authorize("coach"));
 
 const RESULT_LIMIT = 20;
+
+// The search is only offered once an admin has set it up.
+router.get(
+  "/available",
+  asyncHandler(async (req, res) => {
+    const available = await getAscendApiKey().then(() => true, () => false);
+    res.json({ available });
+  })
+);
 
 // Confirmed against a real AscendAPI key (see docs/ARCHITECTURE.md's
 // AscendAPI bullet): `name` fuzzy-matches by relevance (not a strict

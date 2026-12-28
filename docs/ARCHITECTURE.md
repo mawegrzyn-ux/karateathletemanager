@@ -579,12 +579,10 @@ coach-run attendance) — this is personal athlete itinerary planning.
   `exercise` item carries its own name/explanation/optional video and/or
   image link, and is measured by `sets`+`reps`, `duration_seconds`
   (time), or `distance_meters` (e.g. a 400m sprint or 5000m run); a
-  `rest` item just carries `duration_seconds`. The wizard's "Measured by" select
-  (`ItemStageContent`'s `"measure"` stage) picks which of the three the
-  "details" stage that follows asks for. Osu can write more than that
-  ("3 × 30 s", a rest with an explanation): the wizard then shows those
-  fields too and keeps them until the type or measure is changed
-  (`fieldsInUse`). Validation is lenient — only
+  `rest` item just carries `duration_seconds`. Any of the three can be done
+  in sets ("3 × 30 s"). Osu can write more than that ("3 × 10 · 30 s", a
+  rest with an explanation): the editor then shows those fields too and
+  keeps them until something else is counted. Validation is lenient — only
   `item_type` is required, so a plan (including an exercise's name) can
   be built up field-by-field without every in-progress item needing to
   be fully filled in yet — but `sets` (max 50), `reps` (max 1000),
@@ -610,196 +608,33 @@ coach-run attendance) — this is personal athlete itinerary planning.
   For editors of the module library, the page surfaces any save failure
   (bad bounds, network error) via a `Toast`, since every field edit
   auto-saves immediately and previously failed silently.
-- **Creating a module is a step-by-step wizard whose steps are the
-  exercise/rest items only** (`admin/TrainingModules.tsx`). General info
-  (Title/Explanation/Type) is a screen of its own before step 1, not
-  counted in the step total — the caption just reads "General info"
-  there, and switches to `Step {itemIndex+1} of {items.length} ·
-  {stageLabel}` once past it. Each item is itself broken into small,
-  lazily-revealed stages rather than one long field list —
-  `stagesFor(item)` returns `["type", "name", "measure", "details",
-  "media"]` for an exercise (pick exercise-vs-rest first, since that
-  decides everything downstream; then name/explanation; then how it's
-  measured; then the sets-or-duration fields that choice implies; then
-  optional video/image last) or just `["type", "details"]` for a rest
-  item (straight from type to its one duration field — it has no name,
-  measure choice, or media). `ItemStageContent` renders one stage's
-  fields at a time and is shared by both the create wizard and the
-  edit-flow's per-step editor below, so the stage markup exists once.
-  Navigation is split across two rows: a top row of icon buttons
-  (`IconBtn`, matching the app's existing emoji-icon conventions) for
-  ← Back / → Next (walk one stage at a time, crossing into the next
-  item once the current one's stages run out, or back into the
-  previous item's last stage, or back onto General Info from item 1's
-  first stage) and ✓ Finish (submits everything gathered so far from
-  any point, not just the end); and, only while a step is open, a
-  second row of two labeled text buttons — a bare "+" icon there read
-  as unclear, so **+ Add step** and **🗑 Remove step** spell out what
-  they do. Add step always appends a brand new blank item and jumps
-  straight to its first (type) stage regardless of which stage/item
-  you're currently on (a genuinely new item's type isn't decided yet,
-  so it still needs asking); Remove step deletes the current item
-  outright (dropping back to General Info if it was the last one
-  left). All wizard state lives inside `CreateModuleWizard` itself and
-  it's only mounted while the create drawer is open, so each open
-  starts fresh with no reset boilerplate needed in the parent.
-  **Fixed: switching stages/items showed the previous one's stale field
-  values.** The stage fields are uncontrolled (`defaultValue` + `onBlur`,
-  matching every other auto-saving form in the app) so mid-edit
-  keystrokes don't fight the cursor — but that means React won't
-  refresh their displayed value when a *different* item or stage swaps
-  into the same position without unmounting. `<ItemStageContent
-  key={`${itemIndex}-${stage}`} .../>` forces a remount on every
-  stage/item change so the fields always reflect what's actually being
-  edited, never leftover DOM state from the previous screen. While a
-  step is open (any stage other than General Info), a persistent
-  `<h2>` above the stage caption always shows that step's own name
-  ("Front kick", or "Rest", or "New exercise" for one not yet named) so
-  it stays obvious which exercise you're editing no matter how many
-  stages deep you are.
-- **Editing an existing module always jumps straight into the wizard
-  too** — tapping a module in the list opens `EditModuleWizard`, the
-  same general-info-then-stage-by-stage flow `CreateModuleWizard` uses
-  (shares `stagesFor`/`ItemStageContent`/`IconBtn`), rather than a page
-  where every item was open at once with drag-to-reorder handles
-  alongside the general-info fields — mixing "edit a field" with
-  "reorder everything" on one screen read as confusing. Every field
-  auto-saves via `PATCH` the moment it's touched (the existing
-  replace-all-the-`items`-array pattern for item fields, single-key
-  patches for title/explanation/type), so there's no separate
-  create-only "Finish" submit step — its ✓ button here just closes the
-  drawer, since by the time you'd tap it everything is already saved.
-  Unlike the create wizard, the edit flow's footer content differs by
-  stage rather than always showing the same Back/Next/Finish row: the
-  General Info screen shows only a **+ Add activity** button (adding is
-  the one activity-list action that isn't already available inline via
-  `ActivitiesList`'s own 🗑/⠿ per-row controls, so it needed a footer
-  button; Back/Next/Done and Remove activity would be redundant there
-  since there's nothing to navigate to or remove yet), while an
-  activity's own stage screens show the ← Back/→ Next/✓ Done row and
-  drop **+ Add activity**/**🗑 Remove activity** entirely (adding jumps
-  you into the new activity anyway, and removing one you're not
-  currently looking at doesn't make sense from inside a different
-  activity's screen — both actions live only on General Info now,
-  reachable via ← Back). The module's own delete action also moved out
-  of this drawer entirely, onto an icon-only `DeleteButton` on the
-  module's own list row (see below) — full-module delete didn't need
-  to live inside the same footer as per-activity navigation, and
-  removing it freed the General Info screen to end with just the one
-  clear "+ Add activity" action. Both the general-info and activity
-  footers are laid out as a true flex child (`h-full flex-col` wrapper,
-  `flex-1 overflow-y-auto` content pane, un-flexed footer) rather than
-  `sticky bottom-0` — sticky only pins while scrolling past it, so on a
-  short screen (few fields, no activities yet) the footer used to sit
-  wherever the content ended, with a dead gap below it down to the
-  drawer's true bottom edge; the flex layout keeps it flush against the
-  bottom of the drawer regardless of content length, with a `border-t`
-  divider separating it from the scrollable content above. The
-  general-info screen no longer counts as a step, matching creation's
-  convention. Each exercise/rest item is now
-  called an **activity** in every user-facing string — the breadcrumb
-  reads "Activity N of M" (was "Step N of M"), and the footer buttons
-  read "Add activity"/"Remove activity" (were "Add step"/"Remove
-  step"); internal identifiers (`insertActivity`/`removeActivity`/
-  `selectActivity`/`activityError`) were renamed to match. "Step" is
-  still the right word for the generic step-by-step-wizard *pattern*
-  this flow uses (each stage screen is still a "step" in that sense) —
-  it just wasn't the right word for what one of those steps actually
-  *is*, and reusing it for both read as though they meant the same
-  thing.
-  **Activities list.** The General Info screen of both wizards also
-  renders `ActivitiesList` — every item as a one-line row
-  (`itemSummary`, "Oi-zuki — 3 × 10" or "Rest 1 min", the same line every
-  other screen shows), with a 🗑 to remove without entering the
-  item at all (not the ✕ used elsewhere for "clear/cancel" — a red X
-  reads ambiguously next to an actual delete action) and a ⠿ drag
-  handle to reorder. This is what makes the list at-a-glance and
-  sortable again despite always jumping into the per-activity wizard
-  rather than a free-form editable list — the two aren't mutually
-  exclusive once the list only reorders/removes/opens rather than also
-  hosting field edits. Tapping a row's label opens that activity, but
-  starts at stage index 1 (`EXISTING_ACTIVITY_STAGE_INDEX`) — name-and-
-  explanation for an exercise, the duration field for a rest — skipping
-  the type stage, since an existing item's type was already decided
-  when it was created and re-asking it first is just an extra tap;
-  only a brand new item via Add activity still starts at stage 0.
-  **Drag-and-drop, not ▲/▼ buttons** (a reversal of this app's own
-  earlier stance — `NavTabsEditor` and this same list both originally
-  used ▲/▼ specifically to avoid drag-and-drop's known touch problems):
-  requested explicitly for this list, so it uses the same long-press-
-  then-pointer-drag pattern as the Day view's timed-event rescheduling
-  (`LONG_PRESS_MS` = 350ms arms the drag, `MOVE_CANCEL_PX` cancels the
-  pending arm if the finger moves too far first — treating that as a
-  scroll, not drag intent) rather than native HTML5 drag-and-drop,
-  which is what actually caused the touch problems the ▲/▼ buttons were
-  originally introduced to avoid — the long-press gesture itself was
-  never the issue. The drag only arms from the ⠿ handle specifically,
-  not the whole row, so the row's own tap-to-open target is never at
-  risk of accidentally starting a drag. Reordering happens locally
-  (`displayItems`, resynced from the `items` prop whenever no drag is
-  active) as the drag crosses each row-height boundary, purely for live
-  visual feedback; the parent's `onReorder` (which persists via `PATCH`
-  in the edit wizard) fires only once, on release, rather than once per
-  boundary crossed.
-- **Fixed: the Back/Next/Finish/Add-activity/Remove-activity controls
-  ran straight into the exercise fields above them with no visual
-  break,** reading as part of the same form rather than navigation.
-  Both wizards wrap that whole button block in a footer with its own
-  `border-t` and `bg-white` — visually separated from the fields by the
-  divider (the create wizard still uses `sticky bottom-0` for this; the
-  edit wizard was later upgraded to the `h-full flex-col` layout
-  described above for true bottom-anchoring regardless of content
-  length, see "Fixed: the edit wizard's footer..." below). The
-  whole-module delete action lives on the module's own list row (an
-  icon-only `DeleteButton` in the tile's top-right corner, `absolute
-  right-2 top-2 z-10` — the same overlay pattern `PostCard` uses for a
-  social post's edit/delete pair) rather than inside the edit drawer at
-  all, so it's never competing for attention with the activity-level
-  Back/Next/Remove-activity controls the way it originally did when it
-  lived in the same footer.
-- **Fixed: the edit wizard's footer used to sit wherever the content
-  ended rather than anchored to the drawer's bottom edge** — `sticky
-  bottom-0` only pins an element once you've scrolled past its natural
-  position, so on a short General Info screen (a module with no
-  activities yet, say) the footer just trailed off after the last
-  field, leaving a dead gap of empty space below it down to the
-  drawer's true bottom. `EditModuleWizard`'s root now uses `flex h-full
-  flex-col` with the scrollable fields in a `flex-1 overflow-y-auto`
-  pane and the footer as an un-flexed final child, so the footer is
-  always flush against the bottom of the drawer no matter how little
-  content is above it. The footer's own content also now differs by
-  stage instead of always showing the same row: General Info shows
-  only **+ Add activity** (adding an activity is the one action
-  `ActivitiesList`'s own inline 🗑/⠿ controls don't already cover), and
-  an activity's own stage screens show only ← Back/→ Next/✓ Done — **+
-  Add activity**/**🗑 Remove activity** were dropped from the activity
-  screens entirely, since both actions are reachable from General Info
-  (Add jumps straight into the new activity; removing one already has
-  its own 🗑 on that activity's row in `ActivitiesList`) and duplicating
-  them on every activity screen was redundant.
-- **Fixed: an activity's own stage screen didn't show how many activities
-  the module had, or how far into that activity's own stages you were.**
-  `EditModuleWizard`'s per-activity header now renders the activity's
-  name followed by the module's total activity count in parentheses
-  (`Push ups (2)`), with a `{stageIndex + 1} of {stages.length}` caption
-  in small text below it — replacing the old single-line `Activity N of
-  M · {stageLabel}` caption (which conflated "which activity" with
-  "which stage" in one string). **Fixed: closing an activity's stage
-  screen — via ✓ Done or the drawer's own ✕ — exited straight to the
-  training modules list instead of returning to General Info,** even
-  though ← Back already handled this correctly one stage/activity at a
-  time. ✓ Done now always calls `setOnGeneralInfo(true)` directly rather
-  than the drawer-closing `onClose` it previously reused. The drawer's
-  own ✕ (rendered by `Drawer` itself in the parent `TrainingModules`
-  component, outside `EditModuleWizard`) needed the same fix but has no
-  visibility into the wizard's internal stage state, so `onGeneralInfo`/
-  `setOnGeneralInfo` were lifted out of `EditModuleWizard` into
-  `TrainingModules` as controlled props (reset to `true` every time a
-  module row is opened, replacing the free reset `useState(true)`
-  previously got from the wizard's `key={editing.id}` remount): the
-  parent's `Drawer onClose` now checks this lifted flag and returns to
-  General Info instead of closing when an activity is open, only
-  actually closing the drawer once General Info itself is showing.
+- **A session is written as one list** (`ExerciseList`,
+  `app/src/components/ExerciseList.tsx`), the same in a new session
+  (`NewSession` in `admin/TrainingModules.tsx`: kept on the page and sent
+  whole with "Save session") and in one that exists (`EditSession`: each
+  change saves itself through `useSessionSaves`).
+  - *Writing*: a line, Enter, the next line. `readExercise`
+    (`app/src/utils/exercises.ts`) reads the amount off its end: "Mae-geri
+    3x10", "Plank 3 x 30 s", "Run 5 min", "Sprint 6 x 60 m", "Rest 90 s".
+    Only what is clearly an amount counts: "Heian 5" is a name. What still
+    stands in the box is added when the session is saved or closed.
+  - *Changing*: a tap opens the row in place (`ExpandingRow`) with its name,
+    amount (reps, time or distance, each in sets), explanation, video and
+    photo, and "Remove", which asks first. An upload that ends after its row
+    was closed still goes to the right exercise, because changes go by id.
+  - *Order*: a long press on the ⠿ handle (`LONG_PRESS_MS`) picks a row up,
+    so a swipe that starts there still scrolls. The list only makes room
+    while the row is on its way (`useDragging` moves rows with transforms,
+    never in the DOM, or the handle would lose the finger); the new order is
+    saved once, on release.
+  - *Shortcuts*: "+ Rest", "Copy a session" (adds copies of its exercises)
+    and, where the exercise search is set up, "Find an exercise".
+  - Explanation, type and icon of the session itself are under "More
+    options".
+- **From the library to the schedule**: each session has a calendar button on
+  its row, and "Add to schedule" at the foot of its drawer. Both open the
+  same form as the schedule's own "+" (`EventForm`), as a training with this
+  session in it. Swiping the row to the left does the same.
 - **Training module types.** A shared, admin-managed lookup
   (`nk_training_module_types`: `id`, `name`, `icon`, `bg_color`) — same
   shape as `nk_event_types` (icon + color, see below) — for tagging a
@@ -813,9 +648,8 @@ coach-run attendance) — this is personal athlete itinerary planning.
   `karateStyles.js`/`katas.js`). `admin/TrainingModuleTypes.tsx` is a
   list+drawer (`/admin/training-module-types`,
   admin-only, "Manage training types" tile in `More.tsx`'s Admin
-  section alongside Katas/Karate styles). A `TypeSelect` dropdown
-  (shared between the wizard's step 0 and the existing module's edit
-  drawer) lets a module optionally pick one type; `TrainingModuleView`
+  section alongside Katas/Karate styles). A module can
+  have one type, under "More options"; `TrainingModuleView`
   (the shared read-only view) renders it as a small badge above the
   explanation, and the admin list row shows it as a `Badge` next to the
   title.
@@ -964,13 +798,11 @@ coach-run attendance) — this is personal athlete itinerary planning.
   filter/grouping drawer, and per-type colors.**
   `nk_training_modules.archived` (boolean, default `false`) hides a
   module from the default list without losing it or breaking any
-  event/item that still links to it. The list row's icon-only action
-  (`admin/TrainingModules.tsx`) is an archive/unarchive toggle (📦 / 📤, a
-  plain `PATCH { archived }` via `useSessionSaves`) rather
-  than a delete — archiving is reversible so it needs no confirm step,
-  unlike `DeleteButton`. Actual deletion moved into `EditModuleWizard`'s
-  general-info screen as a full `DeleteButton` (not `iconOnly`), the only
-  place it's reachable from now, and is refused (`409`, "Used by 3
+  event/item that still links to it. Swiping the list row all the way
+  to the right (`admin/TrainingModules.tsx`) archives or unarchives it (a
+  plain `PATCH { archived }` via `useSessionSaves`) — it's reversible, so it
+  needs no confirm step, unlike `DeleteButton`. Actual deletion is at the
+  foot of its drawer, and is refused (`409`, "Used by 3
   upcoming events and 1 programme. Archive it instead.") for a module
   that an event which isn't over yet or a programme uses (`usedBy`,
   `trainingModules.js`). An archived module's row content area
@@ -1425,22 +1257,10 @@ coach-run attendance) — this is personal athlete itinerary planning.
   `videoUrl`→`video_url`, `imageUrls["720p"]` (falling back to the plain
   `imageUrl`)→`image_url` — `sets`/`reps`/`duration_seconds` stay
   coach-entered since AscendAPI doesn't provide those. On the frontend,
-  `admin/TrainingModules.tsx`'s `ExerciseImportDrawer` (search box +
-  result list, tap a result to import) sits on the exercise-item
-  wizard's existing "name" stage (`ItemStageContent`) behind an "🔍
-  Import from ExerciseDB" button, and hands back
-  `{name, explanation, video_url, image_url}` via the same `onChange`
-  every other field on that stage already uses. The name/explanation
-  inputs are normally uncontrolled (`defaultValue` + `onBlur`, matching
-  the app's own field-saves-itself convention) so an import's `onChange`
-  alone wouldn't visually update them — a local `importVersion` counter,
-  bumped on every import, is used as part of their `key` to force a
-  remount and pick up the new `defaultValue`; the "media" stage's
-  `MediaField`s are already `value`-controlled so they update for free.
-  Not configured yet → `exerciseSearch.js` returns 400 with a message
-  the drawer shows inline rather than an error toast, so a club that
-  hasn't set up a key just sees "ask an admin" text instead of a broken
-  search box.
+  "Find an exercise" under the list of a session opens `ExerciseSearch`
+  (`app/src/components/ExerciseSearch.tsx`), which looks for what was typed
+  so far; a tap on a result adds that exercise to the session. The button is
+  only there once a key is set up (`GET /exercise-search/available`).
 - **Events and itinerary items share one type set**: no more hardcoded
   `EVENT_TYPES`/`ITEM_TYPES` arrays — event and item types are now the
   per-club `nk_event_types` rows described below, and both event and item
@@ -3146,8 +2966,7 @@ bulk operations scoped to the whole enrollment.
   imported into `admin/TrainingModules.tsx`) is a plain list+drawer
   (search box + full-form drawer) rather than a paginated wizard — a
   programme session is just "pick an existing training session for a
-  weekday," with none of the deep per-item sub-forms
-  `CreateModuleWizard` exists for. Each weekday is its own accordion
+  weekday". Each weekday is its own accordion
   section (search box + "+ Add"/`🗑`), the same nested-line-item-in-a-
   drawer and search-based-picker shapes already used elsewhere
   (`ItemsSection` in `Schedule.tsx`, `MemberEditor` in `admin/Clubs.tsx`)
@@ -3425,8 +3244,7 @@ hardcoded:
   (remove) icon buttons, plus an "Add a tab" list of the remaining
   options — icon buttons rather than drag-and-drop, since this is a
   touch-first app and native HTML5 drag-and-drop doesn't work well on
-  touch without extra plumbing (the training-module wizard hit this
-  same issue and switched to Back/Next buttons).
+  touch without extra plumbing.
 - **Club override**: `nk_clubs.forced_nav_tabs` (`JSONB`, nullable) lets
   a club manager (`isClubAdmin` — global admin, or a coach with
   `is_admin = TRUE` on that specific `nk_coach_clubs` row) force the

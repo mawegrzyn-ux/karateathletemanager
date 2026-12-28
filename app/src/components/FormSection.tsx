@@ -151,31 +151,37 @@ export function Rows({ children, first = 3 }: { children: ReactNode; first?: num
 export function ExpandingRow({
   open,
   onToggle,
+  lead,
   face,
   children,
 }: {
   open: boolean;
   onToggle: () => void;
+  // A control of its own before the row, such as a handle to move it with.
+  lead?: ReactNode;
   face: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className="flex min-h-[44px] w-full items-center gap-2 py-2 text-left"
-      >
-        <span className="flex min-w-0 flex-1 items-center justify-between">
-          {face}
-        </span>
-        <Icon
-          name="chevron"
-          size={20}
-          className={`text-stone-600 ${open ? "rotate-180" : ""}`}
-        />
-      </button>
+      <div className="flex items-center">
+        {lead}
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={onToggle}
+          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 py-2 text-left"
+        >
+          <span className="flex min-w-0 flex-1 items-center justify-between">
+            {face}
+          </span>
+          <Icon
+            name="chevron"
+            size={20}
+            className={`text-stone-600 ${open ? "rotate-180" : ""}`}
+          />
+        </button>
+      </div>
       {open && <div className="flex flex-col gap-4 pb-4 pt-2">{children}</div>}
     </div>
   );

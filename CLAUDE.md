@@ -106,6 +106,9 @@ picked or pressed has an edge. All of it is in
   isn't there when nothing waits.
 - `BesidePhoto` puts a person's photo beside their name, not above it.
 - What is seldom needed goes under `MoreOptions`, at the end.
+- Many small things in a row are written as a list, one line each, and not
+  one form after another: `ExerciseList` takes "Mae-geri 3 x 10", Enter, the
+  next. A tap opens a line for the rest of it.
 - A new record starts with what is usually right, filled in from the last one
   like it. Who it's for is never guessed.
 
@@ -116,7 +119,7 @@ about two screens.
 
 Any field that holds a photo or video (athlete/coach `photo_url`, a
 training-module exercise's `video_url`/`image_url` — see
-`admin/TrainingModules.tsx`) uses the shared `MediaField` (`ui.tsx`,
+`ExerciseList.tsx`) uses the shared `MediaField` (`ui.tsx`,
 `kind: "image" | "video"`): a text input to paste a link, an "Upload"
 button that posts the chosen file to `POST /api/uploads`, and a live
 preview (YouTube links embed a player; other video/image URLs render a
@@ -164,10 +167,10 @@ list row has no icon-only tap control for it at all — archive/unarchive
 is triggered by swiping the row (a deliberate deep swipe, since it's a
 status change worth some intent behind it, even though it's reversible
 and non-destructive so it needs no confirmation, unlike `DeleteButton`).
-An archived row instead shows a plain, non-interactive box icon in the
-same top-right corner spot as a status indicator — nothing renders there
-when the row isn't archived, and nothing renders there for unarchiving
-either, since that's just "archived or not," not a second icon to tap.
+An archived row instead shows a plain, non-interactive box icon in its
+top-right corner as a status indicator, not a second icon to tap. (On one
+that isn't archived, a training session has its "Add to schedule" button
+there.)
 Actual deletion moves entirely into the entity's detail `Drawer`, as a
 full `DeleteButton` (not `iconOnly`) at the bottom, same placement as any
 other detail-drawer delete. This still honors "never inline on the list
