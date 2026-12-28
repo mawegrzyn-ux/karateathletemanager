@@ -49,13 +49,15 @@ function shortMonthDay(dateStr: string) {
 // "Mon 1 Mar" for a date in a row, in the word order of the phone's own
 // language; the year only when it isn't this one.
 export function shortDateLabel(dateStr: string) {
-  return new Date(`${dateStr}T00:00:00Z`).toLocaleDateString(undefined, {
+  const label = new Date(`${dateStr}T00:00:00Z`).toLocaleDateString(undefined, {
     weekday: "short",
     day: "numeric",
     month: "short",
     year: dateStr.startsWith(todayStr().slice(0, 4)) ? undefined : "numeric",
     timeZone: "UTC",
   });
+  // With a year, British English is given a comma: "Mon, 1 Mar 2027".
+  return label.replace(/^(\p{L}+), (?=\d)/u, "$1 ");
 }
 
 // "1 Mar 2025" for something on record: a birthday, a grading, a result.

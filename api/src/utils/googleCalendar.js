@@ -311,12 +311,12 @@ async function deleteEventFromConnectedUsers(links) {
   await Promise.all(
     links.map((link) => deleteGoogleEvent(link.user_id, link.calendar_id, link.google_event_id))
   );
-  const eventIds = [...new Set(links.map((l) => l.event_id))];
-  if (eventIds.length > 0) {
-    await pool.query(`DELETE FROM nk_google_calendar_events WHERE event_id = ANY($1::int[])`, [
-      eventIds,
-    ]);
-  }
+  // Only theirs: somebody else may still have the same event.
+  await pool.query(
+    `DELETE FROM nk_google_calendar_events
+     WHERE (user_id, event_id) IN (SELECT * FROM unnest($1::int[], $2::int[]))`,
+    [links.map((l) => l.user_id), links.map((l) => l.event_id)]
+  );
 }
 
 // Removes every Google event this user has synced, then their account

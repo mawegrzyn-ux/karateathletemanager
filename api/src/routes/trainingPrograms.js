@@ -1,10 +1,9 @@
 // Training Programmes: a weekly pattern of training sessions (weekday +
-// training module) repeated over duration_weeks. An athlete (or their
-// coach, on their behalf) "enrolls" from a chosen start date, which bulk-
-// generates the individual nk_events rows the same way events.js's own
-// `repeat` feature generates a batch of occurrences - reusing that file's
-// copyModuleItemsToEventItems/syncToGoogleCalendar/EVENT_FIELDS (attached
-// to its router export) rather than duplicating them.
+// training module) repeated over duration_weeks. Starting one, for yourself or
+// as a coach for a whole group, puts every session of it on the schedule: one
+// event for all of them together, like any other class. The events are a series
+// (nk_events.recurrence_id), and each athlete's enrollment has the same id.
+const crypto = require("node:crypto");
 const { Router } = require("express");
 const pool = require("../db/pool");
 const authorize = require("../middleware/authorize");
@@ -14,7 +13,13 @@ const googleCalendar = require("../utils/googleCalendar");
 const { sessionsToCopy } = require("../utils/moduleItems");
 const eventsRouter = require("./events");
 
-const { copyModuleItemsToEventItems, syncToGoogleCalendar, EVENT_FIELDS } = eventsRouter;
+const {
+  copyModuleItemsToEventItems,
+  syncToGoogleCalendar,
+  takeOffGoogleCalendar,
+  resolveEventClubId,
+  EVENT_FIELDS,
+} = eventsRouter;
 
 const router = Router();
 
@@ -77,6 +82,35 @@ async function insertSessions(client, programId, sessions) {
       [programId, weekday, s.training_module_id, position]
     );
   }
+}
+
+// The day's sessions in this order, instead of what it had. The app does the
+// same for a programme that isn't saved yet (setDay, TrainingProgrammes.tsx).
+async function replaceDay(client, programId, weekday, moduleIds) {
+  await client.query(
+    `DELETE FROM nk_training_program_sessions WHERE program_id = $1 AND weekday = $2`,
+    [programId, weekday]
+  );
+  await client.query(
+    `INSERT INTO nk_training_program_sessions (program_id, weekday, training_module_id, position)
+     SELECT $1, $2, id, n - 1 FROM unnest($3::int[]) WITH ORDINALITY AS day (id, n)`,
+    [programId, weekday, moduleIds]
+  );
+}
+
+// Every date of a programme that starts on this day, in the order they come.
+// programmeDates in app/src/utils/programmes.ts counts them the same way.
+function sessionDates(startDateStr, weeks, sessions) {
+  const dates = [];
+  for (let week = 0; week < weeks; week++) {
+    for (const session of sessions) {
+      dates.push({
+        date: occurrenceDate(startDateStr, session.weekday, week),
+        training_module_id: session.training_module_id,
+      });
+    }
+  }
+  return dates.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // First date >= startDateStr matching `weekday`, then + weekOffset weeks.
@@ -230,6 +264,53 @@ router.patch(
   })
 );
 
+// The sessions of one weekday. Each day is saved on its own, so that two
+// changes at the same time don't undo each other.
+router.put(
+  "/:id/days/:weekday",
+  authorize("coach"),
+  asyncHandler(async (req, res) => {
+    const weekday = Number(req.params.weekday);
+    const moduleIds = req.body?.training_module_ids;
+    if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) {
+      return res.status(400).json({ error: { message: "weekday must be between 0 and 6" } });
+    }
+    if (!Array.isArray(moduleIds) || !moduleIds.every(Number.isInteger)) {
+      return res
+        .status(400)
+        .json({ error: { message: "training_module_ids must be a list of ids" } });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const { rowCount } = await client.query(
+        `UPDATE nk_training_programs SET updated_at = NOW() WHERE id = $1`,
+        [req.params.id]
+      );
+      if (rowCount === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: { message: "Training programme not found" } });
+      }
+      await replaceDay(client, req.params.id, weekday, moduleIds);
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      if (err.code === "23503") {
+        return res
+          .status(400)
+          .json({ error: { message: "That training session isn't there any more" } });
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    const { rows } = await pool.query(`${PROGRAM_QUERY} HAVING p.id = $1`, [req.params.id]);
+    res.json({ program: rows[0] });
+  })
+);
+
 router.delete(
   "/:id",
   authorize("coach"),
@@ -244,25 +325,30 @@ router.delete(
   })
 );
 
-// Bulk-generates the actual Schedule events for one or more athletes,
-// same "insert in a transaction, then fire-and-forget Google Calendar
-// sync per event after commit" shape events.js's own POST / uses for its
-// `repeat` feature. resolveAthleteIds does the exact same self-vs-coach-
-// vs-admin branching POST /events already relies on, so a coach bulk-
-// enrolling a squad and an athlete self-enrolling are the same code path.
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// Puts a programme on the schedule of one or more athletes. Who that can be is
+// up to resolveAthleteIds, as it is for POST /events.
 router.post(
   "/:id/enroll",
   asyncHandler(async (req, res) => {
-    const { start_date, athlete_ids } = req.body ?? {};
+    const { start_date, start_time, end_time, venue_id, location, athlete_ids } =
+      req.body ?? {};
     if (!start_date || !/^\d{4}-\d{2}-\d{2}$/.test(start_date)) {
       return res
         .status(400)
         .json({ error: { message: "start_date (YYYY-MM-DD) is required" } });
     }
+    if ([start_time, end_time].some((time) => time != null && !TIME_RE.test(time))) {
+      return res.status(400).json({ error: { message: "Times must look like 18:00" } });
+    }
+    if (end_time != null && (start_time == null || end_time < start_time)) {
+      return res.status(400).json({ error: { message: "It ends before it starts" } });
+    }
 
     let athleteIds;
     try {
-      athleteIds = await resolveAthleteIds(req.user, athlete_ids);
+      athleteIds = [...new Set(await resolveAthleteIds(req.user, athlete_ids))];
     } catch (err) {
       if (err.status) {
         return res.status(err.status).json({ error: { message: err.message } });
@@ -290,99 +376,110 @@ router.post(
         .json({ error: { message: "This training programme has no sessions yet" } });
     }
 
-    const totalEvents = program.duration_weeks * sessions.length;
-    if (totalEvents > MAX_PROGRAM_ENROLLMENT_EVENTS) {
+    const dates = sessionDates(start_date, program.duration_weeks, sessions);
+    if (dates.length > MAX_PROGRAM_ENROLLMENT_EVENTS) {
       return res.status(400).json({
         error: {
-          message: `That would add ${totalEvents} sessions. The most at once is ${MAX_PROGRAM_ENROLLMENT_EVENTS}.`,
+          message: `That would add ${dates.length} sessions. The most at once is ${MAX_PROGRAM_ENROLLMENT_EVENTS}.`,
         },
       });
     }
 
     const moduleIds = [...new Set(sessions.map((s) => s.training_module_id).filter(Boolean))];
-    const createdEvents = [];
-    for (const athleteId of athleteIds) {
-      const { rows: clubRows } = await pool.query(
-        `SELECT club_id FROM nk_athlete_clubs WHERE athlete_id = $1 ORDER BY club_id LIMIT 1`,
-        [athleteId]
+    const clubId = await resolveEventClubId(req.user, undefined, athleteIds);
+    const seriesId = crypto.randomUUID();
+    const events = [];
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const moduleInfoById = await sessionsToCopy(client, moduleIds);
+      const { rows: enrollments } = await client.query(
+        `INSERT INTO nk_training_program_enrollments
+           (training_program_id, athlete_id, created_by_user_id, start_date, recurrence_id)
+         SELECT $1, athlete_id, $3, $4, $5 FROM unnest($2::int[]) AS athlete_id
+         RETURNING id`,
+        [program.id, athleteIds, req.user.id, start_date, seriesId]
       );
-      const clubId = clubRows[0]?.club_id ?? null;
+      // Of one athlete only, they go when the athlete or the enrollment does.
+      const ownerId = enrollments.length === 1 ? enrollments[0].id : null;
 
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        const moduleInfoById = await sessionsToCopy(client, moduleIds);
-        const { rows: enrollRows } = await client.query(
-          `INSERT INTO nk_training_program_enrollments
-             (training_program_id, athlete_id, created_by_user_id, start_date)
-           VALUES ($1, $2, $3, $4)
-           RETURNING id`,
-          [program.id, athleteId, req.user.id, start_date]
+      for (const [index, { date, training_module_id }] of dates.entries()) {
+        const moduleInfo = moduleInfoById.get(training_module_id);
+        const { rows } = await client.query(
+          `INSERT INTO nk_events
+             (title, event_type, club_id, start_date, end_date, start_time, end_time,
+              venue_id, location, training_module_id, recurrence_id,
+              program_enrollment_id, sequence_index)
+           VALUES ($1, 'training', $2, $3, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           RETURNING ${EVENT_FIELDS}`,
+          [
+            moduleInfo?.title || "Training",
+            clubId,
+            date,
+            start_time ?? null,
+            end_time ?? null,
+            venue_id ?? null,
+            location || null,
+            training_module_id,
+            seriesId,
+            ownerId,
+            index,
+          ]
         );
-        const enrollmentId = enrollRows[0].id;
-
-        let sequenceIndex = 0;
-        for (let week = 0; week < program.duration_weeks; week++) {
-          for (const session of sessions) {
-            const moduleInfo = moduleInfoById.get(session.training_module_id);
-            const date = occurrenceDate(start_date, session.weekday, week);
-
-            const { rows: eventRows } = await client.query(
-              `INSERT INTO nk_events
-                 (title, event_type, club_id, start_date, end_date, training_module_id,
-                  program_enrollment_id, sequence_index)
-               VALUES ($1, 'training', $2, $3, $3, $4, $5, $6)
-               RETURNING ${EVENT_FIELDS}`,
-              [
-                moduleInfo?.title || "Training",
-                clubId,
-                date,
-                session.training_module_id,
-                enrollmentId,
-                sequenceIndex,
-              ]
-            );
-            const event = eventRows[0];
-            await client.query(
-              `INSERT INTO nk_event_athletes (event_id, athlete_id) VALUES ($1, $2)`,
-              [event.id, athleteId]
-            );
-            if (moduleInfo) {
-              await copyModuleItemsToEventItems(
-                client,
-                event.id,
-                moduleInfo.items,
-                date,
-                null
-              );
-            }
-            createdEvents.push({ event, athleteId });
-            sequenceIndex++;
-          }
+        await client.query(
+          `INSERT INTO nk_event_athletes (event_id, athlete_id)
+           SELECT $1, unnest($2::int[])`,
+          [rows[0].id, athleteIds]
+        );
+        if (moduleInfo) {
+          await copyModuleItemsToEventItems(
+            client,
+            rows[0].id,
+            moduleInfo.items,
+            date,
+            start_time
+          );
         }
-        await client.query("COMMIT");
-      } catch (err) {
-        await client.query("ROLLBACK");
-        throw err;
-      } finally {
-        client.release();
+        events.push({ ...rows[0], athlete_ids: athleteIds });
       }
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      if (err.code === "23503") {
+        return res.status(400).json({
+          error: { message: "One or more of the athletes, or the place, do not exist" },
+        });
+      }
+      throw err;
+    } finally {
+      client.release();
     }
 
-    for (const { event, athleteId } of createdEvents) {
-      syncToGoogleCalendar(() => googleCalendar.syncEventToConnectedUsers(event, [athleteId]));
+    for (const event of events) {
+      syncToGoogleCalendar(() => googleCalendar.syncEventToConnectedUsers(event, athleteIds));
     }
-
     res.status(201).json({
       athlete_count: athleteIds.length,
-      event_count: createdEvents.length,
+      event_count: events.length,
+      events,
     });
   })
 );
 
+// The events (ev) of an enrollment (e): made for this athlete alone, or for a
+// group that they are still in.
+const OWN_EVENTS = `
+  nk_training_program_enrollments e
+  JOIN nk_events ev ON ev.program_enrollment_id = e.id
+    OR (ev.recurrence_id = e.recurrence_id AND EXISTS (
+      SELECT 1 FROM nk_event_athletes
+      WHERE event_id = ev.id AND athlete_id = e.athlete_id
+    ))`;
+
 // One athlete's active enrollments (their own, or one a manager - coach/
-// admin - is allowed to see), each with its generated events so the UI
-// can offer a real event to anchor a "shift from here" against.
+// admin - is allowed to see), each with its events so the UI can offer a
+// real one to move the rest from. One of which nothing is left on the
+// schedule isn't active any more.
 router.get(
   "/enrollments/:athleteId",
   asyncHandler(async (req, res) => {
@@ -393,47 +490,131 @@ router.get(
 
     const { rows: enrollments } = await pool.query(
       `SELECT e.id, e.training_program_id, e.athlete_id, e.start_date, e.created_at,
-              p.title AS program_title
-       FROM nk_training_program_enrollments e
+              p.title AS program_title, own.events
+       FROM (
+         SELECT e.id, json_agg(json_build_object(
+             'id', ev.id, 'title', ev.title, 'start_date', ev.start_date,
+             'sequence_index', ev.sequence_index
+           ) ORDER BY ev.sequence_index) AS events
+         FROM ${OWN_EVENTS}
+         WHERE e.athlete_id = $1
+         GROUP BY e.id
+       ) own
+       JOIN nk_training_program_enrollments e ON e.id = own.id
        LEFT JOIN nk_training_programs p ON p.id = e.training_program_id
-       WHERE e.athlete_id = $1
-       ORDER BY e.start_date DESC`,
+       ORDER BY e.start_date DESC, e.id DESC`,
       [athleteId]
     );
-    if (enrollments.length === 0) {
-      return res.json({ enrollments: [] });
-    }
-
-    const { rows: events } = await pool.query(
-      `SELECT id, program_enrollment_id, title, start_date, sequence_index
-       FROM nk_events
-       WHERE program_enrollment_id = ANY($1::int[])
-       ORDER BY sequence_index`,
-      [enrollments.map((e) => e.id)]
-    );
-    const eventsByEnrollment = new Map();
-    for (const ev of events) {
-      if (!eventsByEnrollment.has(ev.program_enrollment_id)) {
-        eventsByEnrollment.set(ev.program_enrollment_id, []);
-      }
-      eventsByEnrollment.get(ev.program_enrollment_id).push(ev);
-    }
-
-    res.json({
-      enrollments: enrollments.map((e) => ({
-        ...e,
-        events: eventsByEnrollment.get(e.id) ?? [],
-      })),
-    });
+    res.json({ enrollments });
   })
 );
+
+// Those of an enrollment's events from this one on, and whether somebody else
+// is on them too.
+async function eventsFrom(client, enrollmentId, sequenceIndex = 0) {
+  // Two who leave at the same time mustn't both leave it to the other.
+  await client.query(
+    `SELECT 1 FROM ${OWN_EVENTS} WHERE e.id = $1 ORDER BY ev.id FOR UPDATE OF ev`,
+    [enrollmentId]
+  );
+  const { rows } = await client.query(
+    `SELECT ev.id, EXISTS (
+       SELECT 1 FROM nk_event_athletes
+       WHERE event_id = ev.id AND athlete_id <> e.athlete_id
+     ) AS shared
+     FROM ${OWN_EVENTS}
+     WHERE e.id = $1 AND ev.sequence_index >= $2`,
+    [enrollmentId, sequenceIndex]
+  );
+  return {
+    shared: rows.filter((r) => r.shared).map((r) => r.id),
+    alone: rows.filter((r) => !r.shared).map((r) => r.id),
+  };
+}
+
+// Takes one athlete, with their marks, off events that others stay on.
+async function leaveEvents(client, eventIds, athleteId) {
+  await client.query(
+    `DELETE FROM nk_event_item_athlete_status s USING nk_event_items i
+     WHERE i.id = s.item_id AND i.event_id = ANY($1::int[]) AND s.athlete_id = $2`,
+    [eventIds, athleteId]
+  );
+  for (const table of ["nk_event_athlete_status", "nk_event_athletes"]) {
+    await client.query(
+      `DELETE FROM ${table} WHERE event_id = ANY($1::int[]) AND athlete_id = $2`,
+      [eventIds, athleteId]
+    );
+  }
+  // It may have been theirs alone before others joined.
+  await client.query(
+    `UPDATE nk_events SET program_enrollment_id = NULL WHERE id = ANY($1::int[])`,
+    [eventIds]
+  );
+}
+
+async function takeOffGoogle(eventIds, athleteId) {
+  for (const eventId of eventIds) {
+    const { rows } = await pool.query(
+      `SELECT athlete_id FROM nk_event_athletes WHERE event_id = $1`,
+      [eventId]
+    );
+    await takeOffGoogleCalendar(eventId, [athleteId], rows.map((r) => r.athlete_id));
+  }
+}
+
+// The same event once more, for this athlete alone, with their marks.
+async function copyForAthlete(client, eventId, { id: enrollmentId, athlete_id: athleteId }) {
+  const { rows } = await client.query(
+    `INSERT INTO nk_events
+       (title, event_type, club_id, start_date, end_date, start_time, end_time, daily_times,
+        location, venue_id, kata_id, notes, training_module_id, icon, sequence_index,
+        program_enrollment_id)
+     SELECT title, event_type, club_id, start_date, end_date, start_time, end_time, daily_times,
+        location, venue_id, kata_id, notes, training_module_id, icon, sequence_index, $2
+     FROM nk_events WHERE id = $1
+     RETURNING id`,
+    [eventId, enrollmentId]
+  );
+  const copyId = rows[0].id;
+  await client.query(
+    `INSERT INTO nk_event_athletes (event_id, athlete_id) VALUES ($1, $2)`,
+    [copyId, athleteId]
+  );
+  await client.query(
+    `UPDATE nk_event_athlete_status SET event_id = $2 WHERE event_id = $1 AND athlete_id = $3`,
+    [eventId, copyId, athleteId]
+  );
+  const { rows: items } = await client.query(
+    `SELECT id FROM nk_event_items WHERE event_id = $1 ORDER BY id`,
+    [eventId]
+  );
+  for (const item of items) {
+    const { rows: copies } = await client.query(
+      `INSERT INTO nk_event_items
+         (event_id, item_type, title, item_date, start_time, end_time, time_is_placeholder,
+          notes, training_module_id, training_module_item_id, kata_id, recurrence_id)
+       SELECT $2, item_type, title, item_date, start_time, end_time, time_is_placeholder,
+          notes, training_module_id, training_module_item_id, kata_id, recurrence_id
+       FROM nk_event_items WHERE id = $1
+       RETURNING id`,
+      [item.id, copyId]
+    );
+    await client.query(
+      `UPDATE nk_event_item_athlete_status SET item_id = $2
+       WHERE item_id = $1 AND athlete_id = $3`,
+      [item.id, copies[0].id, athleteId]
+    );
+  }
+  return copyId;
+}
 
 // Shifts an enrollment's events from a chosen anchor session onward by
 // the delta between that session's *current* date (which may already
 // differ from its originally-generated date, if it was individually
 // dragged) and `new_start_date`. Compared by sequence_index, not date -
 // date-based comparison breaks the moment any other event in the same
-// enrollment has been individually rescheduled out of order.
+// enrollment has been individually rescheduled out of order. What the athlete
+// does together with others stays there for them, and moves as a copy.
 router.patch(
   "/enrollments/:id/shift",
   asyncHandler(async (req, res) => {
@@ -457,8 +638,8 @@ router.patch(
     }
 
     const { rows: anchorRows } = await pool.query(
-      `SELECT id, start_date, sequence_index FROM nk_events
-       WHERE id = $1 AND program_enrollment_id = $2`,
+      `SELECT ev.start_date, ev.sequence_index FROM ${OWN_EVENTS}
+       WHERE ev.id = $1 AND e.id = $2`,
       [from_event_id, enrollment.id]
     );
     if (anchorRows.length === 0 || anchorRows[0].sequence_index == null) {
@@ -471,14 +652,24 @@ router.patch(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      const { shared, alone } = await eventsFrom(
+        client,
+        enrollment.id,
+        anchor.sequence_index
+      );
+      const toMove = [...alone];
+      for (const eventId of shared) {
+        toMove.push(await copyForAthlete(client, eventId, enrollment));
+      }
+      await leaveEvents(client, shared, enrollment.athlete_id);
       const { rows: shifted } = await client.query(
         `UPDATE nk_events
          SET start_date = start_date + ($1::date - $2::date),
              end_date = end_date + ($1::date - $2::date),
              updated_at = NOW()
-         WHERE program_enrollment_id = $3 AND sequence_index >= $4
+         WHERE id = ANY($3::int[])
          RETURNING ${EVENT_FIELDS}`,
-        [new_start_date, anchor.start_date, enrollment.id, anchor.sequence_index]
+        [new_start_date, anchor.start_date, toMove]
       );
       const shiftedIds = shifted.map((e) => e.id);
       if (shiftedIds.length > 0) {
@@ -496,6 +687,7 @@ router.patch(
           googleCalendar.syncEventToConnectedUsers(event, [enrollment.athlete_id])
         );
       }
+      syncToGoogleCalendar(() => takeOffGoogle(shared, enrollment.athlete_id));
       res.json({ shifted_event_ids: shiftedIds });
     } catch (err) {
       await client.query("ROLLBACK");
@@ -506,11 +698,9 @@ router.patch(
   })
 );
 
-// Removes a whole enrollment from a schedule - every event it generated
-// cascades away via program_enrollment_id's ON DELETE CASCADE, so the
-// Google Calendar link rows for them must be captured first (same
-// "capture before the cascade wipes them" reasoning as
-// DELETE /events/:id/series).
+// Takes a whole programme off one athlete's schedule. What others are doing too
+// stays for them; the rest is deleted, and with it nk_google_calendar_events,
+// so what has to go from Google is read before.
 router.delete(
   "/enrollments/:id",
   asyncHandler(async (req, res) => {
@@ -526,20 +716,33 @@ router.delete(
       return res.status(403).json({ error: { message: "Forbidden" } });
     }
 
-    const { rows: links } = await pool.query(
-      `SELECT gca.user_id, gca.calendar_id, gce.google_event_id, gce.event_id
-       FROM nk_google_calendar_events gce
-       JOIN nk_google_calendar_accounts gca ON gca.user_id = gce.user_id
-       JOIN nk_events e ON e.id = gce.event_id
-       WHERE e.program_enrollment_id = $1`,
-      [enrollment.id]
-    );
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const { shared, alone } = await eventsFrom(client, enrollment.id);
+      const { rows: links } = await client.query(
+        `SELECT gca.user_id, gca.calendar_id, gce.google_event_id, gce.event_id
+         FROM nk_google_calendar_events gce
+         JOIN nk_google_calendar_accounts gca ON gca.user_id = gce.user_id
+         WHERE gce.event_id = ANY($1::int[])`,
+        [alone]
+      );
+      await leaveEvents(client, shared, enrollment.athlete_id);
+      await client.query(`DELETE FROM nk_events WHERE id = ANY($1::int[])`, [alone]);
+      await client.query(`DELETE FROM nk_training_program_enrollments WHERE id = $1`, [
+        enrollment.id,
+      ]);
+      await client.query("COMMIT");
 
-    await pool.query(`DELETE FROM nk_training_program_enrollments WHERE id = $1`, [
-      enrollment.id,
-    ]);
-    syncToGoogleCalendar(() => googleCalendar.deleteEventFromConnectedUsers(links));
-    res.status(204).end();
+      syncToGoogleCalendar(() => googleCalendar.deleteEventFromConnectedUsers(links));
+      syncToGoogleCalendar(() => takeOffGoogle(shared, enrollment.athlete_id));
+      res.status(204).end();
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
   })
 );
 

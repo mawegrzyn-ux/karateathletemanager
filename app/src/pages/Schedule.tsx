@@ -63,6 +63,7 @@ import {
 } from "../components/AddToSchedule";
 import { MoreOptions } from "../components/FormSection";
 import { Picker } from "../components/Picker";
+import { StartProgrammeDrawer } from "../components/StartProgramme";
 import { WhenField, type When } from "../components/WhenField";
 import { WhoField } from "../components/WhoField";
 import { EventCompetitionResults } from "../components/CompetitionResults";
@@ -109,6 +110,8 @@ interface Event {
   my_status: CompletionStatus | null;
   my_result_place: string | null;
   has_media: boolean;
+  // Only for whoever adds things for others.
+  athlete_ids?: number[];
   // Only on an opened event, not in the list. The contact is left out for
   // whoever it isn't meant for.
   venue?: (Pick<Venue, "name" | "address"> & Partial<Venue>) | null;
@@ -282,6 +285,13 @@ function eventTypeInfo(eventTypes: EventTypeRow[], event: Event, modules: Traini
     if (inherited) return { ...info, icon: inherited, icon_url: null };
   }
   return info;
+}
+
+// "6 athletes", or who it is if there's only one.
+function whoIsOn(ids: number[], athletes: Person[]) {
+  if (ids.length > 1) return `${ids.length} athletes`;
+  const one = athletes.find((a) => a.id === ids[0]);
+  return one ? `${one.first_name} ${one.last_name}` : "1 athlete";
 }
 
 const EMPTY_ITEM_FORM = {
@@ -600,7 +610,7 @@ function ScheduleManager({
   const [typeFilterDrawerOpen, setTypeFilterDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [drawer, setDrawer] = useState<"closed" | "create" | Event>("closed");
-  const [programEnrollOpen, setProgramEnrollOpen] = useState(false);
+  const [startingProgramme, setStartingProgramme] = useState(false);
   const [resultDrawerEvent, setResultDrawerEvent] = useState<Event | null>(
     null
   );
@@ -931,7 +941,9 @@ function ScheduleManager({
   }
 
   function showAdded(created: Event[]) {
-    changeEvents((prev) => [...prev, ...created]);
+    // Whoever adds something for themselves can mark it right away.
+    const my_status = user?.role === "athlete" ? ("pending" as const) : null;
+    changeEvents((prev) => [...prev, ...created.map((e) => ({ ...e, my_status }))]);
     setDrawer("closed");
     loadLists(["recent"]);
   }
@@ -1112,11 +1124,16 @@ function ScheduleManager({
         <AddButton onClick={openCreate} />
       </div>
 
-      <EnrollInProgramDrawer
-        open={programEnrollOpen}
-        onClose={() => setProgramEnrollOpen(false)}
-        canPickAthletes={canPickAthletes}
-        athletes={athletes}
+      <StartProgrammeDrawer<Event>
+        open={startingProgramme}
+        lists={lists}
+        onRetry={() => loadLists()}
+        isStaff={canPickAthletes}
+        onClose={() => setStartingProgramme(false)}
+        onStarted={(created) => {
+          setStartingProgramme(false);
+          showAdded(created);
+        }}
       />
 
       <Drawer
@@ -1379,6 +1396,11 @@ function ScheduleManager({
                                   </span>
                                 )}
                                 <Badge>{info.label}</Badge>
+                                {canPickAthletes && !!e.athlete_ids?.length && (
+                                  <span className="text-sm text-stone-600">
+                                    {whoIsOn(e.athlete_ids, athletes)}
+                                  </span>
+                                )}
                                 {occ.totalDays > 1 && (
                                   <span className="text-sm text-stone-600">
                                     Day {occ.dayIndex} of {occ.totalDays}
@@ -1545,7 +1567,7 @@ function ScheduleManager({
             likelyClubId={events?.find((e) => e.club_id != null)?.club_id}
             onProgramme={() => {
               setDrawer("closed");
-              setProgramEnrollOpen(true);
+              setStartingProgramme(true);
             }}
             onAdded={showAdded}
           />
@@ -1648,6 +1670,8 @@ const SERIES_EDITABLE_KEYS = new Set([
   "kata_id",
   "icon",
 ]);
+// The sessions of a programme differ in these.
+const EACH_SESSIONS_OWN = ["title", "training_module_id", "icon"];
 
 function EventDetail({
   eventId,
@@ -1685,6 +1709,8 @@ function EventDetail({
   const [items, setItems] = useState<EventItem[] | null>(null);
   // Also when the others of its series are later than what the list shows.
   const [hasSeries, setHasSeries] = useState(false);
+  const [inProgramme, setInProgramme] = useState(false);
+  const [canChange, setCanChange] = useState(true);
   const [failed, setFailed] = useState(false);
   const [gone, setGone] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -1728,12 +1754,16 @@ function EventDetail({
         athletes: Person[];
         items: EventItem[];
         in_series: boolean;
+        in_programme: boolean;
+        can_change: boolean;
       }>(`/events/${eventId}`)
       .then((res) => {
         setEvent(res.event);
         setAthleteIds(res.athletes.map((a) => a.id));
         setItems(res.items);
         setHasSeries(res.in_series);
+        setInProgramme(res.in_programme);
+        setCanChange(res.can_change);
       })
       .catch((err) => {
         if (err instanceof ApiError && err.status === 404) setGone(true);
@@ -1768,7 +1798,10 @@ function EventDetail({
     // is series-safe (see SERIES_EDITABLE_KEYS) does it fan out.
     const useSeries =
       editScope === "series" &&
-      Object.keys(patch).every((k) => SERIES_EDITABLE_KEYS.has(k));
+      Object.keys(patch).every(
+        (k) =>
+          SERIES_EDITABLE_KEYS.has(k) && !(inProgramme && EACH_SESSIONS_OWN.includes(k))
+      );
 
     if (useSeries) {
       const { events: updatedEvents } = await api.patch<{ events: Event[] }>(
@@ -1808,6 +1841,7 @@ function EventDetail({
   async function saveAthletes(ids: number[]) {
     await api.put(`/events/${eventId}/athletes`, { athlete_ids: ids });
     setAthleteIds(ids);
+    onUpdated({ id: eventId, athlete_ids: ids });
   }
 
   // An athlete has one mark per event, so when it's the viewer's own, their
@@ -1878,19 +1912,22 @@ function EventDetail({
         )}
         {/* In the flow and in words, not a floating pencil: that covered the
             first row of whatever was at the bottom of the screen. */}
-        <button
-          type="button"
-          onClick={handleEditToggle}
-          className="-mr-3 min-h-[44px] px-3 font-medium text-red-700"
-        >
-          {isEditing ? "Stop editing" : "Edit"}
-        </button>
+        {canChange && (
+          <button
+            type="button"
+            onClick={handleEditToggle}
+            className="-mr-3 min-h-[44px] px-3 font-medium text-red-700"
+          >
+            {isEditing ? "Stop editing" : "Edit"}
+          </button>
+        )}
       </div>
 
       <Modal open={scopePromptOpen} onClose={() => setScopePromptOpen(false)}>
         <div className="flex flex-col gap-3 p-2">
           <p className="text-sm font-medium text-stone-900">
-            This event repeats. What would you like to change?
+            {inProgramme ? "This is one session of a programme." : "This event repeats."}{" "}
+            What would you like to change?
           </p>
           <button
             type="button"
@@ -2020,7 +2057,11 @@ function EventDetail({
             <DeleteButton
               onClick={onDeletedSeries}
               label="Delete the whole series"
-              itemLabel={`the whole "${event.title}" series`}
+              itemLabel={
+                inProgramme
+                  ? "every session of this programme, for everyone on it"
+                  : `the whole "${event.title}" series`
+              }
             />
           )}
           <DeleteButton
@@ -2167,6 +2208,16 @@ function EventDetail({
         eventType={event.event_type}
         clubId={event.club_id}
       />
+
+      {!canChange && (
+        <p className="text-sm text-stone-600">
+          Part of a group's training programme. To move or remove yours, go to{" "}
+          <Link to="/training-programs" className="font-medium text-red-700">
+            My programmes
+          </Link>
+          .
+        </p>
+      )}
     </div>
   );
 }
@@ -2833,202 +2884,6 @@ function RecordResultDrawer({
         </button>
       </form>
       {mediaError && <Toast message={mediaError} />}
-    </Drawer>
-  );
-}
-
-interface ProgramSummary {
-  id: number;
-  title: string;
-  icon: string | null;
-  duration_weeks: number;
-}
-
-// Browse existing training programmes and enroll straight from Schedule's
-// own "+" ("Start a training programme"), instead of needing to go to
-// the separate Training page first. Deliberately just the enroll step
-// (browse -> pick a start date -> optionally pick athletes) - creating or
-// editing a programme's own weekly pattern still only happens on the
-// Training page's Programmes tab (admin/TrainingProgrammes.tsx), which
-// this reuses the same /training-programs endpoints against.
-function EnrollInProgramDrawer({
-  open,
-  onClose,
-  canPickAthletes,
-  athletes,
-}: {
-  open: boolean;
-  onClose: () => void;
-  canPickAthletes: boolean;
-  athletes: Person[];
-}) {
-  const api = useApi();
-  const [programs, setPrograms] = useState<ProgramSummary[] | null>(null);
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<ProgramSummary | null>(null);
-  const [startDate, setStartDate] = useState("");
-  const [athleteQuery, setAthleteQuery] = useState("");
-  const [selectedAthleteIds, setSelectedAthleteIds] = useState<number[]>([]);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setSelected(null);
-    setStartDate("");
-    setSelectedAthleteIds([]);
-    setError(null);
-    api
-      .get<{ programs: ProgramSummary[] }>("/training-programs")
-      .then((res) => setPrograms(res.programs))
-      .catch(() => setPrograms([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  async function enroll() {
-    if (!selected || !startDate) {
-      setError("Pick a start date");
-      return;
-    }
-    if (canPickAthletes && selectedAthleteIds.length === 0) {
-      setError("Pick at least one athlete");
-      return;
-    }
-    setError(null);
-    setSubmitting(true);
-    try {
-      await api.post(`/training-programs/${selected.id}/enroll`, {
-        start_date: startDate,
-        ...(canPickAthletes ? { athlete_ids: selectedAthleteIds } : {}),
-      });
-      onClose();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  const q = query.trim().toLowerCase();
-  const filteredPrograms = (programs ?? []).filter((p) =>
-    p.title.toLowerCase().includes(q)
-  );
-
-  const aq = athleteQuery.trim().toLowerCase();
-  const filteredAthletes = athletes.filter((a) =>
-    `${a.first_name} ${a.last_name}`.toLowerCase().includes(aq)
-  );
-
-  return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      title={selected ? selected.title : "Add a training programme"}
-    >
-      {!selected ? (
-        <div className="flex flex-col gap-3">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search training programmes..."
-            className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-          />
-          <div className="flex flex-col gap-2">
-            {programs === null ? (
-              <Spinner />
-            ) : (
-              filteredPrograms.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setSelected(p)}
-                  className="flex min-h-[44px] items-center justify-between rounded-2xl bg-white p-4 text-left shadow-card"
-                >
-                  <span className="flex items-center gap-2 font-medium">
-                    {p.icon && <TypeIcon icon={p.icon} size={20} />}
-                    {p.title}
-                  </span>
-                  <Badge>{p.duration_weeks} weeks</Badge>
-                </button>
-              ))
-            )}
-            {programs !== null && filteredPrograms.length === 0 && (
-              <p className="px-1 py-2 text-sm text-stone-600">
-                No training programmes yet.
-              </p>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">
-          <button
-            type="button"
-            onClick={() => setSelected(null)}
-            className="self-start text-sm text-stone-600"
-          >
-            ← Back to programmes
-          </button>
-
-          {canPickAthletes && (
-            <div className="flex flex-col gap-2 rounded-xl bg-stone-50 p-3">
-              <span className="text-sm font-medium text-stone-600">
-                Athletes ({selectedAthleteIds.length})
-              </span>
-              <input
-                value={athleteQuery}
-                onChange={(e) => setAthleteQuery(e.target.value)}
-                placeholder="Search athletes..."
-                className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-              />
-              <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-                {filteredAthletes.map((a) => {
-                  const added = selectedAthleteIds.includes(a.id);
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() =>
-                        setSelectedAthleteIds((prev) =>
-                          added ? prev.filter((id) => id !== a.id) : [...prev, a.id]
-                        )
-                      }
-                      className={`flex min-h-[44px] items-center justify-between rounded-xl border px-3 text-left ${
-                        added
-                          ? "border-green-200 bg-green-50 text-green-800"
-                          : "border-stone-200 bg-white"
-                      }`}
-                    >
-                      <span>
-                        {a.first_name} {a.last_name}
-                      </span>
-                      <span className="text-sm">{added ? "✓ Added" : "+ Add"}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <Field label="Start date">
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="min-h-[44px] rounded-xl border border-stone-300 px-3"
-            />
-          </Field>
-
-          <button
-            type="button"
-            onClick={enroll}
-            disabled={submitting}
-            className="min-h-[44px] rounded-full bg-red-600 font-medium text-white disabled:opacity-50"
-          >
-            {submitting ? "Adding..." : "Add to schedule"}
-          </button>
-          {error && <p className="text-sm text-red-700">{error}</p>}
-        </div>
-      )}
     </Drawer>
   );
 }
