@@ -11,7 +11,12 @@ test.beforeAll(async () => {
   app = await startApp();
   const mia = await app.createAthlete("Mia");
   await app.createEvent("Kihon class", mia);
-  await app.createSession("Kihon basics", [{ item_type: "exercise", name: "Oi-zuki", sets: 3, reps: 10 }]);
+  const kihon = await app.createSession("Kihon basics", [{ item_type: "exercise", name: "Oi-zuki", sets: 3, reps: 10 }]);
+  await app.api.admin.post("/training-programs", {
+    title: "Kick block",
+    duration_weeks: 2,
+    sessions: [{ weekday: 1, training_module_id: kihon }],
+  });
   const [grade] = await app.api.query("SELECT id FROM nk_grade_levels LIMIT 1");
   const grading = { grade_id: grade.id, graded_at: "2024-03-01", passed: true };
   await app.api.admin.post(`/athletes/${mia}/gradings`, grading);
@@ -105,6 +110,7 @@ const SCREENS: Record<string, [string, string, Step?][]> = {
     ["editing the profile", "/profile", press("Edit profile")],
     ["More", "/more"],
     ["the grades", "/grades"],
+    ["a programme", "/training-programs", press(/^Kick block/)],
   ],
   "admin@example.com": [
     ["the types to add", "/", pressAll("Add", "More types")],
@@ -116,6 +122,9 @@ const SCREENS: Record<string, [string, string, Step?][]> = {
     ["training", "/admin/training-modules"],
     ["a new session", "/admin/training-modules", pressAll("Add", "More options")],
     ["an exercise", "/admin/training-modules", pressAll("Open Kihon", /^Oi-zuki/)],
+    ["a new programme", "/training-programs", pressAll("Add", "Monday", "More options")],
+    ["a programme", "/training-programs", press(/^Kick block/)],
+    ["starting it", "/training-programs", pressAll(/^Kick block/, /^Start for/)],
     ["the menu", "/menu-settings"],
     ["More", "/more"],
   ],
@@ -143,7 +152,7 @@ for (const [email, screens] of Object.entries(SCREENS)) {
 test("dates are written out, never 2024-03-01", async ({ page }) => {
   await app.logIn(page, "mia@example.com");
   await page.goto(`${app.url}/profile`);
-  await expect(page.getByText("Sat, 2 Mar 2024")).toBeVisible(); // the post
+  await expect(page.getByText("Sat 2 Mar 2024")).toBeVisible(); // the post
   await page.getByRole("button", { name: "Edit profile" }).click();
   await expect(page.getByText("1 Mar 2024", { exact: true })).toBeVisible();
   await expect(page.getByText("7 Dec 2024", { exact: true })).toBeVisible();

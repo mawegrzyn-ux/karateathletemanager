@@ -694,15 +694,19 @@ export function StickyButton({
   onClick,
   disabled,
   error,
+  note,
   children,
 }: {
   onClick: () => void;
   disabled?: boolean;
   error?: string | null;
+  // What it is about to do.
+  note?: string;
   children: ReactNode;
 }) {
   return (
     <div className="sticky -bottom-4 -mx-4 -mb-4 flex flex-col gap-2 border-t border-stone-200 bg-white px-4 pb-4 pt-3">
+      {note && <p className="text-sm text-stone-900">{note}</p>}
       {error && (
         <p role="alert" className="text-sm text-red-700">
           {error}

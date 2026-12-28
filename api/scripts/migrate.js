@@ -1483,6 +1483,12 @@ const migrations = [
      ADD COLUMN IF NOT EXISTS created_by_user_id INTEGER REFERENCES nk_users(id) ON DELETE SET NULL,
      ADD COLUMN IF NOT EXISTS repeat_rule JSONB`,
   `CREATE INDEX IF NOT EXISTS nk_events_created_by_idx ON nk_events (created_by_user_id)`,
+
+  // Those who start a programme together share its events, which are a series
+  // like any other. This is how each of them finds their own. It's empty for
+  // the programmes from before, where everybody got events of their own
+  // (nk_events.program_enrollment_id).
+  `ALTER TABLE nk_training_program_enrollments ADD COLUMN IF NOT EXISTS recurrence_id UUID`,
 ];
 
 // Runs each entry once per database, in its own transaction, and notes it in

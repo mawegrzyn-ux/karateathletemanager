@@ -451,6 +451,27 @@ async function markEventAfterLastItem(eventId, athleteId) {
   return rows[0]?.status;
 }
 
+// Takes an event off the Google Calendars of athletes who are no longer on it.
+async function takeOffGoogleCalendar(eventId, removed, stillOn) {
+  const [removedUserIds, keptUserIds] = await Promise.all([
+    googleCalendar.connectedUserIdsForAthletes(removed),
+    googleCalendar.connectedUserIdsForAthletes(stillOn),
+  ]);
+  // A removed athlete's user might still see this event through a different
+  // athlete profile they also own and that's still on the roster - only
+  // actually delete for users with no remaining tie to this event.
+  const usersToRemove = removedUserIds.filter((id) => !keptUserIds.includes(id));
+  if (usersToRemove.length === 0) return;
+  const { rows: links } = await pool.query(
+    `SELECT gca.user_id, gca.calendar_id, gce.google_event_id, gce.event_id
+     FROM nk_google_calendar_events gce
+     JOIN nk_google_calendar_accounts gca ON gca.user_id = gce.user_id
+     WHERE gce.event_id = $1 AND gce.user_id = ANY($2::int[])`,
+    [eventId, usersToRemove]
+  );
+  await googleCalendar.deleteEventFromConnectedUsers(links);
+}
+
 // Resolves which club an event belongs to, for the purpose of picking
 // whose event-type library (standard + custom, icon/bg_color) applies. An
 // explicit club_id is honored if the caller actually has some relationship
@@ -503,6 +524,29 @@ async function isValidEventType(clubId, key) {
   );
   return rows.length > 0;
 }
+
+// A session of a programme that several people are on. They all may change an
+// event they're on, but of a programme an athlete moves or removes only their
+// own part (trainingPrograms.js).
+async function isGroupsProgramme(user, eventId) {
+  if (user.is_admin || user.role !== "athlete") return false;
+  const { rows } = await pool.query(
+    `SELECT 1 FROM nk_events e
+     WHERE e.id = $1 AND e.sequence_index IS NOT NULL
+       AND (SELECT COUNT(*) FROM nk_event_athletes WHERE event_id = e.id) > 1`,
+    [eventId]
+  );
+  return rows.length > 0;
+}
+
+const notAGroupsProgramme = asyncHandler(async (req, res, next) => {
+  if (await isGroupsProgramme(req.user, req.params.id)) {
+    return res.status(403).json({
+      error: { message: "This session is for a group. Only a coach can change it." },
+    });
+  }
+  next();
+});
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -576,8 +620,23 @@ router.get(
       mediaEventIds = new Set(mediaRows.map((r) => r.event_id));
     }
 
+    // Whoever adds things for others sees how many each one is for.
+    const athleteIds = new Map();
+    if (req.user.role !== "athlete") {
+      const { rows: rosters } = await pool.query(
+        `SELECT event_id, array_agg(athlete_id ORDER BY athlete_id) AS athlete_ids
+         FROM nk_event_athletes WHERE event_id = ANY($1::int[]) GROUP BY event_id`,
+        [events.map((e) => e.id)]
+      );
+      for (const r of rosters) athleteIds.set(r.event_id, r.athlete_ids);
+    }
+
     res.json({
-      events: events.map((e) => ({ ...e, has_media: mediaEventIds.has(e.id) })),
+      events: events.map((e) => ({
+        ...e,
+        has_media: mediaEventIds.has(e.id),
+        athlete_ids: athleteIds.get(e.id),
+      })),
     });
   })
 );
@@ -743,7 +802,7 @@ router.post(
             start_time
           );
         }
-        events.push(event);
+        events.push({ ...event, athlete_ids: athleteIds });
       }
 
       await client.query("COMMIT");
@@ -811,12 +870,21 @@ router.get(
     );
 
     // Whether a change can be for the whole series.
-    const { rows: others } = await pool.query(
-      `SELECT 1 FROM nk_events WHERE recurrence_id = $1 AND id <> $2 LIMIT 1`,
-      [rows[0].recurrence_id, req.params.id]
+    const { rows: series } = await pool.query(
+      `SELECT sequence_index IS NOT NULL AS in_programme,
+              EXISTS (SELECT 1 FROM nk_events o
+                      WHERE o.recurrence_id = e.recurrence_id AND o.id <> e.id) AS in_series
+       FROM nk_events e WHERE id = $1`,
+      [req.params.id]
     );
 
-    res.json({ event, athletes, items: itemsWithStatus, in_series: others.length > 0 });
+    res.json({
+      event,
+      athletes,
+      items: itemsWithStatus,
+      ...series[0],
+      can_change: !(await isGroupsProgramme(req.user, req.params.id)),
+    });
   })
 );
 
@@ -849,6 +917,7 @@ router.get(
 
 router.patch(
   "/:id",
+  notAGroupsProgramme,
   asyncHandler(async (req, res) => {
     if (!(await isEventEditor(req.user, req.params.id))) {
       return res.status(403).json({ error: { message: "Forbidden" } });
@@ -980,13 +1049,14 @@ router.patch(
 // without needing to strip anything itself.
 router.patch(
   "/:id/series",
+  notAGroupsProgramme,
   asyncHandler(async (req, res) => {
     if (!(await isEventEditor(req.user, req.params.id))) {
       return res.status(403).json({ error: { message: "Forbidden" } });
     }
 
     const { rows: currentRows } = await pool.query(
-      `SELECT recurrence_id, club_id FROM nk_events WHERE id = $1`,
+      `SELECT recurrence_id, club_id, sequence_index FROM nk_events WHERE id = $1`,
       [req.params.id]
     );
     if (currentRows.length === 0) {
@@ -1000,6 +1070,15 @@ router.patch(
     }
 
     const body = req.body ?? {};
+    // The sessions of a programme differ in this.
+    if (
+      currentRows[0].sequence_index !== null &&
+      ["title", "icon", "training_module_id"].some((key) => key in body)
+    ) {
+      return res.status(400).json({
+        error: { message: "Each session of a programme has its own title and exercises" },
+      });
+    }
     const {
       title,
       event_type,
@@ -1086,6 +1165,7 @@ router.patch(
 // so it can't be shadowed by the plain single-event delete.
 router.delete(
   "/:id/series",
+  notAGroupsProgramme,
   asyncHandler(async (req, res) => {
     if (!(await isEventEditor(req.user, req.params.id))) {
       return res.status(403).json({ error: { message: "Forbidden" } });
@@ -1132,6 +1212,7 @@ router.delete(
 
 router.delete(
   "/:id",
+  notAGroupsProgramme,
   asyncHandler(async (req, res) => {
     if (!(await isEventEditor(req.user, req.params.id))) {
       return res.status(403).json({ error: { message: "Forbidden" } });
@@ -1160,6 +1241,7 @@ router.delete(
 
 router.put(
   "/:id/athletes",
+  notAGroupsProgramme,
   asyncHandler(async (req, res) => {
     if (!(await isEventEditor(req.user, req.params.id))) {
       return res.status(403).json({ error: { message: "Forbidden" } });
@@ -1217,25 +1299,7 @@ router.put(
         }
 
         if (removed.length > 0) {
-          const [removedUserIds, keptUserIds] = await Promise.all([
-            googleCalendar.connectedUserIdsForAthletes(removed),
-            googleCalendar.connectedUserIdsForAthletes(athleteIds),
-          ]);
-          // A removed athlete's user might still see this event through a
-          // different athlete profile they also own and that's still on
-          // the roster - only actually delete for users with no remaining
-          // tie to this event.
-          const usersToRemove = removedUserIds.filter((id) => !keptUserIds.includes(id));
-          if (usersToRemove.length > 0) {
-            const { rows: links } = await pool.query(
-              `SELECT gca.user_id, gca.calendar_id, gce.google_event_id, gce.event_id
-               FROM nk_google_calendar_events gce
-               JOIN nk_google_calendar_accounts gca ON gca.user_id = gce.user_id
-               WHERE gce.event_id = $1 AND gce.user_id = ANY($2::int[])`,
-              [req.params.id, usersToRemove]
-            );
-            await googleCalendar.deleteEventFromConnectedUsers(links);
-          }
+          await takeOffGoogleCalendar(req.params.id, removed, athleteIds);
         }
       });
       res.json({ athleteIds });
@@ -1350,6 +1414,7 @@ router.get(
 
 router.post(
   "/:id/items",
+  notAGroupsProgramme,
   asyncHandler(async (req, res) => {
     if (!(await isEventEditor(req.user, req.params.id))) {
       return res.status(403).json({ error: { message: "Forbidden" } });
@@ -1470,6 +1535,7 @@ router.post(
 
 router.patch(
   "/:id/items/:itemId",
+  notAGroupsProgramme,
   asyncHandler(async (req, res) => {
     if (!(await isEventEditor(req.user, req.params.id))) {
       return res.status(403).json({ error: { message: "Forbidden" } });
@@ -1780,6 +1846,7 @@ router.delete(
 // more specific path (an extra "series" segment) - no route-shadowing risk.
 router.delete(
   "/:id/items/:itemId/series",
+  notAGroupsProgramme,
   asyncHandler(async (req, res) => {
     if (!(await isEventEditor(req.user, req.params.id))) {
       return res.status(403).json({ error: { message: "Forbidden" } });
@@ -1809,6 +1876,7 @@ router.delete(
 
 router.delete(
   "/:id/items/:itemId",
+  notAGroupsProgramme,
   asyncHandler(async (req, res) => {
     if (!(await isEventEditor(req.user, req.params.id))) {
       return res.status(403).json({ error: { message: "Forbidden" } });
@@ -1829,6 +1897,8 @@ router.delete(
 // same way this file's own POST / repeat-handling does.
 router.copyModuleItemsToEventItems = copyModuleItemsToEventItems;
 router.syncToGoogleCalendar = syncToGoogleCalendar;
+router.takeOffGoogleCalendar = takeOffGoogleCalendar;
+router.resolveEventClubId = resolveEventClubId;
 router.EVENT_FIELDS = EVENT_FIELDS;
 
 module.exports = router;

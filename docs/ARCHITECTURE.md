@@ -2874,11 +2874,11 @@ not a pull from Google's side.
 
 A Training Programme is a weekly pattern of training sessions (which
 weekday, which existing training module — see "Naming" below) repeated
-over `duration_weeks`. An athlete (or their coach, on their behalf)
-"enrolls" from a chosen start date, which bulk-generates the individual
-`nk_events` rows for it; those then behave exactly like any other
-Schedule event (individually editable, Google-Calendar-synced), plus two
-bulk operations scoped to the whole enrollment.
+over `duration_weeks`. A coach starts it for a group or an athlete, or an
+athlete adds it themselves, from a chosen first day. That puts one
+`nk_events` row on the schedule for each session, however many do it
+together; those behave like any other event (individually editable,
+Google-Calendar-synced). Each athlete can still move or remove their own.
 
 - **Naming**: "Training Module" is renamed to **"Training Session"** in
   the UI only — `nk_training_modules`, `training_module_id`, and
@@ -2908,26 +2908,35 @@ bulk operations scoped to the whole enrollment.
   already gives the `repeat` feature's series-delete, just for a
   heterogeneous set of events instead of repeats of one) and
   `sequence_index` (generation order 0..N-1, set once, never recomputed).
-- **Enrolling** (`POST /training-programs/:id/enroll`, in the new
-  `api/src/routes/trainingPrograms.js`) resolves target athletes via
-  `resolveAthleteIds` (moved from `events.js` into
-  `api/src/utils/permissions.js` alongside `coachSharedAthleteIds`, so
-  both files share one source of truth) — an athlete caller is always
-  forced onto just themselves; a coach/admin can pass explicit
-  `athlete_ids` to bulk-enroll a squad, generating one enrollment + one
-  full set of events **per athlete** (never sharing an `nk_events` row
-  across athletes here, even though the schema could - a later
-  shift/delete is scoped per-enrollment). Capped at
-  `MAX_PROGRAM_ENROLLMENT_EVENTS = 40` total generated events (a
-  purpose-built limit, not reused from the unrelated `repeat` feature's
-  `MAX_REPEAT_OCCURRENCES = 60` — each unit here is a heavier multi-item
-  event). Each distinct module's items are pre-fetched once before the
-  generation loop (via `copyModuleItemsToEventItems`'s new
-  `preloadedItems` param) rather than re-querying identically for every
-  occurrence, since the weekly pattern repeats every week. Generated
-  events sync to Google Calendar exactly the way `POST /events`'s own
-  `repeat` handling already does — loop-fire `syncEventToConnectedUsers`
-  per event after commit, zero new sync code needed.
+- **Starting** (`POST /training-programs/:id/enroll`, in
+  `api/src/routes/trainingPrograms.js`; `{start_date, start_time?,
+  end_time?, venue_id?, location?, athlete_ids?}`) resolves target athletes
+  via `resolveAthleteIds` (`api/src/utils/permissions.js`): an athlete caller
+  is always forced onto just themselves. All of it is one transaction.
+  - It adds **one event per session with everybody on its roster**, so a
+    group has one row on the coach's schedule and one register. The events
+    are a series (`recurrence_id`), so "The whole series" changes the time or
+    place of them all, or deletes them.
+  - Each athlete gets an enrollment of their own with the same
+    `recurrence_id`. `program_enrollment_id` is only set on events that were
+    started for one athlete. Programmes from before this have a row per
+    athlete and only that column; `OWN_EVENTS` finds the events of an
+    enrollment either way.
+  - The sessions are numbered (`sequence_index`) in the order of their dates
+    (`sessionDates`). `programmeDates` in `app/src/utils/programmes.ts` counts
+    them the same way for "4 sessions for 6 athletes, Mon 4 Jan to Thu 14
+    Jan." Change both or neither: `start-programme.spec.ts` compares them.
+  - No more than `MAX_PROGRAM_ENROLLMENT_EVENTS = 40` at once. Each module's
+    items are read once before the loop (`copyModuleItemsToEventItems`'s
+    `preloadedItems`), and events are sent to Google after the commit, as
+    `POST /events` does.
+- **A group's session is the coach's to change.** Any athlete on an event may
+  otherwise edit it (`isEventEditor`); for a programme session with more than
+  one person on it, `notAGroupsProgramme` (`events.js`) refuses them, and
+  `GET /events/:id` says so with `can_change`, which hides "Edit". Their own
+  marks, notes and photos aren't affected. `PATCH /events/:id/series` refuses
+  `title`, `icon` and `training_module_id` for a programme, whose sessions
+  differ in these.
 - **Shifting** (`PATCH /training-programs/enrollments/:id/shift`, body
   `{from_event_id, new_start_date}`) moves an enrollment's events from a
   chosen anchor session onward by the delta between that session's
@@ -2937,7 +2946,11 @@ bulk operations scoped to the whole enrollment.
   any other event in the same enrollment has been individually
   rescheduled out of order. Bulk-shifts the affected events'
   `nk_event_items.item_date` by the same delta too (see the bug fix
-  below).
+  below). Of a session that others are on as well, the athlete gets a copy of
+  their own with their marks (`copyForAthlete`), which moves instead; the
+  group's stays where it is. The events are locked first (`eventsFrom`), so
+  that two athletes who move or leave at the same moment don't miss each
+  other.
 - **Bug fix bundled into this feature**: `PATCH /events/:id` (events.js)
   updated `nk_events.start_date` but never touched
   `nk_event_items.item_date`, so dragging a multi-item event's date left
@@ -2949,7 +2962,8 @@ bulk operations scoped to the whole enrollment.
   old::date)`, plain date+integer arithmetic — not `* INTERVAL '1 day'`,
   which returns a `timestamp` rather than a `date`).
 - **Deleting a whole enrollment** (`DELETE /training-programs/enrollments/:id`)
-  captures each generated event's `{user_id, calendar_id, google_event_id}`
+  takes the athlete off the events that others are on, and deletes the rest
+  (`leaveEvents`). It captures each generated event's `{user_id, calendar_id, google_event_id}`
   from `nk_google_calendar_events` *before* deleting the enrollment row —
   its cascade wipes every event (and, transitively, those link rows) the
   instant it runs, so the Google Calendar cleanup has to run off a
@@ -2963,18 +2977,24 @@ bulk operations scoped to the whole enrollment.
   `athlete_id` instead of an event's roster, since `isEventEditor` itself
   is single-event-scoped.
 - Frontend: `admin/TrainingProgrammes.tsx` (the Programmes tab's content,
-  imported into `admin/TrainingModules.tsx`) is a plain list+drawer
-  (search box + full-form drawer) rather than a paginated wizard — a
-  programme session is just "pick an existing training session for a
-  weekday". Each weekday is its own accordion
-  section (search box + "+ Add"/`🗑`), the same nested-line-item-in-a-
-  drawer and search-based-picker shapes already used elsewhere
-  (`ItemsSection` in `Schedule.tsx`, `MemberEditor` in `admin/Clubs.tsx`)
-  rather than new patterns. A "My programmes" section (visible to anyone
-  with an active athlete profile) lists the viewer's own enrollments,
-  each opening a drawer listing its generated sessions with a
-  tap-to-select "shift from here" anchor and a `DeleteButton` ("Remove
-  from my calendar").
+  imported into `admin/TrainingModules.tsx`) is a list+drawer.
+  - `WeekField` is the week as seven chips, Monday first. A tap on a day opens
+    the `Picker` with the sessions for it; a day that has some is one line
+    under the chips. Each day is saved on its own (`PUT
+    /training-programs/:id/days/:weekday`, `{training_module_ids}`), so that
+    changes to two days don't undo each other. The other fields save
+    themselves too. What is seldom needed is under `MoreOptions`.
+  - A new programme stays open once it's saved, because "Start for a group or
+    athlete" at its top is what comes next.
+  - `StartProgrammeDrawer` (`components/StartProgramme.tsx`) is the one way to
+    start one, here and from the schedule's "+" (where it asks for the
+    programme first): who, the first day (next Monday), and a time and place if
+    there is one. It says what it will add above the button.
+  - Whoever may add for others gets `athlete_ids` with each event of `GET
+    /events`, and reads "6 athletes" (or who it is) on the schedule's rows.
+  - "My programmes" (visible to anyone with an active athlete profile) lists
+    the viewer's own, each opening a drawer with its sessions: tap one to move
+    it and what comes after, or remove them all.
 
 ## Database
 

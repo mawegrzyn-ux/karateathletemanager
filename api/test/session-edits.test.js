@@ -282,25 +282,34 @@ test("a change while a programme is being assigned reaches everyone on it", asyn
     );
     athletes.push(athlete.id);
   }
-  const titlesNow = async () =>
+  // The change comes while the sessions are on their way to the schedule.
+  const adding = async () =>
     (
       await api.query(
-        `SELECT title, COUNT(*)::int FROM nk_event_items
-         WHERE training_module_item_id = $1 GROUP BY title`,
-        [session.items[0].id]
+        `SELECT 1 FROM pg_stat_activity
+         WHERE datname = current_database() AND query LIKE '%INSERT INTO nk_event_items%'
+           AND pid <> pg_backend_pid()`
       )
-    ).map(({ title, count }) => [title, count]);
-
+    ).length > 0;
   const assigned = done(
     api.admin.post(`/training-programs/${program.id}/enroll`, {
       athlete_ids: athletes,
       start_date: "2099-01-05",
     })
   );
-  while ((await titlesNow()).length === 0);
+  let over = false;
+  assigned.then(() => (over = true));
+  while (!over && !(await adding()));
   await change(session, session.items[0], { reps: 12 });
   await assigned;
-  assert.deepEqual(await titlesNow(), [["Oi-zuki — 3 × 12", 240]]);
+  assert.deepEqual(
+    await api.query(
+      `SELECT title, COUNT(*)::int FROM nk_event_items
+       WHERE training_module_item_id = $1 GROUP BY title`,
+      [session.items[0].id]
+    ),
+    [{ title: "Oi-zuki — 3 × 12", count: 20 }]
+  );
 });
 
 test("an app from before the update is told so, and changes nothing", async () => {
