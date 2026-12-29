@@ -4,7 +4,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { Link, NavLink, Outlet, Route, Routes } from "react-router-dom";
+import { NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { useAuth, type User } from "./context/AuthContext";
 import { useProfileSwitching } from "./hooks/useProfileSwitching";
 import { feedbackTick } from "./utils/feedback";
@@ -51,12 +51,16 @@ import { resolveNavTabs } from "./utils/navTabs";
 // Tabs share the width of the bar, up to 112 px each. It only scrolls once
 // they no longer fit, and the profile stays put.
 const TAB =
-  "my-2 flex min-h-[44px] max-w-28 shrink-0 grow basis-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-xs font-medium transition-colors first:ml-auto last:mr-auto";
-const PROFILE_TAB = `${TAB} sticky left-0 z-10 min-w-0 bg-white text-stone-600`;
+  "my-2 flex min-h-[44px] max-w-28 shrink-0 grow basis-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-xs font-medium transition-colors first:ml-auto last:mr-auto lg:my-0 lg:max-w-none lg:grow-0 lg:basis-auto lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3 lg:text-base lg:first:ml-0 lg:last:mr-0 lg:hover:bg-stone-100";
+const PROFILE_TAB = `${TAB} sticky left-0 z-10 min-w-0 bg-white lg:static lg:mb-3`;
 const TAB_LABEL = "whitespace-nowrap font-display uppercase tracking-wide";
 
 const tabClassName = ({ isActive }: { isActive: boolean }) =>
   `${TAB} ${isActive ? "bg-red-50 text-red-700" : "text-stone-600"}`;
+const profileTabClassName = ({ isActive }: { isActive: boolean }) =>
+  `${PROFILE_TAB} touch-none select-none [-webkit-touch-callout:none] ${
+    isActive ? "lg:bg-red-50 lg:text-red-700" : "text-stone-600"
+  }`;
 
 const ROLE_LABELS = { athlete: "Athlete", coach: "Coach", referee: "Referee" };
 
@@ -98,8 +102,12 @@ function openProfile(user: User) {
 // beyond this it reads as a diagonal/horizontal gesture instead.
 const SWIPE_SIDEWAYS_TOLERANCE_PX = SWIPE_THRESHOLD;
 
-function Shell() {
+// The tabs, and the page they lead to: a bar at the bottom of a phone, a
+// column at the left on a computer. `bar` is off on the profile page, which
+// has no bar on a phone.
+function Shell({ bar = true }: { bar?: boolean }) {
   const { user } = useAuth();
+  const letIn = user?.status === "active" && (!!user.role || user.is_admin);
   const { canSwitch } = useProfileSwitching();
   const hasProfile = !!(user?.athlete_id || user?.coach_id || user?.referee_id);
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -166,54 +174,71 @@ function Shell() {
   );
 
   return (
-    <div className="flex h-full flex-col bg-stone-100">
-      <main className="flex-1 overflow-y-auto pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
+    <div
+      className={`h-full lg:flex lg:bg-stone-100 ${
+        bar ? "flex flex-col bg-stone-100 lg:flex-row" : ""
+      }`}
+    >
+      <main
+        className={`lg:min-w-0 lg:flex-1 lg:overflow-y-auto lg:pb-0 ${
+          bar
+            ? "flex-1 overflow-y-auto pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]"
+            : "h-full lg:h-auto"
+        } ${letIn ? "page" : "mx-auto max-w-3xl"}`}
+      >
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 flex gap-1 overflow-x-auto bg-white px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_2px_rgba(28,25,23,0.04),0_-8px_20px_-6px_rgba(28,25,23,0.10)]">
-        {!hasProfile ? (
-          // An account with is_admin as its only capacity (no linked
-          // athlete/coach/referee record at all) has no "/profile" worth
-          // navigating to - Profile.tsx's role/id-gated sections all stay
-          // hidden for it anyway, so the tile is just a static label
-          // rather than a tappable link that goes nowhere useful.
-          <div className={PROFILE_TAB}>
-            {face}
-            <span className={TAB_LABEL}>Admin</span>
-          </div>
-        ) : (
-          <Link
-            to="/profile"
-            aria-label={["Profile", profile?.name, profile?.role]
-              .filter(Boolean)
-              .join(", ")}
-            onPointerDown={handleProfilePointerDown}
-            onPointerMove={handleProfilePointerMove}
-            onPointerUp={handleProfilePointerUp}
-            onPointerCancel={handleProfilePointerUp}
-            onClick={handleProfileClick}
-            onContextMenu={(e) => e.preventDefault()}
-            className={`${PROFILE_TAB} touch-none select-none [-webkit-touch-callout:none]`}
-          >
-            {face}
-            <span className={`${TAB_LABEL} max-w-full truncate`}>
-              {profile?.label}
-            </span>
-          </Link>
-        )}
-        {tabs.map((tab) => (
-          <NavLink
-            key={tab.key}
-            to={tab.to}
-            end={tab.end}
-            className={tabClassName}
-          >
-            <Icon name={tab.icon} size={22} />
-            <span className={TAB_LABEL}>{tab.label}</span>
-          </NavLink>
-        ))}
-      </nav>
+      {/* Whoever is still waiting to be let in has nowhere to go yet. */}
+      {letIn && (
+        <nav
+          className={`fixed inset-x-0 bottom-0 gap-1 overflow-x-auto bg-white px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_2px_rgba(28,25,23,0.04),0_-8px_20px_-6px_rgba(28,25,23,0.10)] lg:static lg:order-first lg:flex lg:w-[calc(var(--edge)+var(--tabs))] lg:shrink-0 lg:flex-col lg:border-r lg:border-stone-200 lg:py-4 lg:pl-[calc(var(--edge)+0.75rem)] lg:pr-3 lg:shadow-none ${
+            bar ? "flex" : "hidden"
+          }`}
+        >
+          {!hasProfile ? (
+            // An account with is_admin as its only capacity (no linked
+            // athlete/coach/referee record at all) has no "/profile" worth
+            // navigating to - Profile.tsx's role/id-gated sections all stay
+            // hidden for it anyway, so the tile is just a static label
+            // rather than a tappable link that goes nowhere useful.
+            <div className={`${PROFILE_TAB} text-stone-600 lg:hover:bg-white`}>
+              {face}
+              <span className={TAB_LABEL}>Admin</span>
+            </div>
+          ) : (
+            <NavLink
+              to="/profile"
+              aria-label={["Profile", profile?.name, profile?.role]
+                .filter(Boolean)
+                .join(", ")}
+              onPointerDown={handleProfilePointerDown}
+              onPointerMove={handleProfilePointerMove}
+              onPointerUp={handleProfilePointerUp}
+              onPointerCancel={handleProfilePointerUp}
+              onClick={handleProfileClick}
+              onContextMenu={(e) => e.preventDefault()}
+              className={profileTabClassName}
+            >
+              {face}
+              <span className={`${TAB_LABEL} max-w-full truncate`}>
+                {profile?.label}
+              </span>
+            </NavLink>
+          )}
+          {tabs.map((tab) => (
+            <NavLink
+              key={tab.key}
+              to={tab.to}
+              end={tab.end}
+              className={tabClassName}
+            >
+              <Icon name={tab.icon} size={22} />
+              <span className={TAB_LABEL}>{tab.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      )}
       <ProfileSwitchSheet open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
       {profileToast && <Toast message={profileToast} />}
     </div>
@@ -226,13 +251,14 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route
-        path="/profile"
         element={
           <RequireLogin>
-            <Profile />
+            <Shell bar={false} />
           </RequireLogin>
         }
-      />
+      >
+        <Route path="/profile" element={<Profile />} />
+      </Route>
 
       <Route
         element={

@@ -101,6 +101,7 @@ export default function CoachRoles() {
           <button
             key={r.id}
             onClick={() => setDrawer(r)}
+            aria-current={editing?.id === r.id}
             className="flex min-h-[44px] items-center rounded-2xl bg-white px-4 py-3 text-left font-medium shadow-card"
           >
             {r.name}

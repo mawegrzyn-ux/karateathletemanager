@@ -10,6 +10,7 @@ import {
 import DOMPurify from "dompurify";
 import { dateLabel } from "../utils/dates";
 import { useApi } from "../hooks/useApi";
+import { useEscape } from "../hooks/useEscape";
 import { Icon, drawnIconFor } from "./Icon";
 import { feedbackTick, feedbackConfirm } from "../utils/feedback";
 
@@ -760,6 +761,7 @@ export function Modal({
   onClose,
   children,
 }: PropsWithChildren<{ open: boolean; onClose: () => void }>) {
+  useEscape(open, onClose);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center">
@@ -906,6 +908,7 @@ export function Drawer({
   const [dragX, setDragX] = useState(0);
   const startXRef = useRef<number | null>(null);
   const pastThresholdRef = useRef(false);
+  useEscape(open, onClose);
 
   useEffect(() => {
     if (open) {
@@ -971,11 +974,17 @@ export function Drawer({
   if (!mounted) return null;
   return (
     <div
+      // On a computer the page beside it makes room (index.css).
+      data-panel={open ? "" : undefined}
       // The insets are the status bar and the home line of an installed app
       // on an iPhone; everywhere else they are 0.
-      className={`fixed inset-0 z-50 flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[420px] sm:border-l sm:border-stone-200 sm:shadow-xl ${
+      className={`fixed inset-0 z-50 flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[420px] sm:border-l sm:border-stone-200 sm:shadow-xl lg:right-[var(--edge)] lg:w-[var(--panel)] lg:shadow-none ${
         dragX === 0 ? "transition-transform duration-300 ease-out" : ""
-      } ${visible ? "translate-x-0" : "translate-x-full"}`}
+      } ${
+        visible
+          ? "translate-x-0"
+          : "translate-x-full lg:translate-x-[calc(100%+var(--edge))]"
+      }`}
       style={dragX > 0 ? { transform: `translateX(${dragX}px)` } : undefined}
     >
       <div
@@ -1073,7 +1082,7 @@ export function DeleteButton({
 
 export function Toast({ message }: { message: string }) {
   return (
-    <div className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit rounded-3xl bg-red-600 px-4 py-2 text-sm text-white shadow-lg">
+    <div className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto lg:bottom-6 w-fit rounded-3xl bg-red-600 px-4 py-2 text-sm text-white shadow-lg">
       {message}
     </div>
   );

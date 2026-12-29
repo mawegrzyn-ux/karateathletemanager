@@ -169,7 +169,10 @@ export default function Profile() {
         {toast && <Toast message={toast} />}
 
         {showActiveNav && (
-          <Link to="/" className="text-center text-sm font-medium text-red-700">
+          <Link
+            to="/"
+            className="text-center text-sm font-medium text-red-700 lg:hidden"
+          >
             Back to app
           </Link>
         )}

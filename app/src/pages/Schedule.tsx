@@ -62,6 +62,9 @@ import {
   type NewEvent,
 } from "../components/AddToSchedule";
 import { MoreOptions } from "../components/FormSection";
+import { WideMonth, WideWeek, type CalendarEntry } from "../components/WideCalendar";
+import { useWide, useWindowHeight } from "../hooks/useWide";
+import { laneStyle, lanesOf } from "../utils/lanes";
 import { Picker } from "../components/Picker";
 import { StartProgrammeDrawer } from "../components/StartProgramme";
 import { WhenField, type When } from "../components/WhenField";
@@ -1063,6 +1066,11 @@ function ScheduleManager({
     updateEventInList(updated);
   }
 
+  function goToDay(date: string) {
+    setFocusedDate(date);
+    setViewMode("day");
+  }
+
   const editing = drawer !== "closed" && drawer !== "create" ? drawer : null;
   // A search looks through these days only, and an empty list speaks for them.
   const [firstDay, lastDay] = [loadedFromRef.current, loadedToRef.current].map(
@@ -1080,7 +1088,7 @@ function ScheduleManager({
         </div>
       )}
       <div
-        className={`sticky top-0 z-10 -mx-4 flex flex-col bg-white/95 shadow-[0_1px_2px_rgba(28,25,23,0.04),0_8px_20px_-6px_rgba(28,25,23,0.10)] backdrop-blur ${
+        className={`views sticky top-0 z-10 -mx-4 flex flex-col bg-white/95 lg:mr-[calc(-1rem-var(--spare))] lg:pr-[var(--spare)] shadow-[0_1px_2px_rgba(28,25,23,0.04),0_8px_20px_-6px_rgba(28,25,23,0.10)] backdrop-blur ${
           offline && events ? "" : "-mt-4"
         }`}
       >
@@ -1105,7 +1113,7 @@ function ScheduleManager({
             own slide-down row (see below) after a "one U-turn" - the search
             icon toggles it rather than search living inline in the bar
             itself, keeping the bar's tab row from getting cramped. */}
-        <div className="flex items-stretch">
+        <div className="flex items-stretch lg:h-14">
           <div
             className="flex shrink-0 items-center bg-red-600 pl-4 pr-5 text-lg text-white"
             style={{ clipPath: "polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%)" }}
@@ -1119,14 +1127,25 @@ function ScheduleManager({
                 key={mode}
                 onClick={() => openView(mode)}
                 aria-label={`${mode} view`}
-                className={`flex min-h-[44px] shrink-0 items-center justify-center rounded-lg px-2.5 transition-colors ${
+                className={`flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg px-2.5 transition-colors ${
                   viewMode === mode ? "bg-stone-100 text-stone-900" : "text-stone-600"
                 }`}
               >
                 <NavIcon>{VIEW_MODE_ICONS[mode]}</NavIcon>
+                <span className="view-name hidden font-medium capitalize">{mode}</span>
               </button>
             ))}
           </div>
+          {/* On a computer what floats over the list on a phone is up here. */}
+          {viewMode === "list" && (
+            <button
+              type="button"
+              onClick={() => scrollToToday()}
+              className="view-today hidden shrink-0 px-3 font-medium text-red-700"
+            >
+              Today
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
@@ -1155,6 +1174,9 @@ function ScheduleManager({
               </span>
             )}
           </button>
+          <div className="hidden shrink-0 items-center px-2 lg:flex">
+            <AddButton onClick={openCreate} />
+          </div>
         </div>
 
         {/* Slides down/up via a CSS grid-template-rows transition (0fr <->
@@ -1188,7 +1210,7 @@ function ScheduleManager({
           tabs reserve that same inset for the iPhone home indicator, so
           without matching it here the FAB would sit too low and collide
           with the (taller, on iPhone) nav. */}
-      <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-4 z-20">
+      <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-4 z-20 lg:hidden">
         <AddButton onClick={openCreate} />
       </div>
 
@@ -1431,6 +1453,7 @@ function ScheduleManager({
                             </div>
                             <button
                               onClick={() => setDrawer(e)}
+                              aria-current={editing?.id === e.id}
                               className={`relative my-1 -ml-3 flex min-h-[44px] w-full flex-1 flex-col items-start gap-0.5 rounded-sm py-2.5 pl-5 pr-4 text-left shadow-sm ${
                                 e.my_status === "failed"
                                   ? "bg-red-50"
@@ -1560,10 +1583,22 @@ function ScheduleManager({
                 Nothing scheduled {loadedDays}.
               </Message>
             ))}
-          {loadingFuture && (
+          {loadingFuture ? (
             <div className="flex justify-center py-2">
               <Spinner />
             </div>
+          ) : (
+            // Scrolling does this as well, but a short list doesn't scroll.
+            filteredEvents.length > 0 &&
+            canLoadLater && (
+              <button
+                type="button"
+                onClick={loadMoreFuture}
+                className="min-h-[44px] self-center px-4 font-medium text-red-700"
+              >
+                Show later dates
+              </button>
+            )
           )}
         </div>
       )}
@@ -1576,10 +1611,9 @@ function ScheduleManager({
           events={filteredEvents}
           eventTypes={eventTypes}
           modules={modules}
-          onGoToDay={(date) => {
-            setFocusedDate(date);
-            setViewMode("day");
-          }}
+          openId={editing?.id}
+          onOpenEvent={setDrawer}
+          onGoToDay={goToDay}
         />
       )}
 
@@ -1591,7 +1625,9 @@ function ScheduleManager({
           events={filteredEvents}
           eventTypes={eventTypes}
           modules={modules}
+          openId={editing?.id}
           onOpenEvent={setDrawer}
+          onGoToDay={goToDay}
         />
       )}
 
@@ -1617,7 +1653,7 @@ function ScheduleManager({
             scrollToToday("smooth");
           }}
           aria-label="Jump to today"
-          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-red-600 text-lg text-white shadow-lg"
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-red-600 text-lg text-white shadow-lg lg:hidden"
         >
           ↑
         </button>
@@ -2294,6 +2330,51 @@ function EventDetail({
   );
 }
 
+// What each day has, in the order of the list, for the week and the month on
+// a computer.
+function entriesByDate(
+  events: Event[],
+  eventTypes: EventTypeRow[],
+  modules: TrainingModule[],
+  openId?: number
+) {
+  const byDate = new Map<string, CalendarEntry[]>();
+  for (const { date, occurrences } of groupOccurrencesByDate(
+    expandEventsForList(events)
+  )) {
+    byDate.set(
+      date,
+      occurrences.map((o) => {
+        const { event } = o;
+        const info = eventTypeInfo(eventTypes, event, modules);
+        const timed = isTimedOnDate(event, date);
+        return {
+          id: event.id,
+          title: event.title,
+          time: occurrenceTimeLabel(o),
+          start: timed ? timeToMinutes(event.start_time) : null,
+          end: timed ? timeToMinutes(event.end_time) : null,
+          icon: info.icon,
+          iconUrl: info.icon_url,
+          color: info.bg_color,
+          mark: event.my_status === "pending" ? null : event.my_status,
+          isOpen: event.id === openId,
+        };
+      })
+    );
+  }
+  return (date: string) => byDate.get(date) ?? [];
+}
+
+// On a computer the hours of a day fit the window as far as they stay
+// readable. A phone scrolls through them.
+function useHourHeight() {
+  const wide = useWide();
+  const windowHeight = useWindowHeight();
+  if (!wide) return HOUR_HEIGHT;
+  return Math.max(36, Math.min(56, Math.floor((windowHeight - 220) / GRID_HOURS.length)));
+}
+
 function CalendarNav({
   label,
   dates,
@@ -2309,7 +2390,7 @@ function CalendarNav({
 }) {
   return (
     <>
-      <div className="relative flex items-center justify-between">
+      <div className="relative flex items-center justify-between lg:justify-start lg:gap-2">
         <button
           onClick={onPrev}
           aria-label="Previous"
@@ -2317,11 +2398,11 @@ function CalendarNav({
         >
           ‹
         </button>
-        <div className="flex flex-col items-center">
-          <span className="font-semibold">{label}</span>
+        <div className="flex flex-col items-center lg:order-last lg:ml-2 lg:flex-row lg:gap-4">
+          <span className="font-semibold lg:text-lg">{label}</span>
           <button
             onClick={onToday}
-            className="text-sm font-medium text-red-700"
+            className="text-sm font-medium text-red-700 lg:min-h-[44px] lg:text-base"
           >
             Today
           </button>
@@ -2334,7 +2415,7 @@ function CalendarNav({
           ›
         </button>
         {dates.status === "loading" && (
-          <span className="absolute right-14 top-1/2 -translate-y-1/2">
+          <span className="absolute right-14 top-1/2 -translate-y-1/2 lg:right-0">
             <Spinner />
           </span>
         )}
@@ -2353,6 +2434,8 @@ function MonthView({
   events,
   eventTypes,
   modules,
+  openId,
+  onOpenEvent,
   onGoToDay,
 }: {
   dates: CalendarDates;
@@ -2361,8 +2444,12 @@ function MonthView({
   events: Event[];
   eventTypes: EventTypeRow[];
   modules: TrainingModule[];
+  openId?: number;
+  onOpenEvent: (event: Event) => void;
   onGoToDay: (date: string) => void;
 }) {
+  const wide = useWide();
+  const windowHeight = useWindowHeight();
   const monthStart = startOfMonth(focusedDate);
   const monthEnd = endOfMonth(focusedDate);
   const [gridStart, gridEnd] = datesOf("month", focusedDate)!;
@@ -2373,15 +2460,35 @@ function MonthView({
 
   const today = todayStr();
 
+  const nav = (
+    <CalendarNav
+      dates={dates}
+      label={monthLabel(focusedDate)}
+      onPrev={() => setFocusedDate(addDaysStr(startOfMonth(focusedDate), -1))}
+      onNext={() => setFocusedDate(addDaysStr(monthEnd, 1))}
+      onToday={() => setFocusedDate(todayStr())}
+    />
+  );
+
+  if (wide) {
+    return (
+      <div className="flex flex-col gap-3">
+        {nav}
+        <WideMonth
+          days={cells}
+          month={focusedDate.slice(0, 7)}
+          entriesOn={entriesByDate(events, eventTypes, modules, openId)}
+          onOpen={(id) => onOpenEvent(events.find((e) => e.id === id)!)}
+          onGoToDay={onGoToDay}
+          height={windowHeight - 190}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3">
-      <CalendarNav
-        dates={dates}
-        label={monthLabel(focusedDate)}
-        onPrev={() => setFocusedDate(addDaysStr(startOfMonth(focusedDate), -1))}
-        onNext={() => setFocusedDate(addDaysStr(monthEnd, 1))}
-        onToday={() => setFocusedDate(todayStr())}
-      />
+      {nav}
       <div className="grid grid-cols-7 gap-1 text-center text-sm font-medium text-stone-600">
         {WEEKDAY_LABELS.map((label) => (
           <span key={label}>{label}</span>
@@ -2433,7 +2540,9 @@ function WeekView({
   events,
   eventTypes,
   modules,
+  openId,
   onOpenEvent,
+  onGoToDay,
 }: {
   dates: CalendarDates;
   focusedDate: string;
@@ -2441,8 +2550,12 @@ function WeekView({
   events: Event[];
   eventTypes: EventTypeRow[];
   modules: TrainingModule[];
+  openId?: number;
   onOpenEvent: (event: Event) => void;
+  onGoToDay: (date: string) => void;
 }) {
+  const wide = useWide();
+  const hourHeight = useHourHeight();
   const weekStart = startOfWeek(focusedDate);
   const days = Array.from({ length: 7 }, (_, i) => addDaysStr(weekStart, i));
 
@@ -2457,15 +2570,35 @@ function WeekView({
   const gridWidth = GRID_HOURS.length * WEEK_HOUR_WIDTH;
   const gridTemplateColumns = `${WEEK_LABEL_COL_WIDTH}px repeat(${GRID_HOURS.length}, ${WEEK_HOUR_WIDTH}px)`;
 
+  const nav = (
+    <CalendarNav
+      dates={dates}
+      label={weekRangeLabel(weekStart)}
+      onPrev={() => setFocusedDate(addDaysStr(weekStart, -7))}
+      onNext={() => setFocusedDate(addDaysStr(weekStart, 7))}
+      onToday={() => setFocusedDate(todayStr())}
+    />
+  );
+
+  if (wide) {
+    return (
+      <div className="flex flex-col gap-3">
+        {nav}
+        <WideWeek
+          days={days}
+          entriesOn={entriesByDate(events, eventTypes, modules, openId)}
+          onOpen={(id) => onOpenEvent(events.find((e) => e.id === id)!)}
+          onGoToDay={onGoToDay}
+          hours={GRID_HOURS}
+          hourHeight={hourHeight}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3">
-      <CalendarNav
-        dates={dates}
-        label={weekRangeLabel(weekStart)}
-        onPrev={() => setFocusedDate(addDaysStr(weekStart, -7))}
-        onNext={() => setFocusedDate(addDaysStr(weekStart, 7))}
-        onToday={() => setFocusedDate(todayStr())}
-      />
+      {nav}
 
       {/* Days run down the rows, hours run across the columns (transposed
           from Day view's vertical timeline) - the corner cell and header
@@ -2612,8 +2745,16 @@ function DayView({
     (e) => eventOverlapsDate(e, focusedDate) && !isTimedOnDate(e, focusedDate)
   );
 
-  const gridHeight = (DAY_END_HOUR - DAY_START_HOUR + 1) * HOUR_HEIGHT;
-  const minutesPerPixel = 60 / HOUR_HEIGHT;
+  const hourHeight = useHourHeight();
+  const gridHeight = (DAY_END_HOUR - DAY_START_HOUR + 1) * hourHeight;
+  const lanes = lanesOf(
+    timedEvents.map((e) => ({
+      id: e.id,
+      start: timeToMinutes(e.start_time)!,
+      end: Math.max(timeToMinutes(e.end_time)!, timeToMinutes(e.start_time)! + 30),
+    }))
+  );
+  const minutesPerPixel = 60 / hourHeight;
 
   function clearLongPressTimer() {
     if (longPressTimerRef.current) {
@@ -2720,7 +2861,7 @@ function DayView({
         Press and hold a timed event, then drag it up or down to reschedule.
       </p>
 
-      <div className="flex max-h-[60vh] overflow-auto rounded-lg pt-2.5">
+      <div className="flex max-h-[60vh] overflow-auto rounded-lg pt-2.5 lg:max-h-none lg:overflow-visible">
         <div
           className="sticky left-0 flex flex-col bg-stone-100 text-right text-sm text-stone-600"
           style={{ width: 44 }}
@@ -2728,7 +2869,7 @@ function DayView({
           {GRID_HOURS.map((h) => (
             <div
               key={h}
-              style={{ height: HOUR_HEIGHT }}
+              style={{ height: hourHeight }}
               className="shrink-0 pr-1 -translate-y-2"
             >
               {formatHour(h)}
@@ -2744,7 +2885,7 @@ function DayView({
             <div
               key={h}
               className="absolute inset-x-0 border-t border-stone-100"
-              style={{ top: i * HOUR_HEIGHT }}
+              style={{ top: i * hourHeight }}
             />
           ))}
           {timedEvents.map((e) => {
@@ -2752,9 +2893,9 @@ function DayView({
             const start = timeToMinutes(e.start_time)!;
             const end = timeToMinutes(e.end_time)!;
             const top =
-              ((start - DAY_START_HOUR * 60) / 60) * HOUR_HEIGHT +
-              (isDragging ? (drag.offsetMin / 60) * HOUR_HEIGHT : 0);
-            const height = Math.max(((end - start) / 60) * HOUR_HEIGHT, 32);
+              ((start - DAY_START_HOUR * 60) / 60) * hourHeight +
+              (isDragging ? (drag.offsetMin / 60) * hourHeight : 0);
+            const height = Math.max(((end - start) / 60) * hourHeight, 32);
             const info = eventTypeInfo(eventTypes, e, modules);
             const overdue = isOverdue(e);
             return (
@@ -2771,10 +2912,15 @@ function DayView({
                   }
                   onOpenEvent(e);
                 }}
-                className={`absolute inset-x-1 flex cursor-grab overflow-hidden rounded-xl shadow-card active:cursor-grabbing ${
+                className={`absolute flex cursor-grab overflow-hidden rounded-xl shadow-card active:cursor-grabbing ${
                   isDragging ? "z-10 ring-2 ring-stone-400" : ""
                 } ${e.my_status === "failed" ? "bg-red-50" : "bg-white"}`}
-                style={{ top, height, touchAction: "none" }}
+                style={{
+                  top,
+                  height,
+                  touchAction: "none",
+                  ...laneStyle(lanes.get(e.id)),
+                }}
               >
                 {overdue ? (
                   <div

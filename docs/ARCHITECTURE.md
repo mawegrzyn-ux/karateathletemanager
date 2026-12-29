@@ -22,7 +22,8 @@ Domain: nadakarate.com
 
 ## Design Principles
 
-- **Mobile-first** — primary use is on phones at the dojo. All layouts must work on 375px+ screens. Touch-friendly tap targets (min 44px). Bottom navigation, not sidebar.
+- **Mobile-first** — primary use is on phones at the dojo. All layouts must work on 375px+ screens. Touch-friendly tap targets (min 44px). Bottom navigation.
+- **At home on a computer** — from 1024px the same tabs stand at the left, the page beside them and the open record beside the page. The schedule's week has its days side by side there, and its month the names of the classes. CLAUDE.md ("UI convention: on a computer") has the rules, `app/tests/local/computer.spec.ts` the checks.
 - **Readable at arm's length** — 14px is the smallest text (12px only on tab labels and badges), in two inks: stone-900 to read, stone-600 beside it. `app/tests/local/readable-text.spec.ts` measures size and contrast on the main screens; CLAUDE.md ("UI convention: text") has the rules.
 - **Offline-aware** — athletes check schedules with patchy gym WiFi. The app is an installable PWA with a service worker caching schedules (see "PWA" below).
 - **Fast** — quick glance at today's schedule, tap to mark attendance. Minimal clicks for common actions.
@@ -59,7 +60,7 @@ Domain: nadakarate.com
 │   ├── tsconfig.json
 │   └── src/
 │       ├── main.tsx            # React entry point
-│       ├── App.tsx              # Router + bottom nav layout
+│       ├── App.tsx              # Router + layout: tabs, page, open panel
 │       ├── index.css           # Tailwind directives + design tokens
 │       ├── hooks/
 │       │   └── useApi.ts       # Fetch wrapper
@@ -3063,7 +3064,9 @@ const migrations = [
   bar is there. Schedule loads and searches a window of dates only, so its
   message names them, and an empty one offers "Show later dates"
   (`loadMoreFuture()`), since a list that doesn't scroll can't ask for more.
-- Mobile-first layout — bottom tab navigation. Profile is an `Avatar`
+- Mobile-first layout — bottom tab navigation, which is a column at the left
+  from 1024px (`Shell` in `App.tsx`, widths in `index.css`). `/profile` has
+  the column too, but no bar on a phone. Profile is an `Avatar`
   showing the logged-in user's own name initials (the account, not the
   linked athlete/coach record, so no photo lookup needed) and links to
   `/profile`; Grades moved off the bottom nav into a tile on the More

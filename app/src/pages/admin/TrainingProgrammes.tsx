@@ -579,6 +579,7 @@ export default function TrainingProgrammesTab() {
               key={e.id}
               type="button"
               onClick={() => setOpenEnrollment(e)}
+              aria-current={openEnrollment?.id === e.id}
               className="flex min-h-[44px] flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left shadow-card"
             >
               <span className="font-medium">{e.program_title ?? "Training programme"}</span>
@@ -620,6 +621,7 @@ export default function TrainingProgrammesTab() {
             key={p.id}
             type="button"
             onClick={() => setDrawer(p.id)}
+            aria-current={open?.id === p.id}
             className="flex min-h-[44px] flex-col items-start gap-1 rounded-2xl bg-white p-4 text-left shadow-card"
           >
             <span className="flex items-center gap-2 font-medium">

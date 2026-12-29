@@ -28,7 +28,7 @@ export default function MenuSettings() {
     <div className="flex flex-col gap-3 p-4">
       <h1 className="text-2xl font-bold tracking-tight">Choose tabs</h1>
       <p className="text-sm text-stone-600">
-        Choose which tabs show up at the bottom of the app, and in what order.
+        Choose which tabs show up, and in what order.
         Schedule and More always stay - everything else is up to you.
       </p>
 

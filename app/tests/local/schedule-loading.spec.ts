@@ -56,7 +56,7 @@ test.describe("with answers held up", () => {
     await page.clock.install();
     await page.reload();
     await answer.written;
-    await expect(page.getByText(/day/)).toHaveCount(0);
+    await expect(page.getByText(/^Nia, day/)).toHaveCount(0);
     await page.clock.fastForward(8000);
     await expect(page.getByText("Offline")).toBeVisible();
     await expect(today(page, "Nia")).toBeInViewport();

@@ -102,6 +102,7 @@ export default function Katas() {
           <button
             key={k.id}
             onClick={() => setDrawer(k)}
+            aria-current={editing?.id === k.id}
             className="flex min-h-[44px] items-center justify-between rounded-2xl bg-white px-4 py-3 text-left font-medium shadow-card"
           >
             <span>

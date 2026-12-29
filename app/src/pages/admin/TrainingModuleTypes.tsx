@@ -119,6 +119,7 @@ export default function TrainingModuleTypes() {
           <button
             key={t.id}
             onClick={() => setDrawer(t)}
+            aria-current={editing?.id === t.id}
             className="flex min-h-[44px] items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left shadow-card"
           >
             <span

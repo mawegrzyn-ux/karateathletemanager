@@ -101,6 +101,7 @@ export default function KarateStyles() {
           <button
             key={s.id}
             onClick={() => setDrawer(s)}
+            aria-current={editing?.id === s.id}
             className="flex min-h-[44px] items-center rounded-2xl bg-white px-4 py-3 text-left font-medium shadow-card"
           >
             {s.name}
