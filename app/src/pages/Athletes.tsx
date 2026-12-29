@@ -370,6 +370,7 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
 
       <Drawer
         open={editing !== null}
+        of={editing?.id}
         onClose={() => setDrawer("closed")}
         title={editing ? `${editing.first_name} ${editing.last_name}` : ""}
       >

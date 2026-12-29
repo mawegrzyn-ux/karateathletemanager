@@ -221,6 +221,7 @@ export default function Grades() {
 
       <Drawer
         open={editing !== null}
+        of={editing?.id}
         onClose={() => setDrawer("closed")}
         title={editing?.name ?? ""}
       >

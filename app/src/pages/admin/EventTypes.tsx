@@ -280,6 +280,7 @@ export default function EventTypes() {
 
       <Drawer
         open={editing !== null}
+        of={editing?.id}
         onClose={() => setDrawer("closed")}
         title={editing?.label ?? ""}
       >

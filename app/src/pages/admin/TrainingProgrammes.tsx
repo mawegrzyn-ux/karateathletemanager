@@ -655,11 +655,12 @@ export default function TrainingProgrammesTab() {
 
       <Drawer
         open={open !== null}
+        of={open?.id}
         onClose={() => setDrawer("closed")}
         title={open?.title ?? ""}
       >
         {open && canEdit && (
-          <div key={open.id} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4">
             {open.sessions.length > 0 && (
               <StartButton onClick={() => openStart(open)}>
                 Start for a group or athlete
@@ -721,6 +722,7 @@ export default function TrainingProgrammesTab() {
 
       <Drawer
         open={openEnrollment !== null}
+        of={openEnrollment?.id}
         onClose={() => setOpenEnrollment(null)}
         title={openEnrollment?.program_title ?? "Training programme"}
       >

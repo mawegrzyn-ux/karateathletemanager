@@ -303,6 +303,7 @@ export default function KnowledgeBase() {
 
       <Drawer
         open={editing !== null}
+        of={editing?.id}
         onClose={() => setDrawer("closed")}
         title={editing?.title ?? ""}
       >

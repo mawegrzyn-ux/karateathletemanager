@@ -83,6 +83,9 @@ Don't invent a new layout per page; extend this one.
   same as tapping ✕ — this lives on the shared component, so every
   drawer in the app gets it automatically; don't build a page-local
   swipe-to-close.
+  A drawer that shows a record is given its id as `of`: on a wide screen the
+  next row is one click away while this one is open, and without `of` the
+  fields keep the first record's text and save it to the second.
 
 Reusable pieces, all in `app/src/components/ui.tsx`: `Drawer`,
 `AddButton`, `DeleteButton`, `Field`, `Badge`, `Spinner`, `Modal`, `Toast`,
