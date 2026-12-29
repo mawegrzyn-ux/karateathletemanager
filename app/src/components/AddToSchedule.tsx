@@ -61,10 +61,8 @@ const NO_USUAL_PLACE = [
   "time_off",
   "seminar",
   "training_camp",
-  "rest",
   "kata_performance",
 ];
-const ALL_DAY = ["time_off", "rest"];
 
 export function kataLabel(k: Kata) {
   const label = k.wkf_number != null ? `${k.wkf_number}. ${k.name}` : k.name;
@@ -103,7 +101,7 @@ export function newEvent(
       : 60;
   let when = nextHalfHour(minutes || 60);
   if (day) when = lasting(day, when.start_time, minutes || 60);
-  if (ALL_DAY.includes(type)) {
+  if (type === "time_off") {
     when = { ...when, end_date: when.start_date, start_time: "", end_time: "" };
   }
 

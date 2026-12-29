@@ -202,7 +202,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   `start_time`, `end_time` — both optional, unlike the required times
   on `nk_event_items` — `location`, `notes`, `training_module_id`) —
   `event_type` is one of `competition`,
-  `squad_session`, `training`, `travel`, `time_off`, `seminar`,
+  `training`, `travel`, `time_off`, `seminar`,
   `training_camp`. `training_module_id` is only meaningful (and only
   editable in the UI) when `event_type === 'training'` — it lets a
   simple single-session event link a module directly, without needing
@@ -1275,11 +1275,17 @@ coach-run attendance) — this is personal athlete itinerary planning.
   (`club_id` FK→`nk_clubs` `ON DELETE CASCADE`, `key`, `label`, `icon`,
   `bg_color`, `is_standard`, `show_first`, `UNIQUE(club_id, key)`) replaces the old
   hardcoded type enum entirely — every club gets its own editable list,
-  seeded with 11 standard types (competition, squad_session, training,
-  travel, time_off, seminar, training_camp, grading, rest, other,
-  kata_performance) both historically (a one-time migration seed for
-  every existing club) and going forward (`seedStandardEventTypes` util,
+  seeded with 9 standard types (competition, training, travel, time_off,
+  seminar, training_camp, grading, other, kata_performance) both
+  historically (a one-time migration seed for every existing club) and
+  going forward (`seedStandardEventTypes` util,
   called from `POST /admin/clubs` right after a new club is created).
+  There were 11: `squad_session` is `training` now and `rest` is `time_off`,
+  with what was on the schedule already (`folded_from`, on `nk_events` and
+  `nk_event_items`, is what it was before). A club that had renamed one of
+  them keeps it, as a custom type. An itinerary item of type `rest` is the
+  rest between two exercises: always allowed, and not one of a club's types
+  (`isValidItemType`, `REST` in `Schedule.tsx`).
   Standard rows can't be deleted (`DELETE /api/event-types/:id` 400s) but
   their `label`/`icon`/`bg_color` are freely editable, and so is
   `show_first`: the types that stand first when something is added to the
@@ -1574,7 +1580,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
   `QuickPostDrawer` (the "Add post" action, available on every event,
   not just competitions) is a Title input + Bold/Italic toolbar + body
   textarea prefilled with `"{type label} · {dateLabel(start_date)} ·
-  {title}"` (e.g. "Squad session · Today (Jul 22) · Morning Kihon
+  {title}"` (e.g. "Training · Today (Jul 22) · Morning Kihon
   Training") plus the same optional photo field, `POST`ing straight to
   `/athletes/:id/posts` with `share_kind: "event"` so the resulting post
   also carries the same "🗓️ {title}" `ShareBadge` a manually-shared event
@@ -2058,7 +2064,7 @@ third-party OAuth.
     (`copyModuleItemsToEventItems`, `api/src/routes/events.js`, called
     from `POST /events` whenever `event_type === "training"` and
     `training_module_id` is set) - `item_type` maps to the itinerary's
-    already-standard `'training'`/`'rest'` keys, `title` mirrors the
+    `'training'`/`'rest'` keys, `title` mirrors the
     frontend's `itemSummary` (`TrainingModuleView.tsx`) formatting
     server-side (`moduleItemTitle`, `api/src/utils/moduleItems.js` - the
     two are kept the same by `app/tests/local/exercise-text.spec.ts`), and

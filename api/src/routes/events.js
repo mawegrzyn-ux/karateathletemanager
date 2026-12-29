@@ -525,6 +525,12 @@ async function isValidEventType(clubId, key) {
   return rows.length > 0;
 }
 
+// What's in an event has the same types, and there's the rest between two
+// exercises, which isn't something to put on the schedule by itself.
+async function isValidItemType(clubId, key) {
+  return key === "rest" || isValidEventType(clubId, key);
+}
+
 // A session of a programme that several people are on. They all may change an
 // event they're on, but of a programme an athlete moves or removes only their
 // own part (trainingPrograms.js).
@@ -1440,7 +1446,7 @@ router.post(
     if (parentRows.length === 0) {
       return res.status(404).json({ error: { message: "Event not found" } });
     }
-    if (!(await isValidEventType(parentRows[0].club_id, item_type))) {
+    if (!(await isValidItemType(parentRows[0].club_id, item_type))) {
       return res.status(400).json({ error: { message: "Invalid item_type" } });
     }
     if (typeof title !== "string" || title.trim().length === 0) {
@@ -1562,7 +1568,7 @@ router.patch(
       if (parentRows.length === 0) {
         return res.status(404).json({ error: { message: "Event not found" } });
       }
-      if (!(await isValidEventType(parentRows[0].club_id, item_type))) {
+      if (!(await isValidItemType(parentRows[0].club_id, item_type))) {
         return res.status(400).json({ error: { message: "Invalid item_type" } });
       }
     }

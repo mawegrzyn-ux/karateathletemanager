@@ -209,6 +209,55 @@ test("an athlete adds something for themselves", async ({ page }) => {
   expect(await added("Morning run")).toMatchObject([{ athletes: [mia] }]);
 });
 
+test("training and time off are one type each", async ({ page }) => {
+  await openAdd(page, "hana@example.com");
+  await button(page, "More types").click();
+  await expect(button(page, "Squad session")).toHaveCount(0);
+  await expect(button(page, "Rest")).toHaveCount(0);
+  await button(page, "Time off").click();
+  await expect(button(page, /^When/)).toContainText("All day");
+
+  // The rest between two exercises is still one, whatever the club's types.
+  const { module } = (
+    await app.api.admin.post("/training-modules", {
+      title: "Sprints",
+      items: [
+        { item_type: "exercise", name: "Sprint", sets: 3, reps: 10 },
+        { item_type: "rest", duration_seconds: 60 },
+      ],
+    })
+  ).body;
+  const day = todayStr();
+  await page.request.post(`${app.url}/api/events`, {
+    data: {
+      title: "Sprint class",
+      event_type: "training",
+      start_date: day,
+      end_date: day,
+      athlete_ids: [mia],
+      training_module_id: module.id,
+    },
+  });
+  // As a phone still has it that hasn't been online since.
+  await page.route(/\/api\/events\?/, async (route) => {
+    const response = await route.fetch();
+    const { events } = await response.json();
+    for (const e of events) {
+      if (e.title === "Sprint class") e.event_type = "squad_session";
+    }
+    await route.fulfill({ response, json: { events } });
+  });
+  await page.goto(app.url);
+  await expect(button(page, /^Sprint class.*Training/)).toBeVisible();
+  await button(page, /^Sprint class/).click();
+  await button(page, "Edit").click();
+  await button(page, /^Rest/).click();
+  const type = page.getByLabel("Type").last();
+  await expect(type).toHaveValue("rest");
+  await expect(type.locator("option:checked")).toHaveText("Rest");
+  await expect(type.locator("option", { hasText: "Squad session" })).toHaveCount(0);
+});
+
 test("a club chooses which types come first", async ({ page }) => {
   await page.request.post(`${app.url}/api/auth/login`, {
     data: { email: "admin@example.com", password: PASSWORD },

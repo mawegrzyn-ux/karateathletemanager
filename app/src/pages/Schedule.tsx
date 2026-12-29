@@ -205,37 +205,42 @@ const VIEW_MODE_ICONS: Record<"list" | "day" | "week" | "month", ReactNode> = {
 // isn't seeded as standard anywhere).
 const FALLBACK_TYPE_LABELS: Record<string, string> = {
   competition: "Competition",
-  squad_session: "Squad session",
   training: "Training",
   travel: "Travel",
   time_off: "Time off",
   seminar: "Seminar",
   training_camp: "Training camp",
   grading: "Grading",
-  rest: "Rest",
   other: "Other",
   kata_performance: "Kata performance",
 };
 const FALLBACK_TYPE_ICONS: Record<string, string> = {
   competition: "🏆",
-  squad_session: "👥",
   training: "💪",
   travel: "✈️",
   time_off: "🌴",
   seminar: "🎓",
   training_camp: "⛺",
   grading: "🎖️",
-  rest: "😴",
   other: "📌",
   kata_performance: "🥋",
 };
+// What two standard types became. A phone that is offline may still know them.
+const FOLDED_TYPES: Record<string, string> = {
+  squad_session: "training",
+  rest: "time_off",
+};
+// Between two exercises, so a type of item and not one of the club's own.
+const REST = { label: "Rest", icon: "😴", icon_url: null, bg_color: "#64748b" };
 
 // Resolves a (club_id, key) pair to display info: prefer that exact
 // club's row, fall back to any is_standard row sharing the key (covers a
 // legacy event with no determinable club_id), then the hardcoded
 // fallback maps above (covers a fetch failure) so the UI never shows a
 // blank icon/label.
-function typeInfo(eventTypes: EventTypeRow[], clubId: number | null, key: string) {
+function typeInfo(eventTypes: EventTypeRow[], clubId: number | null, stored: string) {
+  const isOwn = eventTypes.some((t) => t.club_id === clubId && t.key === stored);
+  const key = isOwn ? stored : FOLDED_TYPES[stored] ?? stored;
   const match =
     eventTypes.find((t) => t.club_id === clubId && t.key === key) ??
     eventTypes.find((t) => t.key === key && t.is_standard) ??
@@ -3520,6 +3525,13 @@ function ItemsSection({
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [playbackOpen, setPlaybackOpen] = useState(false);
 
+  const clubTypes = eventTypes.filter((t) => t.club_id === clubId && t.key !== "rest");
+  const itemTypeOptions = [...clubTypes, { key: "rest", ...REST }].map((t) => (
+    <option key={t.key} value={t.key}>
+      {typeOptionLabel(t.icon, t.label)}
+    </option>
+  ));
+
   const playbackSteps = buildPlaybackSteps(items, modules);
   const myAthleteId = user?.role === "athlete" ? user.athlete_id : null;
 
@@ -3748,7 +3760,10 @@ function ItemsSection({
           const line = exercise
             ? exerciseOnEvent(exercise, item)
             : { name: item.title, dose: null };
-          const itemType = typeInfo(eventTypes, clubId, item.item_type);
+          const itemType =
+            item.item_type === "rest"
+              ? REST
+              : typeInfo(eventTypes, clubId, item.item_type);
 
           return (
             <Fragment key={item.id}>
@@ -3927,13 +3942,7 @@ function ItemsSection({
                       }
                       className="min-h-[44px] rounded-xl border border-stone-300 px-3"
                     >
-                      {eventTypes
-                        .filter((t) => t.club_id === clubId)
-                        .map((t) => (
-                          <option key={t.key} value={t.key}>
-                            {typeOptionLabel(t.icon, t.label)}
-                          </option>
-                        ))}
+                      {itemTypeOptions}
                     </select>
                   </Field>
                   <DateTimeField
@@ -4089,13 +4098,7 @@ function ItemsSection({
               }
               className="min-h-[44px] rounded-xl border border-stone-300 px-3"
             >
-              {eventTypes
-                .filter((t) => t.club_id === clubId)
-                .map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {typeOptionLabel(t.icon, t.label)}
-                  </option>
-                ))}
+              {itemTypeOptions}
             </select>
           </Field>
           <DateTimeField
