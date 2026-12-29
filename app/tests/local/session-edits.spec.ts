@@ -418,8 +418,9 @@ test("a coach saves what they change, and nothing else", async ({ page }) => {
     { item_ids: [rest.id, punch.id, hold.id] },
     { title: "One coach" },
   ]);
-  const { module } = (await app.api.admin.get(path)).body;
-  expect(module).toMatchObject({
+  // Sent isn't saved yet.
+  const saved = async () => (await app.api.admin.get(path)).body.module;
+  await expect.poll(saved).toMatchObject({
     title: "One coach",
     explanation: "Before every class",
     items: [

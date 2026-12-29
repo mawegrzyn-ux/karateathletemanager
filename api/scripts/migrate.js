@@ -1489,6 +1489,45 @@ const migrations = [
   // the programmes from before, where everybody got events of their own
   // (nk_events.program_enrollment_id).
   `ALTER TABLE nk_training_program_enrollments ADD COLUMN IF NOT EXISTS recurrence_id UUID`,
+
+  // Two pairs of standard types said nearly the same, so each is one now:
+  // "Squad session" is "Training", and "Rest" is "Time off". folded_from is
+  // what an event was before, in case it has to be undone. A club that gave
+  // one of these a name of its own means something else by it, and keeps it as
+  // a type of its own. An item of type "rest" is the rest between two
+  // exercises, and stays one.
+  `ALTER TABLE nk_events ADD COLUMN IF NOT EXISTS folded_from VARCHAR(50);
+   ALTER TABLE nk_event_items ADD COLUMN IF NOT EXISTS folded_from VARCHAR(50);
+
+   CREATE TEMP TABLE folded ON COMMIT DROP AS
+     SELECT old.id, old.club_id, old.key, old.show_first, into_type.key AS into_key
+     FROM (VALUES
+       ('squad_session', 'Squad session', 'training', 'Training'),
+       ('rest', 'Rest', 'time_off', 'Time off')
+     ) AS pair (key, label, into_key, into_label)
+     JOIN nk_event_types old
+       ON old.is_standard AND old.key = pair.key
+         AND lower(trim(old.label)) = lower(pair.label)
+     JOIN nk_event_types into_type
+       ON into_type.club_id = old.club_id AND into_type.key = pair.into_key
+         AND lower(trim(into_type.label)) = lower(pair.into_label);
+
+   UPDATE nk_events e SET folded_from = e.event_type, event_type = f.into_key
+   FROM folded f WHERE e.club_id = f.club_id AND e.event_type = f.key;
+   UPDATE nk_events SET folded_from = event_type, event_type = CASE event_type
+     WHEN 'squad_session' THEN 'training' ELSE 'time_off' END
+   WHERE club_id IS NULL AND event_type IN ('squad_session', 'rest');
+
+   UPDATE nk_event_types t SET show_first = TRUE
+   FROM folded f WHERE t.club_id = f.club_id AND t.key = f.into_key AND f.show_first;
+   DELETE FROM nk_event_types WHERE id IN (SELECT id FROM folded);
+   UPDATE nk_event_types SET is_standard = FALSE WHERE key IN ('squad_session', 'rest');
+
+   UPDATE nk_event_items i SET folded_from = i.item_type, item_type = 'training'
+   FROM nk_events e
+   WHERE e.id = i.event_id AND i.item_type = 'squad_session' AND NOT EXISTS (
+     SELECT 1 FROM nk_event_types WHERE club_id = e.club_id AND key = i.item_type
+   )`,
 ];
 
 // Runs each entry once per database, in its own transaction, and notes it in

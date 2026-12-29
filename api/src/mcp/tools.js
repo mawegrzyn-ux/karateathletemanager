@@ -254,7 +254,7 @@ const tools = [
         event_type: {
           type: "string",
           description:
-            "One of the standard schedule type keys (e.g. competition, squad_session, training, travel, time_off, seminar, training_camp, grading, rest, other, kata_performance) - clubs can also define custom types, but this tool creates the event with no club assigned, so only standard types are accepted here.",
+            "One of the standard schedule type keys (competition, training, travel, time_off, seminar, training_camp, grading, other, kata_performance; a squad session is training, a rest day is time_off) - clubs can also define custom types, but this tool creates the event with no club assigned, so only standard types are accepted here.",
         },
         start_date: { type: "string", description: "YYYY-MM-DD" },
         end_date: { type: "string", description: "YYYY-MM-DD" },
