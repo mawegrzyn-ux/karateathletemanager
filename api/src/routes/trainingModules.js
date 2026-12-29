@@ -120,7 +120,7 @@ function changeSession(moduleId, work) {
       `UPDATE nk_training_modules SET updated_at = NOW() WHERE id = $1`,
       [moduleId]
     );
-    if (rowCount === 0) throw { status: 404, message: "Training session not found" };
+    if (rowCount === 0) throw { status: 404, message: "Session plan not found" };
     return work(client);
   });
 }
@@ -163,7 +163,7 @@ router.get(
       req.params.id,
     ]);
     if (rows.length === 0) {
-      return res.status(404).json({ error: { message: "Training session not found" } });
+      return res.status(404).json({ error: { message: "Session plan not found" } });
     }
     res.json({ module: rows[0] });
   })
@@ -254,7 +254,7 @@ router.patch(
       req.params.id,
     ]);
     if (full.length === 0) {
-      return res.status(404).json({ error: { message: "Training session not found" } });
+      return res.status(404).json({ error: { message: "Session plan not found" } });
     }
     res.json({ module: full[0] });
   })
@@ -280,7 +280,7 @@ router.patch(
         [req.params.itemId, req.params.id]
       );
       if (!before) {
-        throw { status: 404, message: "This exercise is no longer in the session" };
+        throw { status: 404, message: "This exercise is no longer in the session plan" };
       }
       const after = checkItem({ ...before, ...fields });
       const { rows } = await client.query(
@@ -371,7 +371,7 @@ router.delete(
       [req.params.id]
     );
     if (rowCount === 0) {
-      return res.status(404).json({ error: { message: "Training session not found" } });
+      return res.status(404).json({ error: { message: "Session plan not found" } });
     }
     res.status(204).end();
   })

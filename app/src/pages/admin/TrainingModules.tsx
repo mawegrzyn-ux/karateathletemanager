@@ -177,7 +177,7 @@ function NewSession({
       />
       <SeldomNeeded session={session} types={types} saved={false} onChange={change} />
       <StickyButton onClick={create} disabled={saving} error={error}>
-        {saving ? "Saving..." : "Save session"}
+        {saving ? "Saving..." : "Save session plan"}
       </StickyButton>
     </div>
   );
@@ -369,7 +369,7 @@ export default function TrainingModules({
   const canEdit = !!user?.is_admin || user?.role === "coach";
   // A plain athlete/referee viewer has no edit rights over Training
   // Sessions at all (see trainingModules.js's authorize("coach") write
-  // routes) - rather than showing them a Sessions tab that's entirely
+  // routes) - rather than showing them a Session plans tab that's entirely
   // read-only with nothing they can act on, they land straight on
   // Programmes (the tab they actually have an action to take in - "add to
   // my calendar") with no tab switcher to choose from.
@@ -446,11 +446,11 @@ export default function TrainingModules({
   }
 
   // Shared by every branch below (loading/error/sessions/programmes) so
-  // switching tabs is always available, even while the Sessions list is
-  // still loading or failed to load - a broken Sessions fetch shouldn't
+  // switching tabs is always available, even while the Session plans list is
+  // still loading or failed to load - a broken Session plans fetch shouldn't
   // strand someone who only wanted Programmes.
   const header = (
-    <div className="flex items-center justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <h1 className="text-2xl font-bold tracking-tight">
         {canEdit ? "Training" : "Training programmes"}
       </h1>
@@ -463,7 +463,7 @@ export default function TrainingModules({
               tab === "sessions" ? "bg-white shadow-card" : "text-stone-600"
             }`}
           >
-            Sessions
+            Session plans
           </button>
           <button
             type="button"
@@ -661,13 +661,13 @@ export default function TrainingModules({
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search training sessions..."
+        placeholder="Search session plans..."
         className="min-h-[44px] rounded-xl border border-stone-300 px-3"
       />
 
       <div className="flex flex-col gap-4">
         <ListStatus
-          what="training sessions"
+          what="session plans"
           loading={!modules}
           failed={failed}
           onRetry={load}
@@ -705,7 +705,7 @@ export default function TrainingModules({
       <Drawer
         open={filterDrawerOpen}
         onClose={() => setFilterDrawerOpen(false)}
-        title="Filter training sessions"
+        title="Filter session plans"
       >
         <div className="flex flex-col gap-4">
           <label className="flex min-h-[44px] items-center gap-2 rounded-xl bg-stone-50 px-3 text-sm font-medium text-stone-900">
@@ -773,7 +773,7 @@ export default function TrainingModules({
       <Drawer
         open={drawer === "create"}
         onClose={() => setDrawer("closed")}
-        title="New training session"
+        title="New session plan"
       >
         {drawer === "create" && (
           <NewSession

@@ -32,7 +32,7 @@ test("labels are an extra, and get their tile once one is used", async ({ page }
   await page.waitForLoadState("networkidle");
   await expect(training(page)).toHaveText(["Training"]);
   await training(page).click();
-  await expect(button(page, "Sessions")).toBeVisible();
+  await expect(button(page, "Session plans")).toBeVisible();
 
   // Nothing to filter by.
   await button(page, "Filter").click();

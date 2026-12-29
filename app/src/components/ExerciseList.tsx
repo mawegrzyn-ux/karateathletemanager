@@ -25,7 +25,7 @@ import { DeleteButton, Field, MediaField, RichTextField } from "./ui";
 const LONG_PRESS_MS = 350;
 const MOVE_CANCEL_PX = 10;
 
-// Everything in a training session as one list: write a name and the amount
+// Everything in a session plan as one list: write a name and the amount
 // ("Mae-geri 3 × 10"), press Enter, write the next. A tap opens a row for the
 // rest of it: explanation, photo and video.
 export function ExerciseList({
@@ -169,7 +169,7 @@ export function ExerciseList({
         </ListButton>
         {copyable.length > 0 && (
           <ListButton aria-expanded={copying} onClick={() => setCopying(!copying)}>
-            Copy a session
+            Copy a session plan
           </ListButton>
         )}
         {canSearch && (
@@ -179,7 +179,7 @@ export function ExerciseList({
       {copying && (
         <Picker
           label="Copy from"
-          what="training sessions"
+          what="session plans"
           single
           startOpen
           options={copyable.map((s) => ({ id: s.id, name: s.title }))}

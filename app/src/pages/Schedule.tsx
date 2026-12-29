@@ -3541,7 +3541,7 @@ function ItemsSection({
     )
   );
 
-  // Something to follow along with, as opposed to the plan of a day out.
+  // Something to follow along with, as opposed to the timetable of a day out.
   const hasExercises = items.some(
     (i) => i.training_module_item_id || i.training_module_id
   );
@@ -3733,7 +3733,7 @@ function ItemsSection({
       )}
       {items.length > 0 && (
         <h3 className="text-sm font-medium text-stone-600">
-          {hasExercises ? "Exercises" : "Plan"} ({items.length})
+          {hasExercises ? "Exercises" : "Timetable"} ({items.length})
         </h3>
       )}
 
@@ -4071,7 +4071,7 @@ function ItemsSection({
         })}
         {sorted.length === 0 && !adding && editable && (
           <p className="px-1 py-2 text-sm text-stone-600">
-            Nothing in the plan yet.
+            Nothing in the timetable yet.
           </p>
         )}
       </div>
@@ -4361,7 +4361,7 @@ function ItemsSection({
           }}
           className="min-h-[44px] rounded-xl border border-stone-300 font-medium text-stone-900"
         >
-          + Add to the plan
+          + Add to the timetable
         </button>
       ))}
       {playbackOpen && (

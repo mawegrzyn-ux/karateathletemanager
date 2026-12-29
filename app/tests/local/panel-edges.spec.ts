@@ -35,7 +35,7 @@ test("a panel keeps clear of an iPhone's clock and home line", async ({
 
   // The last thing in a long panel, once scrolled to the end.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const last = panel.getByRole("button", { name: "+ Add to the plan" });
+  const last = panel.getByRole("button", { name: "+ Add to the timetable" });
   await last.scrollIntoViewIfNeeded();
   const box = (await last.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(height - HOME_LINE);

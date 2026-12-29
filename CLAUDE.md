@@ -169,7 +169,7 @@ status change worth some intent behind it, even though it's reversible
 and non-destructive so it needs no confirmation, unlike `DeleteButton`).
 An archived row instead shows a plain, non-interactive box icon in its
 top-right corner as a status indicator, not a second icon to tap. (On one
-that isn't archived, a training session has its "Add to schedule" button
+that isn't archived, a session plan has its "Add to schedule" button
 there.)
 Actual deletion moves entirely into the entity's detail `Drawer`, as a
 full `DeleteButton` (not `iconOnly`) at the bottom, same placement as any
@@ -343,8 +343,10 @@ the server's messages. What's in the code or the database keeps its name.
 | --- | --- |
 | schedule ("Google Calendar" only for Google's) | calendar |
 | schedule type | event type, "Sched. type" |
-| label (of a training session or programme; optional) | training type |
-| training session, exercise, rest | module, activity, item |
+| label (of a session plan or programme; optional) | training type |
+| session plan (what a coach writes and keeps), exercise, rest | training session, module, activity, item |
+| session (what takes place on a day: "Start session", "4 sessions") | session plan |
+| timetable (what happens when, on an event) | plan, itinerary |
 | training programme; add someone to it, move, remove | program; enrol, shift, unlink |
 | done, missed, not marked | completed, failed, pending |
 | place, rounds won (a result) | final position, rounds completed |

@@ -55,7 +55,7 @@ async function updateEventItems(client, before, after) {
   );
 }
 
-// How an exercise or rest from a training session reads in one line:
+// How an exercise or rest from a session plan reads in one line:
 // "Oi-zuki — 3 × 10", "Rest 1 min". The app writes it out the same way in
 // the session itself (itemSummary, app/src/components/TrainingModuleView.tsx),
 // so a change here goes there too.

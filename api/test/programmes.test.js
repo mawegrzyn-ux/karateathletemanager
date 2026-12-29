@@ -254,7 +254,7 @@ test("each weekday is saved on its own", async () => {
     [3, "Kumite"],
   ]);
   const gone = await coach.put(`${path}/days/3`, { training_module_ids: [999999] });
-  assert.equal(gone.body.error.message, "That training session isn't there any more");
+  assert.equal(gone.body.error.message, "That session plan isn't there any more");
   await done(coach.put(`${path}/days/1`, { training_module_ids: [] }));
   assert.deepEqual(await sessions(), [[3, "Kumite"]]);
   assert.equal((await mia.session.put(`${path}/days/1`, {})).status, 403);

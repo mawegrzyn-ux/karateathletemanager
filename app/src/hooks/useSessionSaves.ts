@@ -12,7 +12,7 @@ interface Changes {
   unsent: Set<string>;
 }
 
-// Saves changes to training sessions as they are made: a field of a session,
+// Saves changes to session plans as they are made: a field of a session,
 // or what changed about one exercise, and nothing else. So a coach never
 // undoes what somebody else did to the rest of it, and changes don't have to
 // wait for each other.

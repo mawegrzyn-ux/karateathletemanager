@@ -299,7 +299,7 @@ router.put(
       if (err.code === "23503") {
         return res
           .status(400)
-          .json({ error: { message: "That training session isn't there any more" } });
+          .json({ error: { message: "That session plan isn't there any more" } });
       }
       throw err;
     } finally {

@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { PASSWORD } from "../../../api/test/helpers/api.js";
 import { startApp } from "./app";
 
-// A coach writes a training session as one list, and puts it on the schedule.
+// A coach writes a session plan as one list, and puts it on the schedule.
 
 let app: Awaited<ReturnType<typeof startApp>>;
 
@@ -53,7 +53,7 @@ test("a session is written line by line", async ({ page }) => {
   await page.keyboard.type("Stretching");
   await page.getByRole("button", { name: "+ Rest" }).click();
   await page.keyboard.type("Bow 5 min");
-  await page.getByRole("button", { name: "Save session" }).click();
+  await page.getByRole("button", { name: "Save session plan" }).click();
   await expect(page.getByRole("button", { name: "Open Kicks and stamina" })).toBeVisible();
 
   const none = { sets: null, reps: null, duration_seconds: null, distance_meters: null };
@@ -76,7 +76,7 @@ test("a new session needs a title, and says so", async ({ page }) => {
   await openSessions(page);
   await add(page).click();
   await box(page).fill("Mae-geri 3x10");
-  await page.getByRole("button", { name: "Save session" }).click();
+  await page.getByRole("button", { name: "Save session plan" }).click();
   await expect(page.getByRole("alert")).toHaveText("Give it a title.");
   await expect(box(page)).toHaveValue("Mae-geri 3x10");
 });
@@ -93,7 +93,7 @@ test("exercises are copied from another session, and changed there only", async 
   ]);
   await openSessions(page);
   await page.getByRole("button", { name: "Open Friday kihon" }).click();
-  await page.getByRole("button", { name: "Copy a session" }).click();
+  await page.getByRole("button", { name: "Copy a session plan" }).click();
   await expect(page.getByRole("button", { name: /^Friday kihon/ })).toBeHidden();
   await page.getByRole("button", { name: /^Monday kihon/ }).click();
   await page.getByRole("button", { name: "Oi-zuki 3 × 10", exact: true }).click();
