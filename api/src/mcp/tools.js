@@ -421,7 +421,7 @@ const tools = [
   {
     name: "list_training_session_types",
     description:
-      "List the training categories (e.g. Cardio, Strength) a training session can optionally be tagged with, so a new one can be matched to an existing category instead of left untyped.",
+      "List the training categories (e.g. Cardio, Strength) a session plan can optionally be tagged with, so a new one can be matched to an existing category instead of left untyped.",
     input_schema: { type: "object", properties: {} },
     async handler() {
       const { rows } = await pool.query(
@@ -433,12 +433,12 @@ const tools = [
   {
     name: "create_training_session",
     description:
-      "Creates a training session: a title/explanation plus an ordered list of exercise/rest items, each optionally carrying a demonstration video_url (see search_videos, or get_exercise_details for a general fitness exercise found via search_exercises), sets/reps or duration_seconds or distance_meters, and its own explanation. Do NOT call this speculatively - only once the focus/goal, an appropriate skill or age level, roughly how many exercises, and each exercise's measurement format (sets/reps vs. timed vs. distance) are all actually known from the conversation. If any of those is still vague or unstated, ask about it and wait for the reply first; do not fill it with a plausible-sounding guess just to avoid asking.",
+      "Creates a session plan (what a coach writes once and puts on the schedule as often as needed): a title/explanation plus an ordered list of exercise/rest items, each optionally carrying a demonstration video_url (see search_videos, or get_exercise_details for a general fitness exercise found via search_exercises), sets/reps or duration_seconds or distance_meters, and its own explanation. Do NOT call this speculatively - only once the focus/goal, an appropriate skill or age level, roughly how many exercises, and each exercise's measurement format (sets/reps vs. timed vs. distance) are all actually known from the conversation. If any of those is still vague or unstated, ask about it and wait for the reply first; do not fill it with a plausible-sounding guess just to avoid asking.",
     input_schema: {
       type: "object",
       properties: {
         title: { type: "string" },
-        explanation: { type: "string", description: "Overview shown at the top of the session." },
+        explanation: { type: "string", description: "Overview shown at the top of the session plan." },
         type_name: {
           type: "string",
           description:
@@ -595,7 +595,7 @@ const tools = [
   {
     name: "list_training_sessions",
     description:
-      "Search training sessions (id + title + icon) by title, substring case-insensitive. Omit query to list all. Use this to find the id of an existing session to reference in create_training_program's weekly pattern, or to check whether a suitable one already exists before creating a new one with create_training_session.",
+      "Search session plans (id + title + icon) by title, substring case-insensitive. Omit query to list all. Use this to find the id of an existing session plan to reference in create_training_program's weekly pattern, or to check whether a suitable one already exists before creating a new one with create_training_session.",
     input_schema: {
       type: "object",
       properties: {
@@ -616,7 +616,7 @@ const tools = [
   {
     name: "create_training_program",
     description:
-      "Creates a training programme: a weekly pattern (which existing training session happens on which weekday) that repeats for duration_weeks. Every session referenced must already exist - use list_training_sessions to find its id, or create_training_session first if none fits; never invent a training_session_id. This only defines the pattern - it does NOT assign it to anyone or touch any athlete's calendar, since athletes enroll into it themselves from the app by picking a start date. Do NOT call this speculatively - a programme request bundles several choices (which weekdays get a session, which existing session for each, how many weeks) that are each easy to leave vague, so confirm all of them are actually known from the conversation first; if any is still unclear, ask rather than guess a shape the admin didn't ask for.",
+      "Creates a training programme: a weekly pattern (which existing session plan happens on which weekday) that repeats for duration_weeks. Every session plan referenced must already exist - use list_training_sessions to find its id, or create_training_session first if none fits; never invent a training_session_id. This only defines the pattern - it does NOT assign it to anyone or touch any athlete's calendar, since athletes enroll into it themselves from the app by picking a start date. Do NOT call this speculatively - a programme request bundles several choices (which weekdays get a session, which existing session plan for each, how many weeks) that are each easy to leave vague, so confirm all of them are actually known from the conversation first; if any is still unclear, ask rather than guess a shape the admin didn't ask for.",
     input_schema: {
       type: "object",
       properties: {
@@ -641,7 +641,7 @@ const tools = [
               weekday: { type: "integer", description: "0 = Sunday .. 6 = Saturday" },
               training_session_id: {
                 type: "integer",
-                description: "An existing training session's id (see list_training_sessions).",
+                description: "An existing session plan's id (see list_training_sessions).",
               },
             },
             required: ["weekday", "training_session_id"],
@@ -698,7 +698,7 @@ const tools = [
       const missing = moduleIds.filter((id) => !existingIds.has(id));
       if (missing.length > 0) {
         throw new Error(
-          `No training session found with id(s) ${missing.join(", ")} - check list_training_sessions`
+          `No session plan found with id(s) ${missing.join(", ")} - check list_training_sessions`
         );
       }
 

@@ -3,7 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { typeOptionLabel } from "./Icon";
 import { Field } from "./ui";
 
-// "Strength", "Technique": what a training session or programme is filed
+// "Strength", "Technique": what a session plan or programme is filed
 // under, for whoever wants that. Nobody has to choose one.
 export function LabelField({
   labels,

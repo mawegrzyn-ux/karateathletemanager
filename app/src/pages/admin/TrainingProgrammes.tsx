@@ -70,7 +70,7 @@ const NEW_PROGRAMME: Draft = {
   sessions: [],
 };
 
-const sessionName = (s: ProgramSession) => s.module_title ?? "(deleted session)";
+const sessionName = (s: ProgramSession) => s.module_title ?? "(deleted session plan)";
 
 // The week, one chip for each day. A tap on a day opens the sessions to pick
 // for it; the days that have some are listed under the chips.
@@ -122,13 +122,13 @@ function WeekField({
       {WEEK.map((day) =>
         day === open && modules.length === 0 ? (
           <p key={day} className="text-sm text-stone-600">
-            There are no training sessions to pick yet. Add one under Sessions first.
+            There are no session plans to pick yet. Add one under Session plans first.
           </p>
         ) : day === open ? (
           <Picker
             key={day}
             label={DAY_NAMES[day]}
-            what="training sessions"
+            what="session plans"
             startOpen
             options={modules
               .filter((m) => !m.archived || idsOf(day).includes(m.id))

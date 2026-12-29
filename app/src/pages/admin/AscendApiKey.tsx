@@ -96,7 +96,7 @@ export default function AscendApiKey() {
       <h1 className="text-2xl font-bold tracking-tight">AscendAPI key</h1>
       <p className="text-sm text-stone-600">
         AscendAPI's ExerciseDB has ready-made exercises (a video or picture,
-        the muscles, equipment and instructions) to use in a training session.
+        the muscles, equipment and instructions) to use in a session plan.
         Paste a RapidAPI key below. It's saved on the server and works at once.
       </p>
 

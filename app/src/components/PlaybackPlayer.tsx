@@ -59,7 +59,7 @@ export function PlaybackPlayer({
 
   function goOn() {
     if (marks) {
-      // One item in the plan can be a whole session, with a step for each
+      // One item in the timetable can be a whole session, with a step for each
       // exercise but a single mark: that's for the last of them.
       if (steps[index + 1]?.itemId === step.itemId) {
         setPassed((prev) => [...prev, step.key]);

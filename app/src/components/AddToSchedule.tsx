@@ -625,8 +625,8 @@ export function SessionPicker({
 }) {
   return (
     <Picker
-      label="Training session"
-      what="training sessions"
+      label="Session plan"
+      what="session plans"
       single
       options={modules
         .filter((m) => !m.archived || m.id === id)

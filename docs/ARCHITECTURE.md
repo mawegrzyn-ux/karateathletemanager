@@ -1346,7 +1346,7 @@ coach-run attendance) — this is personal athlete itinerary planning.
 - **Per-event icon override**: `nk_events.icon` (nullable `VARCHAR(8)`)
   lets a user override the leading icon for one specific schedule entry
   instead of always inheriting its event type's shared `nk_event_types`
-  icon — e.g. flagging a single important training session without
+  icon — e.g. flagging a single important session without
   recoloring the whole "Training" type for the club. `POST`/`PATCH
   /api/events/:id` validate it's a string of 8 characters or fewer; an
   explicit empty string on `PATCH` clears the override back to `NULL`
@@ -2581,7 +2581,7 @@ never drift apart on what a tool does or what it's called:
   former and fall back to `search_videos` for the latter, rather than
   querying ExerciseDB for something like "roundhouse kick" that it won't
   have. The latter three (plus these two) exist so Osu can build a
-  training session end-to-end from a request like "make a warm-up for
+  session plan end-to-end from a request like "make a warm-up for
   8-year-olds": research technique via `web_search`, find real content
   per exercise via `search_exercises`/`get_exercise_details` or
   `search_videos` as appropriate (skipped for an item if nothing
@@ -2589,14 +2589,14 @@ never drift apart on what a tool does or what it's called:
   once the shape is concrete. Osu's system prompt (`osu.js`) tells it to
   ask a clarifying question first (focus area, skill level, roughly how
   many exercises, sets/reps vs. timed vs. distance) rather than guess
-  when a training-session request is too vague to build from -
+  when a request for a session plan is too vague to build from -
   explicitly closing the "fill it with a reasonable default" loophole,
   since a plausible guess is still a guess - and never to invent a
   `video_url` that didn't come from one of those tools or the admin
   themselves.
-  `list_training_sessions` (search existing sessions by title) and
+  `list_training_sessions` (search existing session plans by title) and
   `create_training_program` extend this to Training Programmes: a
-  programme's weekly pattern references *existing* sessions by id, so
+  programme's weekly pattern references *existing* plans by id, so
   Osu looks one up via `list_training_sessions` (or builds it first with
   `create_training_session` if none fits) rather than inventing an id -
   `create_training_program` itself rejects any `training_session_id` that
@@ -2879,7 +2879,7 @@ not a pull from Google's side.
 
 ### Training Programmes
 
-A Training Programme is a weekly pattern of training sessions (which
+A Training Programme is a weekly pattern of session plans (which
 weekday, which existing training module — see "Naming" below) repeated
 over `duration_weeks`. A coach starts it for a group or an athlete, or an
 athlete adds it themselves, from a chosen first day. That puts one
@@ -2887,15 +2887,17 @@ athlete adds it themselves, from a chosen first day. That puts one
 together; those behave like any other event (individually editable,
 Google-Calendar-synced). Each athlete can still move or remove their own.
 
-- **Naming**: "Training Module" is renamed to **"Training Session"** in
-  the UI only — `nk_training_modules`, `training_module_id`, and
+- **Naming**: what a coach writes and keeps is a **"session plan"** on
+  screen (before: "training module", then "training session"), and what
+  takes place on a day is a "session". It's a name for people only —
+  `create_training_session`, `nk_training_modules`, `training_module_id`, and
   `/training-modules` all keep their existing names internally, since a
   full rename would touch every FK and call site for zero functional
   payoff. `admin/TrainingModules.tsx` is now titled "Training" with a
-  two-tab segmented control — "Sessions" (the existing CRUD, relabeled)
+  two-tab segmented control — "Session plans" (the existing CRUD)
   and "Programmes" (this feature) — reached at two routes:
   `/admin/training-modules` (coach/admin, unchanged, defaults to
-  Sessions) and a new `/training-programs` (any active user, defaults to
+  Session plans) and a new `/training-programs` (any active user, defaults to
   Programmes, and is the *only* tab shown at all for a plain athlete). "More"
   has one "Training" tile, which leads each of them to their own route.
 - **Schema** (`api/scripts/migrate.js`): `nk_training_programs` (title,

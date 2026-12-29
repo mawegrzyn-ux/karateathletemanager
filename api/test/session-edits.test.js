@@ -2,7 +2,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { startApi } = require("./helpers/api");
 
-// Changing a training session in the library, and what that does to the
+// Changing a session plan in the library, and what that does to the
 // events it is on already.
 
 let api;
@@ -332,7 +332,7 @@ test("an exercise can't be reached through another session", async () => {
     name: "Taken over",
   });
   assert.equal(status, 404);
-  assert.equal(body.error.message, "This exercise is no longer in the session");
+  assert.equal(body.error.message, "This exercise is no longer in the session plan");
   await done(api.admin.del(`${path}/items/${hold.id}`));
   await done(api.admin.put(`${path}/item-order`, { item_ids: [hold.id] }));
   assert.deepEqual(await exercisesOf(other), other.items);

@@ -10,7 +10,7 @@ export interface ProgramSession {
   module_icon: string | null;
 }
 
-// A week of training sessions that repeats.
+// A week of session plans that repeats.
 export interface TrainingProgram {
   id: number;
   title: string;

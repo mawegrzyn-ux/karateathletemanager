@@ -438,7 +438,7 @@ test("a coach saves what they change, and nothing else", async ({ page }) => {
   await page.getByLabel("Name").fill("Low stance");
   await page.getByLabel("Name").blur();
   await expect(
-    page.getByText("This exercise is no longer in the session")
+    page.getByText("This exercise is no longer in the session plan")
   ).toBeVisible();
   await expect
     .poll(async () => (await exercisesOf(session)).map((e: { name: string }) => e.name))
