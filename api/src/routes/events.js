@@ -135,8 +135,9 @@ function resolveOccurrenceDates(itemDate, repeat) {
       Array.isArray(weekdays) && weekdays.length > 0
         ? new Set(weekdays)
         : new Set([start.getUTCDay()]);
-    // Anchor the every-N-weeks cadence to the Sunday on/before `start`.
-    const weekAnchor = addUTCDays(start, -start.getUTCDay());
+    // Weeks are counted from the Monday on or before `start`, so that "every
+    // 2 weeks on Saturday and Sunday" is a weekend.
+    const weekAnchor = addUTCDays(start, -((start.getUTCDay() + 6) % 7));
     const scanLimit = addUTCDays(start, 366 * 5);
     let cursor = start;
     while (untilDate ? cursor <= untilDate : dates.length < count) {

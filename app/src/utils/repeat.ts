@@ -12,6 +12,8 @@ export const DAY_NAMES = [
 // The days in the order a week is shown in, numbered as they are stored.
 export const WEEK = [1, 2, 3, 4, 5, 6, 0];
 
+export const shortDayName = (day: number) => DAY_NAMES[day].slice(0, 3);
+
 export interface RepeatRule {
   freq: "daily" | "weekly" | "monthly";
   interval?: number;
@@ -33,6 +35,10 @@ export const MAX_REPEATS = 60;
 
 export function weekdayOf(date: string) {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
+}
+
+export function startOfWeek(date: string) {
+  return addDaysStr(date, -WEEK.indexOf(weekdayOf(date)));
 }
 
 export function dayOfMonthOf(date: string) {
@@ -61,12 +67,12 @@ export function repeatDates(repeat: Repeat, start: string): string[] {
   const step = repeat.interval || 1;
   const weekdays = weekdaysOf(repeat, start);
   const dayOfMonth = repeat.day_of_month || dayOfMonthOf(start);
-  const sunday = -weekdayOf(start);
+  const daysIntoWeek = WEEK.indexOf(weekdayOf(start));
 
   function takesPlace(date: string, day: number) {
     if (repeat.freq === "daily") return day % step === 0;
     if (repeat.freq === "weekly") {
-      const week = Math.floor((day - sunday) / 7);
+      const week = Math.floor((day + daysIntoWeek) / 7);
       return week % step === 0 && weekdays.includes(weekdayOf(date));
     }
     const months =
@@ -96,7 +102,7 @@ export function repeatLabel(repeat: RepeatRule, start: string) {
     return `${every("month")} on day ${repeat.day_of_month || dayOfMonthOf(start)}`;
   }
   const days = WEEK.filter((d) => weekdaysOf(repeat, start).includes(d));
-  const names = days.map((d) => (days.length > 1 ? DAY_NAMES[d].slice(0, 3) : DAY_NAMES[d]));
+  const names = days.map((d) => (days.length > 1 ? shortDayName(d) : DAY_NAMES[d]));
   return `${every("week")} on ${names.join(", ")}`;
 }
 
