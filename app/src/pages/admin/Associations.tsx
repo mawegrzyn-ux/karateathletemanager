@@ -155,6 +155,7 @@ export default function Associations() {
           <button
             key={a.id}
             onClick={() => setDrawer(a)}
+            aria-current={editing?.id === a.id}
             className="flex min-h-[44px] items-center rounded-2xl bg-white px-4 py-3 text-left font-medium shadow-card"
           >
             {a.name}

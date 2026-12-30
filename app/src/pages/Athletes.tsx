@@ -246,6 +246,7 @@ function AthletesManager({ isAdmin }: { isAdmin: boolean }) {
           <button
             key={a.id}
             onClick={() => setDrawer(a)}
+            aria-current={editing?.id === a.id}
             className="flex min-h-[56px] items-stretch overflow-hidden rounded-2xl bg-white text-left font-medium shadow-card"
           >
             <AthleteThumb name={`${a.first_name} ${a.last_name}`} url={a.photo_url} />
@@ -541,7 +542,7 @@ function AthleteThumb({ name, url }: { name: string; url?: string | null }) {
   if (url) {
     return (
       // The row sets the height, not the photo.
-      <span className="relative w-[20%] min-w-[64px] shrink-0">
+      <span className="relative w-[20%] min-w-[64px] max-w-[88px] shrink-0">
         <img
           src={url}
           alt=""
@@ -561,7 +562,7 @@ function AthleteThumb({ name, url }: { name: string; url?: string | null }) {
     .toUpperCase();
 
   return (
-    <div className="flex w-[20%] min-w-[64px] shrink-0 items-center justify-center bg-stone-200 font-semibold text-stone-900">
+    <div className="flex w-[20%] min-w-[64px] max-w-[88px] shrink-0 items-center justify-center bg-stone-200 font-semibold text-stone-900">
       {initials || "?"}
     </div>
   );

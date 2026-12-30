@@ -130,24 +130,45 @@ const SCREENS: Record<string, [string, string, Step?][]> = {
   ],
 };
 
+async function findHardToRead(page: Page, email: string, screens: [string, string, Step?][]) {
+  await app.logIn(page, email);
+  const found: Record<string, string[]> = {};
+  for (const [name, path, open] of screens) {
+    await page.goto(app.url + path);
+    await page.waitForLoadState("networkidle");
+    if (open) {
+      await open(page);
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(400); // the panel slides in
+    }
+    const texts = await hardToRead(page);
+    if (texts.length) found[name] = texts;
+  }
+  return found;
+}
+
 for (const [email, screens] of Object.entries(SCREENS)) {
   test(`no small or pale text for ${email.split("@")[0]}`, async ({ page }) => {
-    await app.logIn(page, email);
-    const found: Record<string, string[]> = {};
-    for (const [name, path, open] of screens) {
-      await page.goto(app.url + path);
-      await page.waitForLoadState("networkidle");
-      if (open) {
-        await open(page);
-        await page.waitForLoadState("networkidle");
-        await page.waitForTimeout(400); // the panel slides in
-      }
-      const texts = await hardToRead(page);
-      if (texts.length) found[name] = texts;
-    }
-    expect(found).toEqual({});
+    expect(await findHardToRead(page, email, screens)).toEqual({});
   });
 }
+
+test.describe("on a computer", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+
+  test("no small or pale text", async ({ page }) => {
+    const found = await findHardToRead(page, "mia@example.com", [
+      ["the schedule", "/"],
+      ["the day", "/", press("Day view")],
+      ["the week", "/", press("Week view")],
+      ["the month", "/", press("Month view")],
+      ["a class in the week", "/", pressAll("Week view", /Kihon class/)],
+      ["the profile", "/profile"],
+      ["More", "/more"],
+    ]);
+    expect(found).toEqual({});
+  });
+});
 
 test("dates are written out, never 2024-03-01", async ({ page }) => {
   await app.logIn(page, "mia@example.com");

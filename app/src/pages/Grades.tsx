@@ -116,7 +116,7 @@ export default function Grades() {
           <h2 className="text-sm font-semibold text-stone-600">Kyu grades</h2>
           <div className="flex flex-col gap-2">
             {kyu.map((g) => (
-              <GradeRow key={g.id} grade={g} isAdmin={isAdmin} onOpen={() => setDrawer(g)} />
+              <GradeRow key={g.id} grade={g} isAdmin={isAdmin} onOpen={() => setDrawer(g)} isOpen={editing?.id === g.id} />
             ))}
           </div>
         </div>
@@ -127,7 +127,7 @@ export default function Grades() {
           <h2 className="text-sm font-semibold text-stone-600">Dan grades</h2>
           <div className="flex flex-col gap-2">
             {dan.map((g) => (
-              <GradeRow key={g.id} grade={g} isAdmin={isAdmin} onOpen={() => setDrawer(g)} />
+              <GradeRow key={g.id} grade={g} isAdmin={isAdmin} onOpen={() => setDrawer(g)} isOpen={editing?.id === g.id} />
             ))}
           </div>
         </div>
@@ -291,10 +291,12 @@ function GradeRow({
   grade,
   isAdmin,
   onOpen,
+  isOpen,
 }: {
   grade: Grade;
   isAdmin: boolean;
   onOpen: () => void;
+  isOpen: boolean;
 }) {
   const content = (
     <>
@@ -314,6 +316,7 @@ function GradeRow({
   return (
     <button
       onClick={onOpen}
+      aria-current={isOpen}
       className="flex min-h-[44px] items-center gap-2 rounded-2xl bg-white px-4 py-3 text-left font-medium shadow-card"
     >
       {content}

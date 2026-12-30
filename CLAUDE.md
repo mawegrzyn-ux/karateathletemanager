@@ -72,7 +72,8 @@ Don't invent a new layout per page; extend this one.
   list row.
 - **The `Drawer`** (`app/src/components/ui.tsx`) overtakes the full
   screen on mobile and becomes a right-side panel (`sm:` breakpoint) on
-  wider viewports. It's a distinct component from `Modal` (which is a
+  wider viewports; on a computer it stands beside the list (see "on a
+  computer"). It's a distinct component from `Modal` (which is a
   bottom-sheet, used for lighter-weight confirmations). It slides in
   from the right (a 300ms transform transition) rather than popping in,
   and stays mounted for one extra tick after closing so the close also
@@ -91,6 +92,31 @@ Reusable pieces, all in `app/src/components/ui.tsx`: `Drawer`,
 `AddButton`, `DeleteButton`, `Field`, `Badge`, `Spinner`, `Modal`, `Toast`,
 `Avatar`, `MediaField`. Look at `app/src/pages/admin/Clubs.tsx` for the
 fullest example.
+
+## UI convention: on a computer
+
+The app is made for phones first, and from 1024 px (`lg:`) it has a layout of
+its own. Both show the same things in the same order; nothing is on one only.
+
+- **Tabs at the left, the page beside them, the open `Drawer` beside that.**
+  The widths are in `app/src/index.css` (`--tabs`, `--page`, `--panel`), and
+  the three make 90rem together. A page needs nothing for it: write it for a
+  phone and it gets 48rem at most. One that needs all the room, like a week,
+  marks its root `data-wide`.
+- **What floats over a page on a phone** ("+", "up to today") is up in the
+  page's bar on a computer (`lg:hidden` and its twin).
+- **The row whose record is open** says so with `aria-current`; the red frame
+  is in `index.css`.
+- **Escape** closes a panel or a question, the top one first, and leaves a
+  field before that. `Drawer` and `Modal` have it; anything else that lies
+  over the page calls `useEscape`.
+- Classes first. `useWide` (`app/src/hooks/useWide.ts`) is for a view that is
+  drawn differently, like the schedule's week and month (`WideCalendar.tsx`).
+- The mouse can drag a row like a finger swipes it, but nobody tries that. Give
+  a new swipe a button as well.
+
+`app/tests/local/computer.spec.ts` covers it. Before changing a page, look at
+it at 390 and at 1440 px.
 
 ## UI convention: long forms
 
@@ -457,8 +483,8 @@ read-only info to show at a glance than there is to edit. See
   `app/`) — never `app/tests/e2e`, which runs against production. The
   API and local browser tests run on every pull request, and nothing goes
   live unless they pass.
-- Mobile-first, 44px minimum tap targets, bottom tab nav — see the
-  "Design Principles" section of `docs/ARCHITECTURE.md`.
+- Mobile-first, 44px minimum tap targets, bottom tab nav (at the left on a
+  computer) — see the "Design Principles" section of `docs/ARCHITECTURE.md`.
 - Bottom nav tabs: Profile (the round photo and first name of whoever's
   profile is open, links to `/profile`), plus a role-based default set from
   `app/src/utils/navTabs.ts`'s `NAV_TAB_REGISTRY`/`defaultNavTabKeys` —

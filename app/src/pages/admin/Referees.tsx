@@ -134,6 +134,7 @@ export default function Referees() {
           <button
             key={r.id}
             onClick={() => setDrawer(r)}
+            aria-current={editing?.id === r.id}
             className="flex min-h-[44px] items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left font-medium shadow-card"
           >
             <Avatar name={`${r.first_name} ${r.last_name}`} url={r.photo_url} />

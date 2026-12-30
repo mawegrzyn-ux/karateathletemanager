@@ -40,3 +40,90 @@ h2 {
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
+
+/* A computer. The tabs stand at the left, the page beside them and the open
+   panel beside the page, 90rem together; a wider screen leaves the rest at
+   either side. The rest of the layout is `lg:` classes, the same width. */
+@media (min-width: 1024px) {
+  :root {
+    --edge: max(0px, calc((100vw - 90rem) / 2));
+    --tabs: 13rem;
+    --page: 48rem;
+    --panel: 25rem;
+  }
+
+  /* The part that scrolls goes on to the window's edge, so that the mouse
+     wheel works everywhere. A page marked data-wide, like a week, gets all
+     the room there is. */
+  .page {
+    --beside: calc(100vw - var(--edge) - var(--tabs));
+    --spare: max(var(--edge), calc(var(--beside) - var(--page)));
+    padding-right: var(--spare);
+  }
+  .page:has([data-wide]) {
+    --spare: var(--edge);
+  }
+  .page:has([data-panel]) {
+    margin-right: calc(var(--edge) + var(--panel));
+    --spare: max(
+      0px,
+      calc(var(--beside) - var(--edge) - var(--panel) - var(--page))
+    );
+  }
+  /* Seven days beside a panel need more room than most laptops have, so there
+     the panel lies over them. */
+  .page:has([data-panel]):has([data-wide]) {
+    margin-right: 0;
+    --spare: var(--edge);
+  }
+
+  /* The row whose record is open beside the list. */
+  .page .shadow-card:is([aria-current="true"], :has([aria-current="true"])) {
+    position: relative;
+  }
+  .page
+    .shadow-card:is([aria-current="true"], :has([aria-current="true"]))::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    border: 2px solid var(--color-primary);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  /* List, Day, Week and Month in words, where the bar has room for them. */
+  .views {
+    container-type: inline-size;
+  }
+  @container (min-width: 30rem) {
+    .views .view-today {
+      display: block;
+    }
+  }
+  @container (min-width: 44rem) {
+    .views .view-name {
+      display: inline;
+    }
+  }
+}
+
+@media (min-width: 1280px) {
+  :root {
+    --panel: 29rem;
+  }
+}
+
+@media (min-width: 1440px) {
+  .page:has([data-panel]):has([data-wide]) {
+    margin-right: calc(var(--edge) + var(--panel));
+    --spare: 0px;
+  }
+}
+
+/* Only a mouse can be over something without pressing it. */
+@media (min-width: 1024px) and (hover: hover) {
+  .page :is(a, button).bg-white:hover {
+    background-color: #fafaf9;
+  }
+}

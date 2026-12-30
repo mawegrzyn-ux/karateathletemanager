@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { extractYouTubeId, RichText } from "./ui";
+import { useEscape } from "../hooks/useEscape";
 
 // One step in a playback run - always one exercise's worth of content,
 // already flattened from whatever the underlying itinerary item actually
@@ -42,6 +43,7 @@ export function PlaybackPlayer({
 }) {
   const [index, setIndex] = useState(initialIndex);
   const [passed, setPassed] = useState<string[]>([]);
+  useEscape(true, onClose);
   const step = steps[index];
   if (!step) return null;
 

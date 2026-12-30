@@ -572,6 +572,7 @@ export default function TrainingModules({
         )}
         <button
           onClick={() => setDrawer(m.id)}
+          aria-current={editing?.id === m.id}
           aria-label={`Open ${m.title}`}
           className="absolute inset-0 text-left"
         />

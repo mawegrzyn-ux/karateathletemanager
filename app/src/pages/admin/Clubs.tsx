@@ -312,6 +312,7 @@ export default function Clubs() {
           <button
             key={c.id}
             onClick={() => setDrawer(c)}
+            aria-current={editing?.id === c.id}
             className="flex min-h-[44px] items-center rounded-2xl bg-white px-4 py-3 text-left font-medium shadow-card"
           >
             {c.name}

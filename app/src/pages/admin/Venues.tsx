@@ -113,6 +113,7 @@ export default function Venues() {
           <button
             key={v.id}
             onClick={() => setDrawer(v)}
+            aria-current={editing?.id === v.id}
             className="flex min-h-[44px] items-center rounded-2xl bg-white px-4 py-3 text-left font-medium shadow-card"
           >
             {v.name}

@@ -238,6 +238,7 @@ export default function KnowledgeBase() {
           <button
             key={d.id}
             onClick={() => setDrawer(d)}
+            aria-current={editing?.id === d.id}
             className="flex min-h-[44px] items-center justify-between rounded-2xl bg-white px-4 py-3 text-left font-medium shadow-card"
           >
             <span className="truncate pr-2">{d.title}</span>

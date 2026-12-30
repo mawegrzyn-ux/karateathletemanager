@@ -150,7 +150,8 @@ export default function AdminUsers() {
           <button
             key={u.id}
             onClick={() => setSelectedId(u.id)}
-            className="flex min-h-[44px] items-center justify-between rounded-xl border border-stone-200 px-3 py-2 text-left"
+            aria-current={editing?.id === u.id}
+            className="flex min-h-[44px] items-center justify-between rounded-xl border border-stone-200 px-3 py-2 text-left lg:aria-[current=true]:ring-2 lg:aria-[current=true]:ring-red-600"
           >
             <span className="font-medium">
               {u.first_name || u.last_name

@@ -16,7 +16,7 @@ function Tile({
   return (
     <Link
       to={to}
-      className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl bg-white p-2 text-center shadow-card"
+      className="flex aspect-square flex-col items-center justify-center gap-1 rounded-2xl bg-white p-2 text-center shadow-card lg:aspect-auto lg:min-h-[56px] lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:text-left"
     >
       <Icon name={icon} size={28} className="text-stone-900" />
       <span className="text-sm font-medium text-stone-900">{label}</span>
