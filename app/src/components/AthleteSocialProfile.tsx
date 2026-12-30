@@ -834,6 +834,7 @@ function PostsFeed({
           </Drawer>
           <Drawer
             open={editingPost !== null}
+            of={editingPost?.id}
             onClose={() => setEditingPost(null)}
             title="Edit post"
           >

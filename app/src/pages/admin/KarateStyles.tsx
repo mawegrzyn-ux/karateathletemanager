@@ -133,6 +133,7 @@ export default function KarateStyles() {
 
       <Drawer
         open={editing !== null}
+        of={editing?.id}
         onClose={() => setDrawer("closed")}
         title={editing?.name ?? ""}
       >

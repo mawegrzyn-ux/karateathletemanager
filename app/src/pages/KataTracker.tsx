@@ -401,7 +401,12 @@ export default function KataTracker() {
           showToast={showToast}
         />
       </Drawer>
-      <Drawer open={editingPost !== null} onClose={() => setEditingPost(null)} title="Edit post">
+      <Drawer
+        open={editingPost !== null}
+        of={editingPost?.id}
+        onClose={() => setEditingPost(null)}
+        title="Edit post"
+      >
         {editingPost && (
           <Composer
             athleteId={athleteId}

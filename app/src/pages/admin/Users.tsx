@@ -164,6 +164,7 @@ export default function AdminUsers() {
 
       <Drawer
         open={editing !== null}
+        of={editing?.id}
         onClose={() => setSelectedId(null)}
         title={editing?.email ?? ""}
       >

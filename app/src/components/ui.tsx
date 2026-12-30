@@ -884,12 +884,23 @@ const DRAWER_DISMISS_THRESHOLD = 96;
 // of pointermove, which onHeaderPointerCancel resets without treating as
 // a dismiss (unlike onHeaderPointerUp, since a cancel isn't a deliberate
 // release).
+//
+// `of` is the id of the record it shows. On a wide screen the list stays
+// beside the panel, so the next record is one click away while this one is
+// still open: the fields start afresh for it then. Without that a field keeps
+// what it held, and saves it to the wrong record.
 export function Drawer({
   open,
   onClose,
   title,
+  of,
   children,
-}: PropsWithChildren<{ open: boolean; onClose: () => void; title: string }>) {
+}: PropsWithChildren<{
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  of?: number | string;
+}>) {
   const [mounted, setMounted] = useState(open);
   const [visible, setVisible] = useState(false);
   const [dragX, setDragX] = useState(0);
@@ -984,7 +995,9 @@ export function Drawer({
           ✕
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto p-4">{children}</div>
+      <div key={of} className="flex-1 overflow-y-auto p-4">
+        {children}
+      </div>
     </div>
   );
 }

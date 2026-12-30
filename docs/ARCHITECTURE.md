@@ -449,6 +449,9 @@ coach-run attendance) — this is personal athlete itinerary planning.
       forever. Both are guarded by their own re-entrancy ref
       (`loadingPastRef`/`loadingFutureRef`) and show a `Spinner` at the
       corresponding end of the list while in flight.
+      Month, week and day go to any date, so `loadShownDates` fetches up to
+      the dates they show (`datesOf`), a year away or more. It never leaves a
+      gap in the window, and going back to the list opens it on today again.
     - **Triggered by an actual scroll, not `IntersectionObserver`**: the
       lazy-load is wired to a `scroll` listener on `App.tsx`'s `<main>`
       (found via `document.querySelector`, since `Schedule.tsx` doesn't

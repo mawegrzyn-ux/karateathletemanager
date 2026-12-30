@@ -180,6 +180,7 @@ export default function Venues() {
 
       <Drawer
         open={editing !== null}
+        of={editing?.id}
         onClose={() => setDrawer("closed")}
         title={editing?.name ?? ""}
       >

@@ -158,6 +158,7 @@ export default function Katas() {
 
       <Drawer
         open={editing !== null}
+        of={editing?.id}
         onClose={() => setDrawer("closed")}
         title={editing?.name ?? ""}
       >

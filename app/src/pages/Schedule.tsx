@@ -422,10 +422,26 @@ function startOfMonth(dateStr: string) {
   return d.toISOString().slice(0, 10);
 }
 
-function daysInMonthOf(dateStr: string) {
+function endOfMonth(dateStr: string) {
   const d = new Date(`${dateStr}T00:00:00Z`);
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCMonth(d.getUTCMonth() + 1, 0);
+  return d.toISOString().slice(0, 10);
 }
+
+type ViewMode = "list" | "day" | "week" | "month";
+
+// The first and last day a view shows. The list has none of its own: it goes
+// on for as long as somebody scrolls.
+function datesOf(view: ViewMode, focusedDate: string): [string, string] | null {
+  if (view === "list") return null;
+  if (view === "day") return [focusedDate, focusedDate];
+  const first = view === "week" ? focusedDate : startOfMonth(focusedDate);
+  const last = view === "week" ? focusedDate : endOfMonth(focusedDate);
+  return [startOfWeek(first), addDaysStr(startOfWeek(last), 6)];
+}
+
+type DatesStatus = "loading" | "loaded" | "failed";
+type CalendarDates = { status: DatesStatus; onRetry: () => void };
 
 function monthLabel(dateStr: string) {
   const d = new Date(`${dateStr}T00:00:00Z`);
@@ -627,9 +643,7 @@ function ScheduleManager({
   const [galleryRefreshKey, setGalleryRefreshKey] = useState(0);
   // The event that the form for a new one starts as a copy of.
   const [copied, setCopied] = useState<NewEvent | null>(null);
-  const [viewMode, setViewMode] = useState<"list" | "day" | "week" | "month">(
-    "list"
-  );
+  const [viewMode, setViewMode] = useState<ViewMode>("list");
   const [focusedDate, setFocusedDate] = useState(todayStr());
   const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const loadedFromRef = useRef(addDaysStr(todayStr(), -INITIAL_WINDOW_PAST_DAYS));
@@ -644,6 +658,8 @@ function ScheduleManager({
   // isn't somebody looking for earlier weeks.
   const suppressLazyLoadRef = useRef(true);
   const loadAttemptRef = useRef(0);
+  const [datesStatus, setDatesStatus] = useState<DatesStatus>("loaded");
+  const datesAttemptRef = useRef(0);
   const changesRef = useRef(0);
 
   const filteredEvents = useMemo(() => {
@@ -701,6 +717,16 @@ function ScheduleManager({
     setQuery("");
     setTypeFilters(new Set());
     setHideCompleted(false);
+  }
+
+  // The list always opens on today, whatever dates the other views have been
+  // to meanwhile.
+  function openView(mode: ViewMode) {
+    if (mode === "list" && viewMode !== "list") {
+      initialScrollRef.current = false;
+      suppressLazyLoadRef.current = true;
+    }
+    setViewMode(mode);
   }
 
   const scrollAnimationIdRef = useRef(0);
@@ -825,6 +851,14 @@ function ScheduleManager({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode]);
 
+  const shownDates = datesOf(viewMode, focusedDate);
+  const hasLoaded = events !== null;
+  useEffect(() => {
+    if (hasLoaded) loadShownDates();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLoaded, shownDates?.join()]);
+  const calendarDates = { status: datesStatus, onRetry: loadShownDates };
+
   async function loadMorePast() {
     const oldestAllowed = addDaysStr(todayStr(), -MAX_WINDOW_DAYS);
     if (loadingPastRef.current || loadedFromRef.current <= oldestAllowed) return;
@@ -835,19 +869,12 @@ function ScheduleManager({
     if (from < oldestAllowed) from = oldestAllowed;
     try {
       await fetchBetween(from, to);
-      loadedFromRef.current = from;
       feedbackTick(500);
     } catch {
       // leave the window as-is; the next scroll near the edge retries -
       // but if there's anything already cached for this range, show it in
       // the meantime rather than leaving the list stuck at its old edge.
-      const cached = loadCachedSchedule<Event>(owner).filter(
-        (e) => e.end_date >= from && e.start_date <= to
-      );
-      if (cached.length > 0) {
-        setEvents((prev) => mergeEvents(prev ?? [], cached));
-        setOffline(true);
-      }
+      showCachedBetween(from, to);
     } finally {
       loadingPastRef.current = false;
       setLoadingPast(false);
@@ -864,23 +891,57 @@ function ScheduleManager({
     if (to > newestAllowed) to = newestAllowed;
     try {
       await fetchBetween(from, to);
-      loadedToRef.current = to;
       feedbackTick(500);
     } catch {
       // leave the window as-is; the next scroll near the edge retries -
       // but if there's anything already cached for this range, show it in
       // the meantime rather than leaving the list stuck at its old edge.
-      const cached = loadCachedSchedule<Event>(owner).filter(
-        (e) => e.end_date >= from && e.start_date <= to
-      );
-      if (cached.length > 0) {
-        setEvents((prev) => mergeEvents(prev ?? [], cached));
-        setOffline(true);
-      }
+      showCachedBetween(from, to);
     } finally {
       loadingFutureRef.current = false;
       setLoadingFuture(false);
     }
+  }
+
+  function showCachedBetween(from: string, to: string) {
+    const cached = loadCachedSchedule<Event>(owner).filter(
+      (e) => e.end_date >= from && e.start_date <= to
+    );
+    if (cached.length === 0) return;
+    setEvents((prev) => mergeEvents(prev ?? [], cached));
+    setOffline(true);
+  }
+
+  // Month, week and day go to any date, so what they show has to be fetched
+  // as well. It's everything up to there, and not only those days: the list
+  // and the saved copy count on there being no gap in what's loaded.
+  async function loadShownDates() {
+    if (!shownDates) return;
+    const [shownFrom, shownTo] = shownDates;
+    const missing: [from: string, to: string][] = [];
+    if (shownFrom < loadedFromRef.current) {
+      missing.push([shownFrom, addDaysStr(loadedFromRef.current, -1)]);
+    }
+    if (shownTo > loadedToRef.current) {
+      missing.push([addDaysStr(loadedToRef.current, 1), shownTo]);
+    }
+    const attempt = ++datesAttemptRef.current;
+    setDatesStatus(missing.length > 0 ? "loading" : "loaded");
+    const done = await Promise.all(
+      missing.map(([from, to]) =>
+        fetchBetween(from, to).then(
+          () => true,
+          () => {
+            showCachedBetween(from, to);
+            return false;
+          }
+        )
+      )
+    );
+    // Somebody going through the months only waits for the last one.
+    if (datesAttemptRef.current !== attempt) return;
+    if (missing.length > 0 && done.every(Boolean)) setOffline(false);
+    setDatesStatus(done.every(Boolean) ? "loaded" : "failed");
   }
 
   // Puts what the server lists between two dates in place of what the page
@@ -892,6 +953,8 @@ function ScheduleManager({
       `/events?from=${from}&to=${to}`
     );
     if (changesRef.current !== changes) return fetchBetween(from, to);
+    if (from < loadedFromRef.current) loadedFromRef.current = from;
+    if (to > loadedToRef.current) loadedToRef.current = to;
     setEvents((prev) => replaceBetween(prev ?? [], res.events, from, to));
   }
 
@@ -1054,7 +1117,7 @@ function ScheduleManager({
             {(["list", "day", "week", "month"] as const).map((mode) => (
               <button
                 key={mode}
-                onClick={() => setViewMode(mode)}
+                onClick={() => openView(mode)}
                 aria-label={`${mode} view`}
                 className={`flex min-h-[44px] shrink-0 items-center justify-center rounded-lg px-2.5 transition-colors ${
                   viewMode === mode ? "bg-stone-100 text-stone-900" : "text-stone-600"
@@ -1507,6 +1570,7 @@ function ScheduleManager({
 
       {events && viewMode === "month" && (
         <MonthView
+          dates={calendarDates}
           focusedDate={focusedDate}
           setFocusedDate={setFocusedDate}
           events={filteredEvents}
@@ -1521,6 +1585,7 @@ function ScheduleManager({
 
       {events && viewMode === "week" && (
         <WeekView
+          dates={calendarDates}
           focusedDate={focusedDate}
           setFocusedDate={setFocusedDate}
           events={filteredEvents}
@@ -1532,6 +1597,7 @@ function ScheduleManager({
 
       {events && viewMode === "day" && (
         <DayView
+          dates={calendarDates}
           focusedDate={focusedDate}
           setFocusedDate={setFocusedDate}
           events={filteredEvents}
@@ -1581,6 +1647,7 @@ function ScheduleManager({
 
       <Drawer
         open={editing !== null}
+        of={editing?.id}
         onClose={() => setDrawer("closed")}
         title={editing?.title ?? ""}
       >
@@ -2229,45 +2296,58 @@ function EventDetail({
 
 function CalendarNav({
   label,
+  dates,
   onPrev,
   onNext,
   onToday,
 }: {
   label: string;
+  dates: CalendarDates;
   onPrev: () => void;
   onNext: () => void;
   onToday: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between">
-      <button
-        onClick={onPrev}
-        aria-label="Previous"
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-stone-300 text-lg"
-      >
-        ‹
-      </button>
-      <div className="flex flex-col items-center">
-        <span className="font-semibold">{label}</span>
+    <>
+      <div className="relative flex items-center justify-between">
         <button
-          onClick={onToday}
-          className="text-sm font-medium text-red-700"
+          onClick={onPrev}
+          aria-label="Previous"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-stone-300 text-lg"
         >
-          Today
+          ‹
         </button>
+        <div className="flex flex-col items-center">
+          <span className="font-semibold">{label}</span>
+          <button
+            onClick={onToday}
+            className="text-sm font-medium text-red-700"
+          >
+            Today
+          </button>
+        </div>
+        <button
+          onClick={onNext}
+          aria-label="Next"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-stone-300 text-lg"
+        >
+          ›
+        </button>
+        {dates.status === "loading" && (
+          <span className="absolute right-14 top-1/2 -translate-y-1/2">
+            <Spinner />
+          </span>
+        )}
       </div>
-      <button
-        onClick={onNext}
-        aria-label="Next"
-        className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-stone-300 text-lg"
-      >
-        ›
-      </button>
-    </div>
+      {dates.status === "failed" && (
+        <LoadFailed what="schedule for these dates" onRetry={dates.onRetry} />
+      )}
+    </>
   );
 }
 
 function MonthView({
+  dates,
   focusedDate,
   setFocusedDate,
   events,
@@ -2275,6 +2355,7 @@ function MonthView({
   modules,
   onGoToDay,
 }: {
+  dates: CalendarDates;
   focusedDate: string;
   setFocusedDate: (date: string) => void;
   events: Event[];
@@ -2283,10 +2364,8 @@ function MonthView({
   onGoToDay: (date: string) => void;
 }) {
   const monthStart = startOfMonth(focusedDate);
-  const gridStart = startOfWeek(monthStart);
-  const totalDays = daysInMonthOf(focusedDate);
-  const monthEnd = addDaysStr(monthStart, totalDays - 1);
-  const gridEnd = startOfWeek(monthEnd) === startOfWeek(monthEnd) ? addDaysStr(startOfWeek(monthEnd), 6) : monthEnd;
+  const monthEnd = endOfMonth(focusedDate);
+  const [gridStart, gridEnd] = datesOf("month", focusedDate)!;
   const cells: string[] = [];
   for (let d = gridStart; d <= gridEnd; d = addDaysStr(d, 1)) {
     cells.push(d);
@@ -2297,6 +2376,7 @@ function MonthView({
   return (
     <div className="flex flex-col gap-3">
       <CalendarNav
+        dates={dates}
         label={monthLabel(focusedDate)}
         onPrev={() => setFocusedDate(addDaysStr(startOfMonth(focusedDate), -1))}
         onNext={() => setFocusedDate(addDaysStr(monthEnd, 1))}
@@ -2347,6 +2427,7 @@ function MonthView({
 }
 
 function WeekView({
+  dates,
   focusedDate,
   setFocusedDate,
   events,
@@ -2354,6 +2435,7 @@ function WeekView({
   modules,
   onOpenEvent,
 }: {
+  dates: CalendarDates;
   focusedDate: string;
   setFocusedDate: (date: string) => void;
   events: Event[];
@@ -2378,6 +2460,7 @@ function WeekView({
   return (
     <div className="flex flex-col gap-3">
       <CalendarNav
+        dates={dates}
         label={weekRangeLabel(weekStart)}
         onPrev={() => setFocusedDate(addDaysStr(weekStart, -7))}
         onNext={() => setFocusedDate(addDaysStr(weekStart, 7))}
@@ -2493,6 +2576,7 @@ function WeekView({
 }
 
 function DayView({
+  dates,
   focusedDate,
   setFocusedDate,
   events,
@@ -2501,6 +2585,7 @@ function DayView({
   onOpenEvent,
   onReschedule,
 }: {
+  dates: CalendarDates;
   focusedDate: string;
   setFocusedDate: (date: string) => void;
   events: Event[];
@@ -2598,6 +2683,7 @@ function DayView({
   return (
     <div className="flex flex-col gap-3">
       <CalendarNav
+        dates={dates}
         label={dateLabel(focusedDate)}
         onPrev={() => setFocusedDate(addDaysStr(focusedDate, -1))}
         onNext={() => setFocusedDate(addDaysStr(focusedDate, 1))}
@@ -2736,11 +2822,13 @@ function DayView({
               </div>
             );
           })}
-          {timedEvents.length === 0 && allDayEvents.length === 0 && (
-            <p className="absolute inset-x-0 top-4 text-center text-sm text-stone-600">
-              Nothing scheduled.
-            </p>
-          )}
+          {dates.status === "loaded" &&
+            timedEvents.length === 0 &&
+            allDayEvents.length === 0 && (
+              <p className="absolute inset-x-0 top-4 text-center text-sm text-stone-600">
+                Nothing scheduled.
+              </p>
+            )}
         </div>
       </div>
     </div>
