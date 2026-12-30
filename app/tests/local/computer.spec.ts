@@ -88,7 +88,7 @@ test.describe("on a computer", () => {
     await openAs(page, "nia@example.com");
     await page.getByRole("button", { name: "week view" }).click();
     const days = page.locator("[data-wide] button").filter({ hasText: /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)/ });
-    await expect(days).toHaveCount(7);
+    await expect(days).toHaveText([/Mon/, /Tue/, /Wed/, /Thu/, /Fri/, /Sat/, /Sun/]);
     const tops = new Set(await days.evaluateAll((d) => d.map((e) => e.getBoundingClientRect().y)));
     expect(tops.size).toBe(1);
 

@@ -359,6 +359,8 @@ emoji. On a type's own colour set `color: inkOn(bg_color)`, on white
   `shortDateLabel` beside a title ("Mon 1 Mar"), `recordDateLabel` for
   something on record, such as a grading or a birthday ("1 Mar 2024").
   Times are always "18:00".
+- **A week starts on Monday**: `WEEK` and `startOfWeek` in
+  `app/src/utils/repeat.ts`. Stored weekdays are still numbered from Sunday, 0.
 
 `app/tests/local/readable-text.spec.ts` measures all of this on the main
 screens; add a new one to its list.

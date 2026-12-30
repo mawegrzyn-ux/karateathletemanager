@@ -19,15 +19,17 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => app?.stop());
 
+test.use({ locale: "en-GB" });
+
 function dayFromToday(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return date;
 }
 
-// Weeks start on a Sunday.
+// Weeks start on a Monday.
 function weeksAway(days: number) {
-  return Math.floor((new Date().getDay() + days) / 7);
+  return Math.floor((((new Date().getDay() + 6) % 7) + days) / 7);
 }
 
 async function press(page: Page, name: "Next" | "Previous", times: number) {
@@ -49,6 +51,20 @@ test("the month shows classes further away", async ({ page }) => {
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await press(page, "Previous", now - month(dayFromToday(BACK)));
   await expect(page.getByTitle("Earlier class")).toBeVisible();
+});
+
+test("a week goes from Monday to Sunday", async ({ page }) => {
+  await page.clock.setFixedTime("2027-01-03T12:00:00"); // a Sunday
+  await app.logIn(page, "nia@example.com");
+  await page.getByRole("button", { name: "week view" }).click();
+  await expect(page.getByText("28 Dec – 3 Jan 2027")).toBeVisible();
+  const days = page.getByText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/);
+  await expect(days).toHaveText([/Mon/, /Tue/, /Wed/, /Thu/, /Fri/, /Sat/, /Sun/]);
+
+  await page.getByRole("button", { name: "month view" }).click();
+  await expect(days).toHaveText(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+  const first = page.getByRole("button", { name: /^\d+$/ }).first();
+  await expect(first).toHaveText("28");
 });
 
 test("the week shows classes further away", async ({ page }) => {

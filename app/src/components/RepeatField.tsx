@@ -8,6 +8,7 @@ import {
   endOf,
   repeatDates,
   repeatLabel,
+  shortDayName,
   weekdayOf,
   weekdaysOf,
   type Repeat,
@@ -245,7 +246,7 @@ function OtherRepeat({
                       : "border-stone-300 text-stone-900"
                   }`}
                 >
-                  {DAY_NAMES[day].slice(0, 3)}
+                  {shortDayName(day)}
                 </button>
               );
             })}

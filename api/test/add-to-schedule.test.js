@@ -110,6 +110,19 @@ test("a series comes back as one, with its rule, last day and athletes", async (
   assert.deepEqual(juniors.athlete_ids.sort(), [mia, ben].sort());
 });
 
+test("every 2 weeks on Saturday and Sunday is every other weekend", async () => {
+  const { events } = await add(coach, "Weekend course", {
+    start_date: "2030-01-12",
+    end_date: "2030-01-12",
+    athlete_ids: [mia],
+    repeat: { freq: "weekly", interval: 2, weekdays: [6, 0], end: { type: "count", count: 4 } },
+  });
+  assert.deepEqual(
+    events.map((e) => e.start_date),
+    ["2030-01-12", "2030-01-13", "2030-01-26", "2030-01-27"]
+  );
+});
+
 test("what somebody else added isn't offered", async () => {
   await add(api.admin, "Admin's own", { athlete_ids: [mia] });
   assert.ok((await recent(api.admin)).some((e) => e.title === "Admin's own"));

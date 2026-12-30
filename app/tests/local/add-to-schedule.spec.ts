@@ -279,6 +279,7 @@ test("the number of times is what will be made", async () => {
     { freq: "weekly" },
     { freq: "weekly", weekdays: [1, 3, 0], end: until("2027-02-28") },
     { freq: "weekly", interval: 2, weekdays: [0, 2, 6], end: { type: "count", count: 9 } },
+    { freq: "weekly", interval: 2, weekdays: [6, 0], end: { type: "count", count: 4 } },
     { freq: "daily" },
     { freq: "monthly" },
     { freq: "monthly", interval: 2, day_of_month: 31, end: until("2028-01-31") },

@@ -317,7 +317,8 @@ coach-run attendance) — this is personal athlete itinerary planning.
   independent `nk_event_items` row per occurrence date (capped at 60).
   Weekly walks day-by-day, filtering to the selected weekdays and to
   weeks that are a multiple of `interval` weeks from the start date (so
-  "every 2 weeks on Mon/Wed" lands correctly). Monthly walks month-by-
+  "every 2 weeks on Mon/Wed" lands correctly). A week starts on Monday, here
+  and in the week and month views (`startOfWeek` in `app/src/utils/repeat.ts`). Monthly walks month-by-
   month at `day_of_month`, silently skipping months too short for that
   day (e.g. day 31 in April) rather than erroring or shifting the date.
   The end condition is either a hard `until` date or a fixed `count` of
@@ -531,9 +532,10 @@ coach-run attendance) — this is personal athlete itinerary planning.
     `gridColumn`/`gridRow` rather than a separately-flowed sibling
     column, so there's no independent flex track that can drift out of
     sync with the timeline it's labeling.
-  - All three calendar views share date-math helpers (`startOfWeek`,
-    `startOfMonth`, `eventOverlapsDate`, `timeToMinutes`/
-    `minutesToTime`, etc.) defined once near the top of `Schedule.tsx`.
+  - All three calendar views share date-math helpers (`startOfMonth`,
+    `eventOverlapsDate`, `timeToMinutes`/`minutesToTime`, etc.) defined
+    once near the top of `Schedule.tsx`. `startOfWeek` is in
+    `utils/repeat.ts`, beside `WEEK`, the days in the order they're shown.
   - **Event detail drawer opens read-only, not into a form**: tapping an
     event (from any view) shows a formatted reading view — badge/date/
     time, location, notes as plain text, a linked training module

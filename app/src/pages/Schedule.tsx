@@ -79,7 +79,7 @@ import {
   shortDateLabel as dayMonthLabel,
   splitLocalDateTime,
 } from "../utils/dates";
-import { dayOfMonthOf, weekdayOf } from "../utils/repeat";
+import { WEEK, dayOfMonthOf, shortDayName, startOfWeek, weekdayOf } from "../utils/repeat";
 import type { EventTypeRow } from "../utils/scheduleTypes";
 import { feedbackTick, feedbackConfirm } from "../utils/feedback";
 import { personKey } from "../utils/localData";
@@ -146,8 +146,6 @@ interface EventItem {
   recurrence_id: string | null;
   athlete_status: AthleteStatus[];
 }
-
-const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // Shared stroke-icon wrapper for the header's nav icons (view-mode
 // switcher, search, filter) - no matching Unicode emoji exists for
@@ -411,12 +409,6 @@ function groupOccurrencesByDate(occurrences: EventOccurrence[]) {
     date,
     occurrences: [...items].sort((a, b) => occurrenceSortKey(a) - occurrenceSortKey(b)),
   }));
-}
-
-function startOfWeek(dateStr: string) {
-  const d = new Date(`${dateStr}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
-  return d.toISOString().slice(0, 10);
 }
 
 function startOfMonth(dateStr: string) {
@@ -2490,8 +2482,8 @@ function MonthView({
     <div className="flex flex-col gap-3">
       {nav}
       <div className="grid grid-cols-7 gap-1 text-center text-sm font-medium text-stone-600">
-        {WEEKDAY_LABELS.map((label) => (
-          <span key={label}>{label}</span>
+        {WEEK.map((day) => (
+          <span key={day}>{shortDayName(day)}</span>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-1">
@@ -4447,7 +4439,7 @@ function ItemsSection({
                   Repeat on
                 </span>
                 <div className="flex flex-wrap gap-1">
-                  {WEEKDAY_LABELS.map((label, day) => {
+                  {WEEK.map((day) => {
                     const active =
                       addForm.repeat_weekdays.length > 0
                         ? addForm.repeat_weekdays.includes(day)
@@ -4474,7 +4466,7 @@ function ItemsSection({
                             : "border-stone-300"
                         }`}
                       >
-                        {label}
+                        {shortDayName(day)}
                       </button>
                     );
                   })}
